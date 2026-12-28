@@ -89,7 +89,7 @@ P2=051226-7-segundo-plano
 P1=051226-8-um-dev-so
 
 # A pasta de hooks do Claude, fora de qualquer repositório: o lançador e a pasta prumo_frente/ inteira
-# (com o regra.py, o __init__.py e o descascar.py, que o regra.py importa).
+# (com o regra.py e o __init__.py). A pasta guarda/ não vai: este cenário não manda Bash de subagente à trava.
 CLAUDE=$T/claude/hooks
 mkdir -p "$CLAUDE"
 cp "$TRAVA/trava-frente.py" "$CLAUDE/"

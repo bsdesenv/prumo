@@ -70,6 +70,10 @@ barra("tee alimentado por heredoc", "tee src/t.txt <<EOF\nx\nEOF")
 barra("tee alimentado por cat", "cat src/x.php | tee src/copia.php")
 barra("na segunda linha de um comando de várias", "ls src\nsed -i 's/a/b/' src/x.php")
 barra("dentro do mecanico também", "sed -i 's/a/b/' src/x.php", de="mecanico")
+barra("a redireção de um grupo entre parênteses", "(echo a; echo b) > src/novo.php")
+barra("a redireção de um grupo entre chaves", "{ echo a; echo b; } > src/novo.php")
+barra("a redireção de um laço", "for i in 1 2; do echo $i; done > src/novo.php")
+barra("o shell aberto num container do projeto", "docker compose exec app sh -c 'echo x > src/novo.php'")
 
 passa("sessão principal", "sed -i 's/a/b/' src/x.php", de=None)
 passa("sed -i fora do projeto", f"sed -i 's/a/b/' {FORA}/x.txt")
@@ -81,6 +85,11 @@ passa("saída de teste para o /tmp com 2>&1", "php artisan test > /tmp/saida.txt
 passa("descarte em /dev/null", "grep -n x src/x.php > /dev/null")
 passa("tee de saída de programa", "npm test | tee teste.log")
 passa("pipeline sem escrita", "git log --oneline | head -5")
+passa("grupo que grava fora do projeto", f"{{ echo a; echo b; }} > {FORA}/n.txt")
+passa("grupo que grava saída de programa", "(cd src; npm test) > teste.log 2>&1")
+passa("a seta do php num código na linha", "php -r 'echo $a->b;'")
+passa("a seta do php entregue ao artisan", "php artisan tinker --execute='echo $user->name;'")
+passa("o ssh que grava na outra máquina", "ssh servidor 'echo x > conf.php'")
 passa("python com destino calculado não é adivinhado (limite registrado)",
       "python3 - <<'EOF'\nimport sys\nopen(sys.argv[1],'w').write('x')\nEOF")
 passa("python que grava no scratchpad", f"python3 - <<'EOF'\nopen('{FORA}/a.txt','w').write('x')\nEOF")
@@ -255,7 +264,7 @@ passa("cd-var-vazia-heredoc-passa", "cd $VAR_VAZIA\ncat > n.txt <<EOF\nx\nEOF")
 passa("cd-var-vazia-python-passa", """cd $VAR_VAZIA\npython3 -c "open('n.txt', 'w').write('x')" """)
 barra("cd com variável que não se resolve não afrouxa o caminho absoluto", f"cd $VAR_VAZIA\ncat > {PROJ}/src/y.php <<EOF\nx\nEOF")
 
-# Achado do juiz de trava: o envoltório antes do interpretador não esconde a escrita (descascar.py, o mesmo da trava-frente)
+# Achado do juiz de trava: o envoltório antes do interpretador não esconde a escrita (o leitor da guarda o pula)
 barra("env python3 -c que escreve", """env python3 -c "open('src/n.txt', 'w')" """)
 barra("env com atribuição e python3 -c que escreve", """env FOO=1 python3 -c "open('src/n.txt', 'w')" """)
 barra("timeout 5 python3 -c que escreve", """timeout 5 python3 -c "open('src/n.txt', 'w')" """)
@@ -296,15 +305,15 @@ barra("python -W ignore - com heredoc gravando no projeto",
 barra("python -c de várias linhas com bloco with gravando no projeto",
       "python3 -c \"with open('src/a.php','w') as f:\n    f.write('<?php echo 1;')\"")
 
-# Sem o descascar.py instalado a trava barra com 2 e diz o que instalar: erro nosso não libera
+# Sem a pasta guarda instalada a trava barra com 2 e diz o que instalar: erro nosso não libera
 with tempfile.TemporaryDirectory() as solto:
     copia = os.path.join(solto, "trava-escrita.py")
     with open(HOOK, encoding="utf-8") as f_in, open(copia, "w", encoding="utf-8") as f_out:
         f_out.write(f_in.read())
     p = subprocess.run([sys.executable, copia], input=json.dumps({"tool_name": "Bash", "agent_type": "pleno",
                        "tool_input": {"command": "ls"}}), capture_output=True, text=True)
-    conferir("sem o descascar.py a trava barra com 2 e diz o que instalar",
-             p.returncode == 2 and "descascar.py" in p.stderr and "instalar" in p.stderr)
+    conferir("sem a pasta guarda a trava barra com 2 e diz o que instalar",
+             p.returncode == 2 and "pasta guarda" in p.stderr and "instalar" in p.stderr)
 
 codigo, erro = bash("", entrada="{quebrado")
 conferir("entrada quebrada barra com o motivo", codigo == 2 and "trava-escrita" in erro)

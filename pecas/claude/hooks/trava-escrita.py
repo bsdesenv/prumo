@@ -6,38 +6,48 @@ cem vezes mais que o Edit e o Write, e de 14% a 25% desses comandos escreviam ar
 heredoc, redireção). A escrita pelo Bash não passa pela conferência de trecho exato do Edit nem deixa
 o registro de quem escreveu o quê.
 
+O comando é lido pelo leitor da guarda (guarda/usos.py), que já abre o `sh -c`, o `eval`, o `$(...)`
+e o heredoc de shell, pula os lançadores (env, sudo, timeout, nice, xargs, docker exec, ssh...), troca
+as variáveis que o próprio texto atribuiu e diz em que pasta cada comando roda.
+
 Barra a autoria de conteúdo em arquivo do projeto: `sed -i`, `perl -i`, e redireção ou `tee` de texto
-que vem de `cat`, `echo`, `printf` ou heredoc. Barra também o `python3 - <<` e o `python3 -c` que
-escrevem (`open(..., 'w')`, `write_text`, `write_bytes`) texto do agente num caminho do projeto que o
-código traz por escrito: o código é lido como árvore, sem rodar, e só conta o destino que se resolve
-por literais (`Path('a') / 'b'`, `os.path.join`, variável de atribuição única). O conteúdo é o do
-próprio handle (`open(...).write(x)`, `with open(...) as f` e `f.write(x)`, `json.dump(x, open(...))`),
-e só conta se traz texto do agente: literais que passam como texto (método de str, `json.dumps`,
-`dedent`, f-string, variável), de mais de 2 caracteres somados no handle. O argumento de outra chamada
-(`open(a).read()`, `subprocess`, `time.strftime`, `os.environ.get`) é entrada, não texto: copiar,
-serializar dado carregado e gravar saída de programa passam. O handle que escapa (outro nome,
-argumento de função) volta a valer pelo conteúdo gravado em qualquer ponto do código. Destino
-calculado (`mkdtemp`, argumento, laço), `chdir` antes de caminho relativo e conteúdo que é saída de
-programa passam: adivinhar daria falso positivo. Código que não se lê (NUL, enorme) pula só o python;
-o resto do comando segue conferido. Limites que restam: here-string `<<<`, `subprocess` e `os.system`,
-`exec` e `getattr`, modo em variável, wrapper que o descascar não conhece, caminho por f-string, `%` ou
-`+`, alias (`Path as P`) e conteúdo gerado por repetição ou `chr()` (`'x' * 5000`). `pushd` para pasta
-calculada não muda o cwd do parser, e o relativo depois dele barra; `cd $VAR` e `cd "$(mktemp -d)"`
-deixam o cwd desconhecido, e o relativo depois deles passa (AC-932, abaixo). Passa a sessão principal, a escrita fora do projeto
-(scratchpad, /tmp), a saída de programa gravada em arquivo (`npm test > log`), o `cp` e o `mv`.
-Limites que restam (falsos negativos): `python3 /dev/stdin <<EOF`; texto montado com `.append` e `join` ou com `+=`; `Path.cwd()` e `.joinpath()`; `print()` depois de `sys.stdout = open(...)`; a palavra chdir num comentário; o terminador `<<\\EOF`; `-c"..."` colado; heredoc dentro de `bash -c`; script escrito em /tmp e rodado depois com `python3 /tmp/g.py`.
-Falsos positivos: o handle que escapa soma as escritas de outros handles; `open(...).close()` sem nome cai nesse recurso.
-Custo: quadrático com milhares de handles.
+que vem de `cat`, `echo`, `printf` ou heredoc. A redireção de um grupo (`{ ...; } > f`) vale pelo último
+comando dele. Barra também o python que escreve (`open(..., 'w')`,
+`write_text`, `write_bytes`) texto do agente num caminho do projeto que o código traz por escrito,
+quando o código vem do `-c` ou pela entrada (heredoc, here-string, `echo` no cano): ele é lido como
+árvore, sem rodar, e só conta o destino que se resolve por literais (`Path('a') / 'b'`, `os.path.join`,
+variável de atribuição única). O conteúdo é o do próprio handle (`open(...).write(x)`, `with open(...)
+as f` e `f.write(x)`, `json.dump(x, open(...))`), e só conta se traz texto do agente: literais que
+passam como texto (método de str, `json.dumps`, `dedent`, f-string, variável), de mais de 2 caracteres
+somados no handle. O argumento de outra chamada (`open(a).read()`, `subprocess`, `time.strftime`,
+`os.environ.get`) é entrada, não texto: copiar, serializar dado carregado e gravar saída de programa
+passam. O handle que escapa (outro nome, argumento de função) volta a valer pelo conteúdo gravado em
+qualquer ponto do código. Destino calculado (`mkdtemp`, argumento, laço), `chdir` antes de caminho
+relativo e conteúdo que é saída de programa passam: adivinhar daria falso positivo. Código que não se
+lê (NUL, enorme) pula só o python; o resto do comando segue conferido.
 
 Também barra (plano 051226-2, D8): interpretador com código na linha (`python3 -c`, `node -e`, `perl -e`,
-`ruby -e`) que abre arquivo do projeto para escrita, a saída desse interpretador redirecionada para arquivo
-do projeto, e `bash -c`, `sh -c` e `eval`, em que o achador roda de novo na string de dentro. No python o
-arquivo vem do `ast`; nas outras linguagens, de expressão regular sobre o texto do código. Caminho que não é
-literal no código (variável, f-string) não se resolve e não barra. `cd $VAR` com variável que não se resolve
-deixa o cwd desconhecido: caminho relativo depois dele não barra (AC-932).
+`ruby -e`) que abre arquivo do projeto para escrita, e a saída desse interpretador redirecionada para
+arquivo do projeto. No python o arquivo vem do `ast`; nas outras linguagens, de expressão regular sobre
+o texto do código. Caminho que não é literal no código (variável, f-string) não se resolve e não barra.
+`cd $VAR` com variável que não se resolve deixa a pasta desconhecida: caminho relativo depois dele não
+barra (AC-932). `pushd` para pasta calculada não muda a pasta, e o relativo depois dele barra.
+
+Passa a sessão principal, a escrita fora do projeto (scratchpad, /tmp), a saída de programa gravada em
+arquivo (`npm test > log`), o `cp` e o `mv`.
+Limites que restam (falsos negativos): `subprocess` e `os.system`; `exec` e `getattr`; modo em variável;
+lançador que a guarda não conhece; o texto entregue a outro programa (`find -exec sh -c '...'`), que só
+a trava de comandos relê; caminho por f-string, `%` ou `+`; alias (`Path as P`); conteúdo gerado por
+repetição ou `chr()` (`'x' * 5000`); `python3 /dev/stdin <<EOF`; texto montado com `.append` e `join`
+ou com `+=`; `Path.cwd()` e `.joinpath()`; `print()` depois de `sys.stdout = open(...)`; a palavra chdir
+num comentário; `-c"..."` colado; script escrito em /tmp e rodado depois com `python3 /tmp/g.py`; o
+grupo antes do cano (`(cat a) | tee f`); e o `cd` dentro de um cano, que o leitor dá por feito.
+Falsos positivos: o handle que escapa soma as escritas de outros handles; `open(...).close()` sem nome
+cai nesse recurso; o `docker exec c sh -c 'echo x > f'` num container que não monta o projeto.
+Custo: quadrático com milhares de handles.
 
 Barrar é exit 2 com o motivo no stderr, o protocolo do safety-net. Entrada que não se lê, ou erro da
-própria trava, também barra: trava que libera quando falha parece cobertura. Comando que o parser não
+própria trava, também barra: trava que libera quando falha parece cobertura. Comando que o leitor não
 lê (aspas sem fim) passa: é comando que ele não entende, e barrar custaria um turno sem proteger nada.
 """
 
@@ -45,80 +55,32 @@ import ast
 import json
 import os
 import re
-import shlex
 import sys
 
-# O descascador de envoltórios é o da trava-frente (prumo_frente/descascar.py, instalado junto): um só.
-# Sem ele a trava não segue: erro nosso barra, como no fim do arquivo.
-sys.dont_write_bytecode = True  # a trava não deixa prumo_frente/__pycache__ no projeto do usuário
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-try:
-    from prumo_frente.descascar import nucleo
-except ImportError as erro:
-    sys.stderr.write(f"trava-escrita: o descascar.py não está instalado em .claude/hooks/prumo_frente ({erro})"
-                     " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
-    sys.exit(2)
+sys.dont_write_bytecode = True  # a trava não deixa guarda/__pycache__ no projeto do usuário
 
 AUTORIA = {"cat", "echo", "printf"}  # o texto que eles gravam é escrito pelo agente
-REDIRECAO = {">", ">>", ">|", "&>", "&>>"}
-ENTRADA = {"<", "<<", "<<<", "<&", ">&"}  # a palavra seguinte não é arquivo de saída
-# Início de heredoc, sem confundir com o here-string (<<<): o terminador é a palavra depois do <<
-HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")
 PYTHON = re.compile(r"^python[\d.]*$")
 MOTIVO = ("trava-escrita: dentro de subagente, arquivo do projeto se escreve com Edit ou Write, não pelo"
           " Bash ({como} em {alvo}). O Edit confere o trecho exato e deixa o registro de quem escreveu."
           " Fora do projeto, como o scratchpad e o /tmp, o Bash escreve.")
 
 
-def sem_corpo_de_heredoc(comando):
-    """O comando sem o corpo dos heredocs: é texto, e um apóstrofo nele quebraria o parser."""
-    saida, fim = [], []
-    for linha in comando.split("\n"):
-        if fim:
-            if linha.strip() == fim[0]:
-                fim.pop(0)
-            continue
-        saida.append(linha)
-        fim.extend(m.group(2) for m in HEREDOC.finditer(linha))
-    return "\n".join(saida)
-
-
-def pipelines(texto):
-    """Os pipelines do texto, cada um como a lista dos seus comandos simples em tokens."""
-    lex = shlex.shlex(texto.replace("\n", " ; "), posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    saida, pipeline, atual = [], [], []
-    for t in lex:
-        if t in (";", "&&", "||", "&", ";;"):
-            saida.append(pipeline + [atual])
-            pipeline, atual = [], []
-        elif t in ("|", "|&"):
-            pipeline.append(atual)
-            atual = []
-        elif t not in ("(", ")"):
-            atual.append(t)
-    saida.append(pipeline + [atual])
-    return [[c for c in p if c] for p in saida if any(p)]
-
-
-def partes(tokens):
-    """(nome, argumentos, destinos de redireção de saída, tem heredoc) de um comando simples."""
-    args, destinos, heredoc, i = [], [], False, 0
-    while i < len(tokens):
-        t = tokens[i]
-        if t in REDIRECAO and i + 1 < len(tokens):
-            destinos.append(tokens[i + 1])
-            i += 2
-            continue
-        if t in ENTRADA:
-            heredoc = heredoc or t in ("<<", "<<<")
-            i += 2
-            continue
-        args.append(t)
-        i += 1
-    args = nucleo(args)[1]  # sem VAR=valor nem envoltório (env, timeout, nice, nohup...) antes do comando
-    nome = os.path.basename(args[0]) if args else None
-    return nome, args[1:], destinos, heredoc
+def usos_do_comando(comando, cwd):
+    """Os comandos que o leitor da guarda vê, importado só aqui: a sessão principal não paga por ele."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "guarda"))
+    try:
+        import dados
+        from usos import FUNDO, visiveis
+    except ImportError as erro:
+        sys.stderr.write(f"trava-escrita: a pasta guarda não está instalada em .claude/hooks ({erro})"
+                         " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
+        sys.exit(2)
+    programas = dados.carregar()[0]
+    # Sem a lista de quem só lê a entrada, todo Uso traz em `recebe` quem está antes dele no cano.
+    programas = dict(programas, git_le_mensagem=[], so_texto=dict(programas["so_texto"], entrada=[]))
+    # Com o fundo no limite, o texto entregue a outro programa (`php -r '...'`) não é relido como comando do shell.
+    return visiveis(comando, cwd, programas, FUNDO)
 
 
 def arquivos_in_place(nome, args):
@@ -146,7 +108,7 @@ def arquivos_in_place(nome, args):
         livres.append(a)
     return livres if tem_roteiro else livres[1:]
 
-SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+
 # interpretador -> (como o nome casa, a flag que traz o código)
 CODIGO_NA_LINHA = (
     (re.compile(r"^python[\d.]*$"), re.compile(r"^-[A-Za-z]*c$")),
@@ -248,47 +210,9 @@ def codigo_na_linha(nome, args):
     return None
 
 
-def comandos_internos(nome, args):
-    """As strings de comando que `bash -c`, `sh -c` e `eval` rodam de novo."""
-    if nome == "eval":
-        return [" ".join(args)] if args else []
-    if nome in SHELLS:
-        for i, a in enumerate(args[:-1]):
-            if re.match(r"^-[A-Za-z]*c$", a):
-                return [args[i + 1]]
-    return []
+def codigos_python(args, escritos):
+    """Os códigos que um `python` roda: o do `-c`, ou o que ele recebe já escrito no stdin.
 
-
-def cwd_depois_do_cd(cwd, destino):
-    """O cwd depois de `cd destino`; None quando a variável não se resolve (cwd desconhecido)."""
-    destino = os.path.expandvars(os.path.expanduser(destino))
-    if "$" in destino:
-        return None
-    if cwd is None and not os.path.isabs(destino):
-        return None
-    return os.path.realpath(os.path.join(cwd or "/", destino))
-
-
-def corpos_de_heredoc(comando):
-    """Os corpos de todos os heredocs do comando, na ordem em que eles abrem."""
-    corpos, fim, corpo = [], [], []
-    for linha in comando.split("\n"):
-        if fim:
-            if linha.strip() == fim[0]:
-                fim.pop(0)
-                corpos.append("\n".join(corpo))
-                corpo = []
-            else:
-                corpo.append(linha)
-            continue
-        fim.extend(m.group(2) for m in HEREDOC.finditer(linha))
-    return corpos
-
-
-def codigo_python(args, proprios, anterior):
-    """O código que um `python` roda: o do `-c`, ou o heredoc que ele lê no stdin; senão, None.
-
-    `proprios` são os heredocs do próprio comando; `anterior`, os do comando que o alimenta pelo pipe.
     Só vale o `-c` antes do primeiro argumento posicional: depois dele é argumento do script."""
     i = 0
     while i < len(args):
@@ -297,16 +221,15 @@ def codigo_python(args, proprios, anterior):
             i += 2
             continue
         if a == "-m":
-            return None
+            return []
         if re.match(r"^-[A-Za-z]*c$", a):
-            return args[i + 1].replace(" ; ", "\n") if i + 1 < len(args) else None  # pipelines() trocou a quebra
+            return args[i + 1:i + 2]
         if not a.startswith("-") or a == "-":
             break
         i += 1
     if i < len(args) and args[i] != "-":
-        return None  # script posicional
-    corpos = proprios or anterior
-    return corpos[-1] if corpos else None
+        return []  # script posicional
+    return escritos
 
 
 def pos(n):
@@ -521,7 +444,6 @@ def destinos_python(codigo):
     return achados
 
 
-
 def no_projeto(alvo, cwd, raiz):
     """O destino cai dentro do projeto? Variável que não se resolve, e /dev, não contam."""
     alvo = os.path.expandvars(os.path.expanduser(alvo))
@@ -536,62 +458,60 @@ def no_projeto(alvo, cwd, raiz):
     return caminho == raiz or caminho.startswith(raiz + os.sep)
 
 
+def destinos_do_python(args, escritos):
+    """Os destinos dos códigos do `python`; o que não se lê (NUL, código enorme) não conta."""
+    alvos = []
+    for codigo in codigos_python(args, escritos):
+        try:
+            alvos += destinos_python(codigo)
+        except (ValueError, RecursionError, MemoryError):
+            pass
+    return alvos
+
+
+def gravacoes(uso, autoria, fonte):
+    """(como, alvo) de cada arquivo que o comando grava com texto do agente, no projeto ou fora.
+
+    `autoria`: o que o comando escreve é texto do agente; `fonte`: o do começo do cano dele também vale."""
+    nome, args = uso.programa, uso.palavras[uso.inicio + 1:]
+    if PYTHON.match(nome):
+        for alvo in destinos_do_python(args, uso.escritos):
+            yield "python", alvo
+    for alvo in arquivos_in_place(nome, args):
+        yield f"{nome} -i", alvo
+    na_linha = codigo_na_linha(nome, args)
+    if na_linha:
+        flag, codigo = na_linha
+        for alvo in abre_python(codigo) if nome.startswith("python") else abre_por_regex(nome, codigo):
+            yield f"{nome} {flag}", alvo
+        for alvo in uso.escreve:
+            yield f"redireção da saída de {nome}", alvo
+    if autoria:
+        for alvo in uso.escreve:
+            yield "redireção", alvo
+    if nome == "tee" and fonte:
+        for alvo in (a for a in args if not a.startswith("-")):
+            yield "tee", alvo
+
+
 def escrita(comando, cwd, raiz):
     """(como, alvo) da primeira autoria de conteúdo em arquivo do projeto, ou None."""
-    corpos, lidos = corpos_de_heredoc(comando), 0  # os heredocs abrem na ordem dos `<<` dos comandos
-    for pipeline in pipelines(sem_corpo_de_heredoc(comando)):
-        fonte, anterior = False, []
-        for i, tokens in enumerate(pipeline):
-            nome, args, destinos, heredoc = partes(tokens)
-            proprios = corpos[lidos:lidos + tokens.count("<<")]
-            lidos += tokens.count("<<")
-            fds = [tokens[j - 1] if j and tokens[j - 1].isdigit() else "0" for j, t in enumerate(tokens) if t == "<<"]
-            if nome == "cd" and args and len(pipeline) == 1:  # vale para os comandos seguintes
-                cwd = cwd_depois_do_cd(cwd, args[0])
-                continue
-            if nome and PYTHON.match(nome):
-                try:  # o que o python traz que não se lê (NUL, código enorme) só pula o python
-                    for fd in fds:  # `3<<'B'`: o número do fd é do heredoc, não argumento do python
-                        if fd != "0" and fd in args:
-                            args.remove(fd)
-                    codigo = codigo_python(args, [c for c, fd in zip(proprios, fds) if fd == "0"], anterior)
-                    for alvo in destinos_python(codigo) if codigo else []:
-                        if no_projeto(alvo, cwd, raiz):
-                            return "python", alvo
-                except (ValueError, RecursionError, MemoryError):
-                    pass
-            anterior = proprios
-            autoria = nome in AUTORIA or heredoc
-            if i == 0:
-                fonte = autoria
-            for alvo in arquivos_in_place(nome, args):
-                if no_projeto(alvo, cwd, raiz):
-                    return f"{nome} -i", alvo
-            na_linha = codigo_na_linha(nome, args)
-            if na_linha:
-                flag, codigo = na_linha
-                abertos = abre_python(codigo) if nome.startswith("python") else abre_por_regex(nome, codigo)
-                for alvo in abertos:
-                    if no_projeto(alvo, cwd, raiz):
-                        return f"{nome} {flag}", alvo
-                for alvo in destinos:
-                    if no_projeto(alvo, cwd, raiz):
-                        return f"redireção da saída de {nome}", alvo
-            for interno in comandos_internos(nome, args):
-                try:
-                    achado = escrita(interno, cwd, raiz)
-                except ValueError:  # a string de dentro com aspas sem fim: passa, como o comando de fora
-                    continue
-                if achado:
-                    return achado
-            if autoria:
-                for alvo in destinos:
-                    if no_projeto(alvo, cwd, raiz):
-                        return "redireção", alvo
-            if nome == "tee" and (fonte or heredoc):
-                for alvo in (a for a in args if not a.startswith("-")):
-                    if no_projeto(alvo, cwd, raiz):
-                        return "tee", alvo
+    autoria, autorias = False, {}  # o que cada comando escreve é texto do agente? (pelas palavras dele)
+    antes_do_pushd = None  # com o destino do pushd calculado, a pasta de antes continua valendo
+    for uso in usos_do_comando(comando, cwd):
+        if not uso.lido:
+            continue
+        pasta = uso.pasta or antes_do_pushd
+        if uso.programa == "pushd":
+            antes_do_pushd = uso.pasta
+        cano = uso.recebe[len(uso.escritos):]  # quem está antes no cano, do vizinho ao primeiro
+        if uso.palavras:  # a redireção de um grupo vem sem palavras: vale a autoria do último comando dele
+            autoria = uso.programa in AUTORIA or bool(uso.escritos and not cano)
+            autorias[" ".join(uso.palavras)] = autoria
+        fonte = autoria or bool(cano and autorias.get(cano[-1]))
+        for como, alvo in gravacoes(uso, autoria, fonte):
+            if no_projeto(alvo, pasta, raiz):
+                return como, alvo
     return None
 
 
@@ -602,10 +522,7 @@ def main():
     comando = (e.get("tool_input") or {}).get("command") or ""
     cwd = os.path.realpath(e.get("cwd") or os.getcwd())
     raiz = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
-    try:
-        achado = escrita(comando, cwd, raiz)
-    except ValueError:  # aspas sem fim e afins: o comando passa, e quem roda é o shell
-        return 0
+    achado = escrita(comando, cwd, raiz)
     if achado:
         sys.stderr.write(MOTIVO.format(como=achado[0], alvo=achado[1]) + "\n")
         return 2

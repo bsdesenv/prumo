@@ -22,8 +22,10 @@ Duas regras:
    git aceita, `--no-veri`, `--no-verif`, também no valor de `-c alias.*`), `-n` em flag curta junta
    de `git commit`, `-c core.hooksPath=` (sem distinguir caixa), as variáveis GIT_CONFIG_*, `git config`
    de hookspath, `commit-tree` e `update-ref` (AC-924). É melhor esforço: a garantia é a faixa (D13).
-   Só se barra a execução em posição de comando (também por `sh -c`, `eval` e heredoc de shell); o
-   texto citado, como num `grep`, passa.
+   Só se barra a execução em posição de comando; o texto que o programa só mostra ou procura, como
+   num `grep`, passa. O comando é lido pelo leitor da guarda (guarda/usos.py), que já abre o `sh -c`,
+   o `eval`, o `$(...)` e o heredoc de shell; a palavra com espaço entregue a programa que não é de
+   texto é relida como comando, e o comando que ele não lê passa.
 
 Todo git roda com `git -C <raiz>`; a raiz é CLAUDE_PROJECT_DIR, ou o `cwd` do evento.
 """
@@ -34,15 +36,8 @@ import re
 import subprocess
 import sys
 
-# O descascador de envoltórios é de prumo_frente/descascar.py, que a trava-escrita também usa; a pasta
-# dos hooks entra no caminho para o import de pacote valer com o regra.py rodado por caminho.
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-try:
-    from prumo_frente.descascar import base, nucleo  # noqa: E402
-except ImportError as erro:
-    sys.stderr.write(f"trava-frente: o descascar.py não está instalado em .claude/hooks/prumo_frente ({erro})"
-                     " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
-    sys.exit(2)
+sys.dont_write_bytecode = True  # a trava não deixa guarda/__pycache__ no projeto do usuário
+
 
 FERRAMENTAS_DE_ARQUIVO = ("Edit", "Write", "MultiEdit", "NotebookEdit", "edit", "write", "apply_patch")
 PASTAS_DE_PLANO = ("docs/plans", "spec/features")
@@ -271,176 +266,8 @@ def caminho_do_registro(raiz):
 
 
 # ---------------------------------------------------------------------------
-# Regra 2: o Bash do subagente. Um leitor de shell pequeno, só o que a regra precisa.
+# Regra 2: o Bash do subagente, lido pelo leitor da guarda
 # ---------------------------------------------------------------------------
-
-def fim_do_parentese(t, i):
-    """O índice do `)` que fecha o `(` em t[i], olhando aspas e escapes; len(t) se não fecha."""
-    nivel = 0
-    n = len(t)
-    while i < n:
-        c = t[i]
-        if c == "\\":
-            i += 2
-            continue
-        if c == "'":
-            j = t.find("'", i + 1)
-            i = n if j < 0 else j + 1
-            continue
-        if c == '"':
-            i += 1
-            while i < n and t[i] != '"':
-                i += 2 if t[i] == "\\" else 1
-            i += 1
-            continue
-        if c == "(":
-            nivel += 1
-        elif c == ")":
-            nivel -= 1
-            if nivel == 0:
-                return i
-        i += 1
-    return n
-
-
-def novo_comando():
-    return {"tokens": [], "redireciona": False, "heredocs": []}
-
-
-def varrer(texto, saida, nivel=0):
-    """Quebra o texto em comandos simples (tokens, se redireciona para arquivo, corpos de heredoc).
-    Substituição de comando, subshell e crase viram comandos também."""
-    if nivel > 8:
-        return
-    t = texto
-    n = len(t)
-    i = 0
-    cmd = novo_comando()
-    palavra = None
-    pendentes = []
-
-    def soma(s):
-        nonlocal palavra
-        palavra = (palavra or "") + s
-
-    def fecha_palavra():
-        nonlocal palavra
-        if palavra is not None:
-            cmd["tokens"].append(palavra)
-            palavra = None
-
-    def fecha_comando():
-        nonlocal cmd
-        fecha_palavra()
-        if cmd["tokens"] or cmd["redireciona"]:
-            saida.append(cmd)
-        cmd = novo_comando()
-
-    while i < n:
-        c = t[i]
-        if c == "\\":
-            if i + 1 < n and t[i + 1] == "\n":
-                i += 2
-                continue
-            soma(t[i + 1] if i + 1 < n else "")
-            i += 2
-        elif c == "'":
-            j = t.find("'", i + 1)
-            j = n if j < 0 else j
-            soma(t[i + 1:j])
-            i = j + 1
-        elif c == '"':
-            i += 1
-            soma("")
-            while i < n and t[i] != '"':
-                if t[i] == "\\" and i + 1 < n:
-                    soma(t[i + 1] if t[i + 1] in '"\\$`' else t[i:i + 2])
-                    i += 2
-                elif t[i] == "$" and t[i + 1:i + 2] == "(":
-                    fim = fim_do_parentese(t, i + 1)
-                    varrer(t[i + 2:fim], saida, nivel + 1)
-                    soma(t[i:fim + 1])
-                    i = fim + 1
-                elif t[i] == "`":
-                    fim = t.find("`", i + 1)
-                    fim = n if fim < 0 else fim
-                    varrer(t[i + 1:fim], saida, nivel + 1)
-                    soma(t[i:fim + 1])
-                    i = fim + 1
-                else:
-                    soma(t[i])
-                    i += 1
-            i += 1
-        elif c == "$" and t[i + 1:i + 2] == "(":
-            fim = fim_do_parentese(t, i + 1)
-            varrer(t[i + 2:fim], saida, nivel + 1)
-            soma(t[i:fim + 1])
-            i = fim + 1
-        elif c == "`":
-            fim = t.find("`", i + 1)
-            fim = n if fim < 0 else fim
-            varrer(t[i + 1:fim], saida, nivel + 1)
-            soma(t[i:fim + 1])
-            i = fim + 1
-        elif c == "#" and palavra is None:
-            fim = t.find("\n", i)
-            i = n if fim < 0 else fim
-        elif c == "\n":
-            fecha_comando()
-            i += 1
-            for delim, tabs, dono in pendentes:
-                corpo = []
-                while i < n:
-                    fim = t.find("\n", i)
-                    linha = t[i:] if fim < 0 else t[i:fim]
-                    i = n if fim < 0 else fim + 1
-                    if (linha.lstrip("\t") if tabs else linha) == delim:
-                        break
-                    corpo.append(linha)
-                dono["heredocs"].append("\n".join(corpo))
-            pendentes = []
-        elif c in ";|()" or (c == "&" and t[i - 1:i] != ">" and t[i + 1:i + 2] != ">"):
-            fecha_comando()
-            i += 1
-        elif c in " \t":
-            fecha_palavra()
-            i += 1
-        elif c == "<" and t[i + 1:i + 2] == "<" and t[i + 2:i + 3] != "<":
-            j = i + 2
-            tabs = t[j:j + 1] == "-"
-            j += 1 if tabs else 0
-            while j < n and t[j] in " \t":
-                j += 1
-            if j < n and t[j] in "'\"":
-                fim = t.find(t[j], j + 1)
-                fim = n if fim < 0 else fim
-                delim, j = t[j + 1:fim], fim + 1
-            else:
-                k = j
-                while k < n and t[k] not in " \t\n;&|()<>":
-                    k += 1
-                delim, j = t[j:k], k
-            fecha_palavra()
-            cmd["tokens"].append("<<")
-            pendentes.append((delim, tabs, cmd))
-            i = j
-        elif c == ">":
-            j = i + 1
-            while j < n and t[j] in ">|&":
-                j += 1
-            k = j
-            while k < n and t[k] in " \t":
-                k += 1
-            alvo = t[k:k + 9]
-            if not (alvo.startswith("/dev/null") or t[i + 1:i + 2] == "&"):
-                cmd["redireciona"] = True
-            soma(t[i:j])
-            i = j
-        else:
-            soma(c)
-            i += 1
-    fecha_comando()
-
 
 CONCHAS = {"sh", "bash", "dash", "zsh", "ksh"}
 INTERPRETES = {"python", "python3", "node", "perl", "ruby"}
@@ -449,25 +276,23 @@ SCRIPTS_DA_FRENTE = {"assumir.sh", "registro.sh", "frentes.sh"}
 # O git aceita a abreviação única da opção longa: --no-veri e --no-verif valem --no-verify (--no-ver é
 # ambígua com --no-verbose, e o git recusa)
 NO_VERIFY = re.compile(r"^--no-veri(?:fy?)?$")
-REDIRECAO = re.compile(r"^[0-9&]*(>>?|>\||<<?|<)")
-SO_OPERADOR = re.compile(r"^[0-9&]*(>>?|>\||<)$")
 ENV_DO_GIT = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\w*|VALUE_\w*|PARAMETERS)=")
 MENCAO_AO_REGISTRO = re.compile(r"prumo-frente(?![\w-]|\.md)")
 
 
-def sem_redirecoes(argv):
-    saida = []
-    pular = False
-    for a in argv:
-        if pular:
-            pular = False
-        elif SO_OPERADOR.match(a):
-            pular = True
-        elif REDIRECAO.match(a):
-            continue
-        else:
-            saida.append(a)
-    return saida
+def leitor_da_guarda():
+    """O `visiveis` da guarda, importado só quando há comando a ler. Sem a pasta, a chamada barra."""
+    hooks = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(hooks, "guarda"))
+    try:
+        import dados
+        from usos import visiveis
+    except ImportError as erro:
+        sys.stderr.write(f"trava-frente: a pasta guarda não está instalada em .claude/hooks ({erro})"
+                         " e a chamada fica barrada; rode npx @bsdesenv/prumo instalar.\n")
+        sys.exit(2)
+    programas = dados.carregar()[0]
+    return lambda texto, pasta: visiveis(texto, pasta, programas)
 
 
 def execucao_de_script(nome, args):
@@ -491,23 +316,31 @@ def execucao_de_script(nome, args):
     return None
 
 
-def corda_do_sh_c(argv):
-    """A string que `sh -c` roda, ou None. Com `-n` (só confere a sintaxe) não roda nada."""
-    i = 1
-    while i < len(argv):
-        a = argv[i]
-        if a in ("-o", "+o"):
-            i += 2
-            continue
-        if a.startswith("-") and not a.startswith("--") and len(a) > 1:
-            if "n" in a[1:]:
-                return None
-            if "c" in a[1:]:
-                return argv[i + 1] if i + 1 < len(argv) else None
-        elif not a.startswith("-"):
-            return None
+def corda_so_conferida(argv):
+    """O texto do `-c` de um `sh -n`, que só confere a sintaxe e não roda nada; senão, None."""
+    curtas, i = "", 1
+    while i < len(argv) and argv[i].startswith(("-", "+")):
+        if argv[i] in ("-o", "+o"):
+            i += 1
+        elif not argv[i].startswith("--"):
+            curtas += argv[i][1:]
         i += 1
-    return None
+    return argv[i] if "n" in curtas and "c" in curtas and i < len(argv) else None
+
+
+def comandos_do_bash(comando, raiz):
+    """Os Uso que rodam: sem o que não se leu como comando e sem o que um `sh -n -c` só confere."""
+    visiveis = leitor_da_guarda()
+    saida, conferidos = [], []
+    for uso in visiveis(comando, raiz):
+        if conferidos and uso.palavras == conferidos[0]:  # o leitor abre o `-c` logo depois do shell que o leva
+            del conferidos[0]
+        elif uso.lido:
+            saida.append(uso)
+            corda = corda_so_conferida(uso.palavras[uso.inicio:]) if uso.programa in CONCHAS else None
+            if corda is not None:
+                conferidos = [u.palavras for u in visiveis(corda, raiz)]
+    return saida
 
 
 def script_do_sh(argv):
@@ -606,61 +439,58 @@ def desvio_do_git(argv):
     return None
 
 
-def achados_do_bash(texto, nivel=0):
-    """Os achados do comando: lista de (tipo, motivo), tipo `sessao` (sempre) ou `duas` (só com duas
-    ou mais frentes abertas)."""
+def achado_do_comando(nome, argv):
+    """(tipo, motivo) do comando que grava a frente ou contorna o commit, ou None. O tipo `sessao` vale
+    sempre; o `duas`, só com duas ou mais frentes abertas."""
+    if nome == "git":
+        desvio = desvio_do_git(argv)
+        return ("duas", MSG_CONTORNO.format(o=desvio)) if desvio else None
+    if nome in CONCHAS:
+        script, resto = script_do_sh(argv)
+    elif nome in ("source", "."):
+        script, resto = (argv[1] if len(argv) > 1 else None), argv[2:]
+    else:
+        script, resto = nome, argv[1:]
+    if script is None or os.path.basename(script) not in SCRIPTS_DA_FRENTE:
+        return None
+    motivo = execucao_de_script(os.path.basename(script), resto)
+    return ("sessao", MSG_SESSAO.format(o=motivo)) if motivo else None
+
+
+def muda_a_config_do_git(uso):
+    """O comando põe GIT_CONFIG_* no ambiente, na frente dele ou por `export` e afins?"""
+    postas = list(uso.atribuicoes)
+    if uso.programa in ("export", "declare", "typeset", "readonly"):
+        postas += uso.palavras[uso.inicio + 1:]
+    return any(ENV_DO_GIT.match(a) for a in postas)
+
+
+def cita_o_registro(uso):
+    """O caminho do registro aparece no comando, ou no código que um interpretador recebe?"""
+    textos = uso.palavras + uso.escreve + uso.le + list(uso.atribuicoes)
+    if uso.programa in INTERPRETES:
+        textos += uso.escritos  # o que um shell recebe o leitor já abriu como comando
+    return any(MENCAO_AO_REGISTRO.search(t) for t in textos)
+
+
+def pode_escrever(uso):
+    """O comando escreve arquivo: por redireção, ou por ser um dos programas que gravam?"""
+    if uso.programa in ESCRITORES or any(a != "/dev/null" for a in uso.escreve):
+        return True
+    return uso.programa == "sed" and any(a.startswith("-i") for a in uso.palavras[uso.inicio + 1:])
+
+
+def achados_do_bash(usos):
+    """Os achados dos comandos: lista de (tipo, motivo), como em achado_do_comando."""
     achados = []
-    if nivel > 6 or not texto:
-        return achados
-    comandos = []
-    varrer(texto, comandos)
-    menciona_registro = False
-    escreve = False
-    for c in comandos:
-        atribuicoes, argv = nucleo(c["tokens"])
-        argv = sem_redirecoes(argv)
-        if c["redireciona"]:
-            escreve = True
-        nome = base(argv[0]) if argv else ""
-        # O corpo do heredoc de um interpretador é código, e de um shell são comandos.
-        for corpo in c["heredocs"]:
-            if nome in CONCHAS:
-                achados += achados_do_bash(corpo, nivel + 1)
-            elif nome in INTERPRETES and MENCAO_AO_REGISTRO.search(corpo):
-                menciona_registro = True
-        if any(MENCAO_AO_REGISTRO.search(tok) for tok in c["tokens"]):
-            menciona_registro = True
-        if nome in ESCRITORES or (nome == "sed" and any(a.startswith("-i") for a in argv[1:])):
-            escreve = True
-        if any(ENV_DO_GIT.match(a) for a in atribuicoes) or (
-                nome in ("export", "declare", "typeset", "readonly") and any(ENV_DO_GIT.match(a) for a in argv[1:])):
+    for uso in usos:
+        if muda_a_config_do_git(uso):
             achados.append(("duas", MSG_CONTORNO.format(o="GIT_CONFIG_*")))
-        if not argv:
-            continue
-        if nome in CONCHAS:
-            corda = corda_do_sh_c(argv)
-            if corda is not None:
-                achados += achados_do_bash(corda, nivel + 1)
-            script, resto = script_do_sh(argv)
-            if script is not None and base(script) in SCRIPTS_DA_FRENTE:
-                motivo = execucao_de_script(base(script), resto)
-                if motivo:
-                    achados.append(("sessao", MSG_SESSAO.format(o=motivo)))
-        elif nome == "eval":
-            achados += achados_do_bash(" ".join(argv[1:]), nivel + 1)
-        elif nome in ("source", ".") and len(argv) > 1 and base(argv[1]) in SCRIPTS_DA_FRENTE:
-            motivo = execucao_de_script(base(argv[1]), argv[2:])
-            if motivo:
-                achados.append(("sessao", MSG_SESSAO.format(o=motivo)))
-        elif nome in SCRIPTS_DA_FRENTE:
-            motivo = execucao_de_script(nome, argv[1:])
-            if motivo:
-                achados.append(("sessao", MSG_SESSAO.format(o=motivo)))
-        elif nome == "git":
-            desvio = desvio_do_git(argv)
-            if desvio:
-                achados.append(("duas", MSG_CONTORNO.format(o=desvio)))
-    if menciona_registro and escreve:
+        argv = uso.palavras[uso.inicio:]
+        achado = achado_do_comando(uso.programa, argv) if argv else None
+        if achado:
+            achados.append(achado)
+    if any(cita_o_registro(u) for u in usos) and any(pode_escrever(u) for u in usos):
         achados.append(("sessao", MSG_REGISTRO.format(r="prumo-frente")))
     return achados
 
@@ -669,7 +499,7 @@ def barrar_bash(raiz, entrada):
     comando = entrada.get("command")
     if not isinstance(comando, str):
         return []
-    achados = achados_do_bash(comando)
+    achados = achados_do_bash(comandos_do_bash(comando, raiz))
     motivos = [m for tipo, m in achados if tipo == "sessao"]
     pendentes = [m for tipo, m in achados if tipo == "duas"]
     if pendentes and len(frentes_abertas(donos(raiz))) >= 2:

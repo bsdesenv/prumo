@@ -110,8 +110,10 @@ def novo_projeto(tmp, nome, planos, frente=None, dono="Ana"):
     hooks = os.path.join(raiz, ".claude", "hooks")
     os.makedirs(os.path.join(hooks, "prumo_frente"))
     shutil.copy(LANCADOR, os.path.join(hooks, "trava-frente.py"))
-    for arq in ("__init__.py", "regra.py", "descascar.py"):
+    for arq in ("__init__.py", "regra.py"):
         shutil.copy(os.path.join(AQUI, arq), os.path.join(hooks, "prumo_frente", arq))
+    shutil.copytree(os.path.join(os.path.dirname(AQUI), "guarda"), os.path.join(hooks, "guarda"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
     for nome_plano, texto in planos.items():
         with open(os.path.join(raiz, "docs", "plans", nome_plano + ".md"), "w", encoding="utf-8") as f:
             f.write(texto)
@@ -343,6 +345,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "registro-por-subagente-barra-no-cp": "cp /tmp/x .git/prumo-frente",
         "registro-por-subagente-barra-no-python": "python3 -c \"open('.git/prumo-frente','w').write('x')\"",
         "registro-por-subagente-barra-em-sh-c": "sh -c 'echo x > .git/prumo-frente'",
+        "registro-por-subagente-barra-no-grupo": "{ echo x; echo y; } > .git/prumo-frente",
     }.items():
         conferir(nome, barra(a, "Bash", bash(comando), "sessão do dev", agente="pleno"))
         if nome == "frente-por-subagente-barra":

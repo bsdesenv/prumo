@@ -768,6 +768,13 @@
  ],
  "aposentadas": [
   {
+   "destino": ".claude/hooks/prumo_frente/descascar.py",
+   "entregues": [
+    "3903c4d245a5949492352e4ed539266d8737acc6"
+   ],
+   "motivo": "o leitor da guarda abre o comando de dentro"
+  },
+  {
    "destino": "spec/_fontes/fixtures/plano/reprova-dev-nome-repetido.md",
    "entregues": [
     "9eb909ea365d2e59560506e0e0b51e3814f048a8",

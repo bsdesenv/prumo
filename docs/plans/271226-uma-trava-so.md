@@ -275,7 +275,7 @@ justificativa: o gargalo é a guarda, que as outras tarefas usam; corre ao lado 
 - verifica: sh testar.sh tests/guarda-busca.test.py tests/guarda-casos.test.py tests/guarda-codigo-morto.test.py tests/guarda-dados.test.py tests/guarda-destrutivo.test.py tests/guarda-entrada.test.py tests/guarda-herdadas.test.py tests/guarda-intocavel.test.py tests/guarda-kit.test.py tests/guarda-leitor.test.py tests/guarda-lista.test.py tests/guarda-mutacao.test.py tests/guarda-neutra.test.py tests/guarda-pecas.test.py tests/guarda-segredo.test.py tests/guarda-tempo.test.py tests/guarda-usos.test.py tests/arquitetura.test.py tests/doc-telas.test.py tests/instalacao.test.sh pecas/claude/hooks/safety-net.test.sh
 - executor: mecanico
 
-### T-3403 — As travas dos subagentes leem o comando pelo leitor da guarda [pendente]
+### T-3403 — As travas dos subagentes leem o comando pelo leitor da guarda [concluida]
 - refs: AC-3406
 - depende: T-3402
 - escreve: pecas/claude/hooks/trava-escrita.py, pecas/claude/hooks/trava-escrita.test.py, pecas/claude/hooks/prumo_frente/, maquina.json, tests/frentes-cenario.test.sh, tests/instalacao.test.sh, docs/DOCUMENTACAO.md, docs/site/index.html
