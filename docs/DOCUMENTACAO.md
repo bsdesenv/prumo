@@ -2812,7 +2812,7 @@ pecas/                      # tudo o que vai ao projeto
 ├── spec/                   # o pipeline e as skills de spec, mais os templates
 ├── claude/                 # o lado Claude Code: settings, agentes (gerados), hooks, rodapé e medidores
 ├── opencode/               # o lado OpenCode: agentes (gerados), plugin e package.json
-├── hooks/                  # os git hooks: pre-commit, commit-msg, pre-push, post-checkout, post-merge, spec-acompanha e aviso-painel
+├── hooks/                  # os git hooks: pre-commit, commit-msg, aviso-painel, pre-push, post-checkout, post-merge e spec-acompanha
 ├── scripts/                # o que vai ao spec/_fontes/: verificadores, instalar-review, fixtures e harnesses
 ├── mcp/                    # os dois arquivos de configuração de MCP
 ├── ci/                     # o modelo do check de release no PR (GitHub) ou MR (GitLab)

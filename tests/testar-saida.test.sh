@@ -34,12 +34,13 @@ confere() {
 }
 
 # base DIR: repositório git com a cópia do testar.sh, o verificar-versao e o package.json falsos e o harness de
-# relógio que a lista SERIAIS do testar.sh exige, verde
+# relógio que a lista SERIAIS da cópia exige, verde. A lista da cópia fica com o primeiro nome da do kit
 base() {
   mkdir -p "$1/manutencao" "$1/tests" || exit 1
   printf 'print("guarda-tempo: 1 caso")\n' > "$1/tests/guarda-tempo.test.py"
   git init -q "$1" || exit 1
-  cp "$ROOT/testar.sh" "$1/testar.sh" || exit 1
+  awk -v q="'" '/^SERIAIS=/ && $0 !~ q "$" { print $0 q; resto = 1; next }
+    resto { if ($0 ~ q "$") resto = 0; next } { print }' "$ROOT/testar.sh" > "$1/testar.sh" || exit 1
   printf '{"version": "9.9.9"}\n' > "$1/package.json"
   cat > "$1/manutencao/verificar-versao.sh" <<'EOF'
 #!/bin/sh
@@ -325,7 +326,7 @@ base "$O"
 # a lista tem um nome só: a cópia do testar.sh ganha um segundo, para a prova do um por vez
 awk -v q="'" '$0 == "SERIAIS=" q "tests/guarda-tempo.test.py" q {
   print "SERIAIS=" q "tests/guarda-tempo.test.py"; print "tests/relogio-dois.test.py" q; next } { print }' \
-  "$ROOT/testar.sh" > "$O/testar.sh"
+  "$O/testar.sh" > "$O/testar.dois" && mv "$O/testar.dois" "$O/testar.sh"
 cat > "$O/z-dorme.test.sh" <<'EOF'
 #!/bin/sh
 sleep 2
