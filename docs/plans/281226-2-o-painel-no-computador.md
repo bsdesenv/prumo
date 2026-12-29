@@ -459,7 +459,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: pleno
 - decidir: pergunta: a descrição longa de um agente ou de uma skill: a primeira frase | o texto inteiro, e quem desenha corta
 
-### T-3506 — O traço: letras, SVG e Markdown seguros [pendente]
+### T-3506 — O traço: letras, SVG e Markdown seguros [concluida]
 - refs: AC-3515
 - depende: T-3501
 - escreve: instalador/painel/desenho/__init__.py, instalador/painel/desenho/letras.py, instalador/painel/desenho/traco.py, instalador/painel/desenho/texto.py, instalador/painel/desenho/larguras.json, instalador/painel/desenho/fontes/, tests/painel-traco.test.py
@@ -657,6 +657,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3507**, pelo `pleno`. Decidido: de dois começos da mesma tarefa sem fim no meio, vale o último, que é o que está rodando; o primeiro continua no arquivo. O último estado visto são as próprias linhas do registro, sem segundo arquivo. Nome de agente ou de plano com cara de chave ou de frase é recusado. Medido com 90 planos e 1.800 tarefas: 37 ms na primeira leitura e 9 ms na segunda.
 - **T-3503**, pelo `mecanico`, sem decisão em aberto; a sessão da etapa corrigiu na revisão o resultado das tarefas, que se perdia quando o registro abre em negrito. Lidos os 82 planos deste repositório: 38 com as tarefas do validador e 44 só com o texto, sem perder nenhum. Com dois devs ou mais, a fundação soma uma faixa às da conta quando há tarefa dela (D3).
 - **T-3504**, pelo `mecanico`, em duas voltas, com ajustes da sessão da etapa. O executor lia só a primeira linha do contexto de uma funcionalidade e escondia a linha com um tipo ou componente entre `<>`; os dois casos foram corrigidos. A funcionalidade sai do cabeçalho do arquivo dela, com o estado nas palavras do contrato.
+- **T-3506**, pelo `mecanico`, sem decisão em aberto. O endereço de um link só sai relativo, http ou https, e o espaço no nome de um arquivo vira %20. A sessão da etapa apertou o teste, que aceitava como marca do painel qualquer `img` ou `a` do texto hostil. A tabela recebe a célula já em Markdown seguro.
 
 ## NÃO CONFERIDO
 
