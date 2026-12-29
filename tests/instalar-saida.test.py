@@ -186,7 +186,7 @@ def coletar():
             f.write("[user]\n\tname = teste\n\temail = teste@example.com\n[commit]\n\tgpgsign = false\n")
         env = dict(os.environ, HOME=home, GIT_CONFIG_GLOBAL=gitcfg, GIT_CONFIG_NOSYSTEM="1", TERM="xterm",
                    COLUMNS="100", LINES="40", PRUMO_SEM_DETECCAO="1")
-        for chave in ("NO_COLOR", "PRUMO_NODE"):
+        for chave in ("NO_COLOR", "COLORTERM", "PRUMO_NODE"):
             env.pop(chave, None)
         kit = montar_kit(base)
         saidas = {}
