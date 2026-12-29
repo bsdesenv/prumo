@@ -361,10 +361,10 @@ Verificação:
 
 Todo leitor devolve o pedaço dele no formato do Retrato e a lista de `limites`, e não lança: o que não deu para ler vira limite, com o motivo.
 
-- **Retrato** (`instalador/painel/contrato.py`): `FORMATO`, `vazio()` (inteiro e sem dados), `conferir(retrato)` (a lista de erros, vazia quando está certo), `faixa_da_tarefa(plano, tarefa)`, `nome_da_faixa(faixa)` e `rotulo_da_faixa(faixa)`.
-- **Frases** (`instalador/painel/frases.py`): as frases que o README e o terminal dizem igual. `agora(retrato)` é a primeira frase da tela Agora; `espera(item)`, `quando(hora, agora)`, `dia(hora)`, `plural(n, um, varios)`.
+- **Retrato** (`instalador/painel/contrato.py`): `FORMATO`, `vazio()` (inteiro e sem dados), `conferir(retrato)` (a lista de erros, vazia quando está certo), `faixa_da_tarefa(plano, tarefa)`, `nome_da_faixa(faixa)`, `rotulo_da_faixa(faixa)` e `hora(valor)`, que é por onde passa toda hora antes de entrar nele. O `conferir` recusa hora fora do formato e acontecimento fora de ordem.
+- **Frases** (`instalador/painel/frases.py`): as frases que o README e o terminal dizem igual. `agora(retrato)` é a primeira frase da tela Agora; `espera(item)`, `longe(item)` e `acontecimento(item)` são a linha de cada um; `quando(hora)` dá a data, que é o que o README usa, e `ha(hora, agora)`, o "há 12 min" do terminal; `dia(hora)`, `plural(n, um, varios)`, `lista(nomes)` e `proxima(retrato)`, a próxima tarefa pronta para começar.
 - **Lugar** (`instalador/painel/contrato.py`): a classe com `raiz`, `principal`, `nome`, `gitdir`, `comum`, `onde` (o lugar de cada parte), `projeto` e `aparte` (o Repo de cada um, ou None), `kit` (a versão instalada, ou ""), `validador` e `limites`; e os caminhos da D4: `fatos`, `guarda`, `codigo` e `painel`.
-- **Git** (`instalador/painel/git.py`): `Repo(pasta, gitdir="", remoto="", ramo="", servidor="")` com `rodar(*args, prazo=10)`, que devolve o texto, ou None quando o git falha, falta ou passa do prazo. Limpa as variáveis do git que um gancho exporta, não pede senha e não mexe no índice.
+- **Git** (`instalador/painel/git.py`): `Repo(pasta, gitdir="", remoto="", ramo="", servidor="")` com `rodar(*args, prazo=10)`, que devolve o texto, ou None quando o git falha, falta ou passa do prazo. Limpa as variáveis do git que um gancho exporta, não pede senha em lugar nenhum, usa o comando de ssh que a pessoa configurou e não mexe no índice.
 - **Banca** (`tests/painel/banca.py`): `Maquina()`, `montar(m, cenario)` para cada um dos 16 `CENARIOS`, e o `Projeto` com `plano`, `trabalhar`, `marcar`, `assumir`, `comunicar`, `enviar`, `plantar_chaves`, `entregar(tarefa, assistente)`, `fim_da_resposta(assistente)` e `painel(*args)`. O `entregar` abre o pedido com a linha `Tarefa: T-NNN` (D7) e roda os ganchos que o projeto tem, como o assistente os roda. Os cenários: `junto`, `spec`, `maquina`, `aparte`, `aparte-sem-servidor`, `misto`, `equipe`, `equipe-aparte`, `sem-servidor`, `outra-pasta`, `so-claude`, `so-opencode`, `sem-plano`, `sem-prumo`, `sem-git` e `kit`. Eles cobrem as 12 linhas da tabela "Os cenários": "um dev só" é o caso comum, "o plano passa de um dev para dois" se monta a partir do `maquina`, e o plano antigo está no `kit`.
 - **Achar** (`instalador/painel/lugar.py`): `achar(pasta)` devolve o Lugar.
 - **PlanoLido** (`instalador/painel/plano.py`): `ler(caminho, arquivo, validador)` devolve `{"plano", "mensagens", "limites"}`, sem o que vem do git.
@@ -400,7 +400,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - verifica: sh testar.sh pecas/scripts/verificar.test.sh pecas/scripts/frentes/prompts.test.sh pecas/scripts/frentes/assumir.test.sh pecas/scripts/frentes/registro.test.sh pecas/scripts/frentes/trailer.test.sh
 - executor: mecanico
 
-### T-3501 — O contrato, o git e a banca dos cenários [pendente]
+### T-3501 — O contrato, o git e a banca dos cenários [concluida]
 - refs: AC-3501, AC-3502
 - depende: -
 - escreve: instalador/painel/__init__.py, instalador/painel/contrato.py, instalador/painel/git.py, instalador/painel/frases.py, tests/painel/banca.py, tests/painel/exemplo.json, tests/painel-contrato.test.py
@@ -647,6 +647,11 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: mecanico
 - motivo_depende: o protótipo é a base dos portes, e só sai quando ninguém mais o lê
 ```
+
+## Execução
+
+- **Linha de base**, em 28/12/2026, no b13d056: 177 de 178 verdes. A que falhou, `tests/instalar-saida.test.py`, herdava o `COLORTERM` do terminal do VS Code, e o teste passou a limpá-lo; o código do kit não mudou.
+- **T-3501**, pela sessão. O contrato ganhou o que faltava para as outras tarefas não divergirem: hora com formato conferido, acontecimentos em ordem, quem nunca vazio e a frase de cada espera e de cada acontecimento num lugar só. O git do painel não troca mais o `core.sshCommand` da pessoa nem abre janela de senha. Um teste cobra de todo módulo novo a D1 e a gramática do Python 3.8.
 
 ## NÃO CONFERIDO
 
