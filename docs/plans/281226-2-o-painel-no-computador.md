@@ -531,7 +531,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: pleno
 - decidir: pergunta: título que não cabe na coluna: cortar com reticências | quebrar em duas linhas
 
-### T-3515 — O consumo, quando a pessoa pede [pendente]
+### T-3515 — O consumo, quando a pessoa pede [concluida]
 - refs: AC-3522
 - depende: T-3501
 - escreve: instalador/painel/consumo.py, pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py, tests/painel-consumo.test.py
@@ -659,6 +659,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3504**, pelo `mecanico`, em duas voltas, com ajustes da sessão da etapa. O executor lia só a primeira linha do contexto de uma funcionalidade e escondia a linha com um tipo ou componente entre `<>`; os dois casos foram corrigidos. A funcionalidade sai do cabeçalho do arquivo dela, com o estado nas palavras do contrato.
 - **T-3506**, pelo `mecanico`, sem decisão em aberto. O endereço de um link só sai relativo, http ou https, e o espaço no nome de um arquivo vira %20. A sessão da etapa apertou o teste, que aceitava como marca do painel qualquer `img` ou `a` do texto hostil. A tabela recebe a célula já em Markdown seguro.
 - **T-3505**, pelo `pleno`. Decidido: a descrição de um agente ou de uma skill sai inteira, e quem desenha corta, porque a primeira frase diz quem ele é e só o desenho sabe a largura. Nome com um pedaço de 20 letras ou mais parece chave e não sai. Limite: a chave de pedaços curtos posta num campo de nome passa. Leva de 3 a 16 ms.
+- **T-3515**, pelo `pleno`. Decidido: o medidor ganhou a opção `--por-dia`, que imprime uma linha de JSON; importar um arquivo com hífen em outro processo seria um segundo contrato. São hoje e os 6 dias anteriores, no fuso de quem lê. O relatório de antes saiu igual, byte a byte, em 64 rodadas. Limite: a conversa feita em outra pasta de trabalho não entra, porque o medidor lê a pasta principal.
 
 ## NÃO CONFERIDO
 

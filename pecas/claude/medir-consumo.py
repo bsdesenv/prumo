@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Mede o consumo de token deste projeto nos dois runtimes.
 
-Uso:  python3 .claude/medir-consumo.py [--dias N] [--kit COMMIT] [--gravar-baseline] [--sessao ID]  (rodar na raiz do projeto)
+Uso:  python3 .claude/medir-consumo.py [--dias N] [--kit COMMIT] [--gravar-baseline] [--sessao ID] [--por-dia]  (rodar na raiz do projeto)
 
 --sessao ID mede so a sessao cujo id comeca por ID e os subagentes dela, o aninhado incluido: sem
 DELTA, sem o bloco QUALIDADE e sem --gravar-baseline, que e da janela e nao de uma sessao.
+
+--por-dia troca o relatorio por uma linha de JSON, para quem consome a conta (o painel): o custo por dia
+(no fuso de quem roda), assistente e modelo da janela do --dias, e os modelos sem preco.
 
 Codigo de saida: 0 medido; 3 quando algum modelo ficou sem preco (o relatorio sai inteiro, a linha do
 custo diz `sem preco` e o modelo); 2 para uso errado.
@@ -272,6 +275,7 @@ def novo(rotulo_ocupacao):
         "ctx_agente": collections.defaultdict(list),  # o contexto de cada chamada, por agente, a principal incluida
         "transcr": collections.defaultdict(set),  # transcripts com chamada de cada agente (so o Claude Code)
         "custo": 0.0,
+        "dia_modelo": collections.Counter(),  # (dia local, modelo) -> US$: o que o --por-dia entrega
         "saida": 0,
         "saida_sub": 0,  # a parte da saida que veio de subagente, para a media dos dois sair separada
         "piso": 0,  # respostas em que o escrito venceu o usage gravado (so o Claude Code)
@@ -322,7 +326,7 @@ def mult_gravacao(cc, cc1h):
     return ((cc - cc1h) * GRAVACAO_5M + cc1h * GRAVACAO_1H) / cc
 
 
-def contar(d, modelo, cr, cc, inp, out, sessao, sub, agente=None, custo=None, cc1h=0, transcript=None):
+def contar(d, modelo, cr, cc, inp, out, sessao, sub, agente=None, custo=None, cc1h=0, transcript=None, dia=""):
     """Soma uma chamada de API. custo None calcula pela tabela; o opencode ja grava o dele, sem
     separar componentes. cc1h: dos cc tokens gravados, os de TTL de 1 h; o resto paga o de 5 min."""
     total = cr + cc + inp
@@ -347,6 +351,8 @@ def contar(d, modelo, cr, cc, inp, out, sessao, sub, agente=None, custo=None, cc
         elif not modelo.startswith("<"):  # <synthetic> e mensagem local, nao chamada paga
             d["sem_preco"][modelo] += 1
     d["custo"] += custo
+    if not modelo.startswith("<"):
+        d["dia_modelo"][(dia, modelo)] += custo
     ses = d["sessoes"][sessao]
     ses["ctx"] += total
     ses["custo"] += custo
@@ -592,7 +598,8 @@ def medir_claude(desde, so_sessao=None):
                 saida = max(gravado, int(escrito[mid] / CHARS_POR_TOKEN))
                 if saida > gravado:
                     d["piso"] += 1
-                contar(d, m.get("model", "?"), cr, cc, inp, saida, sessao, lateral, agente, cc1h=cc1h, transcript=fp)
+                contar(d, m.get("model", "?"), cr, cc, inp, saida, sessao, lateral, agente, cc1h=cc1h, transcript=fp,
+                       dia=quando[mid].astimezone().date().isoformat() if quando[mid] else "")
                 grupo = "subagentes" if lateral else "principal"
                 for chave, v in (("leitura", cr), ("gravacao", cc), ("entrada", inp), ("chamadas", 1)):
                     d["cache_tok"][(grupo, chave)] += v
@@ -738,8 +745,8 @@ def medir_opencode(desde, so_sessao=None):
     args = (RAIZ, desde_ms)
     d = novo("bytes gravados por tipo de parte")
     con = sqlite3.connect(f"file:{OPENCODE_DB}?mode=ro", uri=True)
-    for dados, sessao, pai in con.execute(
-        """SELECT m.data, s.id, s.parent_id FROM message m JOIN session s ON s.id = m.session_id
+    for dados, sessao, pai, criada in con.execute(
+        """SELECT m.data, s.id, s.parent_id, m.time_created FROM message m JOIN session s ON s.id = m.session_id
            WHERE s.directory = ? AND m.time_created >= ? AND json_extract(m.data, '$.role') = 'assistant'""",
         args,
     ):
@@ -751,7 +758,8 @@ def medir_opencode(desde, so_sessao=None):
         cr, cc, inp = cache.get("read") or 0, cache.get("write") or 0, t.get("input") or 0
         if cr + cc + inp:
             contar(d, o.get("modelID", "?"), cr, cc, inp, t.get("output") or 0,
-                   (pai or sessao)[-8:], pai is not None, o.get("agent", "?"), o.get("cost") or 0.0)
+                   (pai or sessao)[-8:], pai is not None, o.get("agent", "?"), o.get("cost") or 0.0,
+                   dia=dt.date.fromtimestamp(criada / 1000).isoformat())
     for (n,) in con.execute(
         """SELECT COUNT(*) FROM message m
            JOIN session s ON s.id = m.session_id
@@ -1548,8 +1556,24 @@ def delta(antes, agora, incomparavel=None):
     return " | ".join(partes)
 
 
+def por_dia(desde):
+    """A linha de JSON do --por-dia: so numero, dia, assistente e nome de modelo, nada das conversas."""
+    custos, sem_preco = [], set()
+    for assistente, medir in (("claude", medir_claude), ("opencode", medir_opencode)):
+        d = None if SO_OPENCODE and assistente == "claude" else medir(desde)
+        if d is None:
+            continue
+        custos += [{"dia": dia, "assistente": assistente, "modelo": modelo, "custo": custo}
+                   for (dia, modelo), custo in sorted(d["dia_modelo"].items())]
+        sem_preco.update(d["sem_preco"])
+    print(json.dumps({"custos": custos, "semPreco": sorted(sem_preco)}))
+    return 0
+
+
 def main():
     desde, dias = corte(sys.argv)
+    if "--por-dia" in sys.argv:
+        return por_dia(desde)
     sessao = sessao_pedida(sys.argv)
     vencida = None if SO_OPENCODE else precos_vencidos()
     if vencida:  # antes de tudo: com a tabela a conferir, todo numero em US$ abaixo vale menos

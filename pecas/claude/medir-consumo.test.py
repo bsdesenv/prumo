@@ -595,6 +595,20 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("snapshot datado paga o preço do modelo", "claude-haiku" not in sem_preco
              and any(l.startswith("MODELO") and "claude-haiku-4-5-20251001" in l for l in linhas))
     conferir("mensagem sintética fora da conta", "<synthetic>" not in claude)
+    r_dia = executar(home, raiz, "--por-dia", env={"TZ": "UTC"})
+    por_dia = json.loads(r_dia.stdout)
+    somas = {}
+    for c in por_dia["custos"]:
+        chave = (c["assistente"], c["dia"])
+        somas[chave] = somas.get(chave, 0) + c["custo"]
+    conferir("--por-dia é uma linha de JSON, sem o relatório, e sai 0 mesmo com modelo sem preço",
+             r_dia.returncode == 0 and r_dia.stdout.count("\n") == 1)
+    conferir("--por-dia soma, por dia e assistente, o total do relatório",
+             {k: round(v, 2) for k, v in somas.items()} == {("claude", "2026-09-01"): 2.79,
+                                                            ("opencode", "1970-01-01"): 0.6})
+    conferir("--por-dia lista o modelo sem preço e deixa a mensagem sintética fora",
+             por_dia["semPreco"] == ["claude-desconhecido-9"]
+             and all(c["modelo"] != "<synthetic>" for c in por_dia["custos"]))
     conferir("composição do custo, com a gravação sem TTL a 1,25x",
              "COMPOSICAO DO CUSTO leitura de cache 22.6% | gravacao de cache 17.9% | entrada 2.3% | saida 57.3%"
              in claude)
