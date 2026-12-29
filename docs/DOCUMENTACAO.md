@@ -1975,6 +1975,11 @@ peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela
 ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização do prumo". O registro `adaptadas` de versões
 antigas é ignorado e sai no `--aplicar`.
 
+**O painel acompanha a atualização.** Com o painel ligado, o `--aplicar` troca a cópia dele, em
+`.git/prumo/painel`, antes de anotar a versão nova, e pede o redesenho; a falha ao trocar não para a
+atualização: sai numa linha no fim, com o comando, e a cópia antiga, que fica, avisa no próprio painel que
+parou.
+
 **O `settings.json` é instância, mas o que ele deve ao kit se confere.** Copiado uma vez na
 instalação, ele não recebe o que o kit acrescenta depois. O `atualizar.py` cobra dele seis
 coisas, todas pelas peças que o projeto tem: o hook do kit ligado no evento certo, o
@@ -2315,11 +2320,14 @@ Falta você
 Para responder tudo com o padrão, rode de novo com --recomendado:
      npx @bsdesenv/prumo@1.11.0 instalar --recomendado
 
+Para ver num lugar só o que está pronto, o que anda e o que falta:
+  npx @bsdesenv/prumo painel
+
 Abra o Claude Code nesta pasta e cole:
 continue a instalação do prumo
 ```
 
-Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor.
+Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor. A linha do painel sai uma vez, no fim de quem instalou, e não sai para quem já ligou o painel, na subpasta de um repositório, no `--simular` nem no `instalar` que o `atualizar` chama.
 
 Com o servidor já ligado, o item do ambiente só aparece quando há o que enviar, com o título "Enviar ao servidor o que você mudou". Quando só a versão é anotada no `kit.json`, a primeira linha do fim diz isso e conta o arquivo, no lugar de "nada foi escrito".
 
@@ -2559,7 +2567,10 @@ para trás.
 ### 16B.10. O remover
 
 `prumo remover` tira do projeto o que é do kit — e só o que é do kit. O plano vem do
-`instalador/remocao.py`, que confere o conteúdo antes de listar qualquer arquivo para apagar.
+`instalador/remocao.py`, que confere o conteúdo antes de listar qualquer arquivo para apagar. O painel
+ligado sai junto, de todas as pastas de trabalho, antes do resto e sem backup, porque um comando o refaz:
+dele fica só o registro de quando cada tarefa andou (`.git/prumo/fatos`), e uma falha ao tirá-lo vira uma
+linha no fim, sem parar a remoção.
 
 | O que | Sai quando | Senão |
 |---|---|---|

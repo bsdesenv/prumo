@@ -4,7 +4,8 @@ O plano do que sai é do instalador/remocao.py, que só marca para apagar o que 
 histórico ou registrado em adaptadas. O que você editou fica, listado como pendência. O spec/
 inteiro só sai com --spec; a memória do runtime, só com --memoria. Antes de apagar qualquer coisa,
 um tar com tudo que sai é gravado em ~/backups-ia/prumo-remocao-<data>.tgz: falhou o backup,
-nada é apagado. O --simular lista o plano e não escreve nem backup.
+nada é apagado. O painel, que mora na pasta do git, sai junto e não vai ao backup: um comando o refaz.
+O --simular lista o plano e não escreve nem backup.
 
 Uso:
   python3 remover.py [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
@@ -403,6 +404,8 @@ def main(argv=None):
             resultado["falhou"].append({"acao": {"tipo": "apaga", "destino": "spec"}, "texto": "apaga spec/",
                                         "erro": e, "motivo": acoes.motivo(e)})
     conclusao(resultado, pend, backup)
+    if resultado["painel"]:  # fora da caixa: o comando que ela traz é para copiar
+        print(" " * (ui.RECUO if no_fio() else 2) + resultado["painel"])
     return 1 if resultado["falhou"] else 0
 
 

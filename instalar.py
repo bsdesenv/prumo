@@ -28,7 +28,7 @@ from instalador.nucleo.caminhos import caminho_mem  # noqa: E402
 # O texto que a instalação mostra mora na tela.
 from instalador.tela import abrir, equipe  # noqa: E402
 from instalador.tela.escolhas import devolver_do_ambiente  # noqa: E402
-from instalador.tela.fim import aplicadas_do_kit, frase, imprimir_fim  # noqa: E402
+from instalador.tela.fim import aplicadas_do_kit, do_painel, frase, imprimir_fim  # noqa: E402
 from instalador.tela.relatorio import imprimir_detalhe  # noqa: E402
 from instalador.tela.instalacao import (  # noqa: E402
     NOMES_AGENTE, arquivos_agrupados, contador_copias, falha, imprimir_falha, imprimir_plano,
@@ -895,6 +895,8 @@ def _executar_tela(a, acoes, motor, ctx, proj, kit, interativo):
         return codigo
     if a.pelo_atualizar:  # o atualizar continua o fio e fecha no peso dele
         print(ui.passo_feito("Escolhas aplicadas", "a atualização segue"))
+        for linha in do_painel(resultado, proj, False):
+            print(ui.trilho(linha))
         return 0
     atualizar = resultado.get("atualizar")
     do_atualizar = (pendencias_do_atualizar(atualizar)

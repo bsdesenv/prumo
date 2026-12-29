@@ -19,6 +19,7 @@ daqui). Formas, cada acao com "tipo":
                                                     sem nada a tirar, pulado. Vai antes de todo apaga: a
                                                     execucao para na primeira falha, e o arquivo nao pode
                                                     ficar chamando o que ja saiu
+  painel      {}                                    tira o painel do projeto; o que não sai não para o resto
   atualizar  {"kit", "previstas", "arquivos"}      roda atualizar.main(argv, resultado) no mesmo processo
   modelos     {"modelos": {harness: {papel: id}}, "origens": {...}}  grava o model dos agentes e do opencode.json
 
@@ -30,7 +31,8 @@ executar(acoes, proj) aplica na ordem e devolve:
    "atualizar": None ou {"codigo", "aplicadas", "pendentes": [{"estado", "caminho"}], "avisos",
                          "motivo", "saida"}: o resultado que o atualizar.main preenche, e o texto
                          que ele imprimiu,
-   "modelos": None ou {"feito": [linha], "pulado": [linha], "falhou": [linha]}}
+   "modelos": None ou {"feito": [linha], "pulado": [linha], "falhou": [linha]},
+   "painel": a frase da ação painel: o que ficou dele ou por que não saiu, ou ""}
   pulado e o que nao precisou escrever (pasta ja existe, linha ja esta, git config ja com o valor,
   kit.json ja igual, apaga sem o arquivo, desconfig sem a chave ou com valor alheio, linha-fora
   sem a linha, pasta-fora com conteudo, reescreve sem nada a tirar): rodar de novo, sem resposta nova, nao escreve nada.
@@ -63,6 +65,7 @@ import shutil
 import subprocess
 import sys
 
+from instalador import com_painel
 from instalador import destinos as D
 from instalador import modelos
 from instalador.ambiente import local as ambiente_local
@@ -112,6 +115,8 @@ def _texto(a):
         return f"pasta-fora {a['destino']}"
     if t == "reescreve":
         return f"reescreve {a['destino']}"
+    if t == "painel":
+        return "tira o painel"
     if t == "atualizar":
         return f"atualizar.py --aplicar: {len(a['previstas'])} peças previstas"
     if t == "modelos":
@@ -525,11 +530,15 @@ _APLICA = {"pasta": _pasta, "copia": _copia, "linha": _linha, "git-config": _git
 
 
 def executar(acoes, proj):
-    resultado = {"feito": [], "pulado": [], "falhou": [], "atualizar": None, "modelos": None}
+    resultado = {"feito": [], "pulado": [], "falhou": [], "atualizar": None, "modelos": None, "painel": ""}
     for a in acoes:
         texto = _texto(a)
         try:
-            if a["tipo"] == "atualizar":
+            if a["tipo"] == "painel":  # a falha dele é uma frase no fim, e não para o resto
+                saiu, resultado["painel"] = com_painel.tirar(proj)
+                if saiu:
+                    resultado["feito"].append(texto)
+            elif a["tipo"] == "atualizar":
                 resultado["atualizar"] = _atualizar(a, proj)
             elif a["tipo"] == "modelos":
                 parte = _modelos(a, proj)

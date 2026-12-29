@@ -9,10 +9,12 @@ No terminal o texto anda no fio e leva cor e o tempo; em pipe sai o mesmo texto,
 o tempo. O que o dev faz e o que o agente faz vêm separados por instalador/passos.py (função pura); aqui
 só se imprime. A frase de passagem para o agente, do instalar, do --simular e do atualizar, é montada aqui, e
 só sai quando o assistente tem como atendê-la (a função passagem).
+
+Quem termina de instalar lê também, uma vez, como ver o painel, ou por que ele não foi atualizado.
 """
 import os
 
-from instalador import assistentes, passos, problemas, ui
+from instalador import assistentes, com_painel, passos, problemas, ui
 
 AGENTE_TITULO = "O agente termina lendo o seu projeto:"
 LISTA_INTEIRA = "A lista inteira, sem escrever nada:"
@@ -86,6 +88,14 @@ def frase(proj, kit):
 def aplicadas_do_kit(atualizar):
     """Quantos arquivos o atualizar aplicou, do resultado que o main dele preenche."""
     return (atualizar or {}).get("aplicadas") or 0
+
+
+def do_painel(resultado, proj, com_dica=True):
+    """As linhas do painel no fim: a falha que o atualizar trouxe ou, sem ela e com_dica, como ver o painel."""
+    falha = (resultado.get("atualizar") or {}).get("painel")
+    if falha:
+        return [falha]
+    return com_painel.dica(proj) if com_dica else []
 
 
 def feito(resultado, segundos, tela):
@@ -181,7 +191,8 @@ def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, envio
     chamada; chamada e completa trocam a chamada e a forma da frase, que sem isso é a curta em pipe e, no
     terminal, a completa só quando nenhum dos escolhidos está na máquina."""
     contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
-    corpo = _agente(contagem, runtimes) + falta(lista)
+    painel = do_painel(resultado, proj, com_frase)
+    corpo = _agente(contagem, runtimes) + falta(lista) + ([""] + painel if painel else [])
     print(feito(resultado, segundos, tela))
     for linha in corpo:
         print(ui.trilho(linha) if tela else linha)

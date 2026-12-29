@@ -282,7 +282,8 @@ def _fechar(kit, proj, runtimes, conferir):
     for linha in ui.envolver(PRIMEIRA_TAREFA % " ou ".join(NO_ASSISTENTE[r] for r in fim.escolhidos(usa)),
                              largura=max(20, ui.largura() - ui.RECUO)):
         print(" " * ui.RECUO + linha)
-    for linha in fim.falta(lista) if lista else ():
+    painel = fim.do_painel(resultado, proj)
+    for linha in (fim.falta(lista) if lista else []) + ([""] + painel if painel else []):
         print(ui.trilho(linha))
     print(ui.trilho())
     print(ui.trilho(fim.rodape(kit)))

@@ -40,9 +40,12 @@ def _texto(linha):
         print(ui.trilho(pedaco))
 
 
-def _passagem(chamada, kit, avisos=()):
-    """O que houve, o que fazer e a frase, em linha própria; fecha com o rodapé."""
+def _passagem(chamada, kit, painel, avisos=()):
+    """O que houve, o que fazer e a frase, em linha própria; fecha com o rodapé. painel: as linhas do
+    fim.do_painel, antes de tudo."""
     print(ui.trilho())
+    for linha in painel + [""] if painel else []:
+        print(ui.trilho(linha))
     for aviso in avisos:
         _texto(aviso)
     _texto(chamada)
@@ -50,12 +53,11 @@ def _passagem(chamada, kit, avisos=()):
     print(" " * ui.RECUO + fim.rodape(kit))
 
 
-def _pronto(lista, kit):
+def _pronto(lista, kit, painel):
     print(ui.trilho())
     print(ui.peso(ui.destaque(PRONTO)))
-    if lista:
-        for linha in fim.falta(lista):
-            print(ui.trilho(linha))
+    for linha in (fim.falta(lista) if lista else []) + ([""] + painel if painel else []):
+        print(ui.trilho(linha))
     print(ui.trilho())
     print(ui.trilho(fim.rodape(kit)))
 
@@ -69,19 +71,20 @@ def encerrar(resultado, pendencias, kit, runtimes, segundos, destinos, envio, pr
     if sum(contagem.values()) and not fim.tem_instrucao(proj):  # o assistente abriria sem saber do kit
         fim.imprimir_fim(*lista_de_hoje)
         return
+    painel = fim.do_painel(resultado, proj)
     try:
         if not sum(contagem.values()):
             print(fim.feito(resultado, segundos, True))
-            _pronto(lista, kit)
+            _pronto(lista, kit, painel)
         elif not terminal.disponivel():
             fim.imprimir_fim(*lista_de_hoje)
         elif "claude" in escolhidos and assistentes.no_editor():
             print(fim.feito(resultado, segundos, True))
-            _passagem(fim.PELO_ICONE, kit)
+            _passagem(fim.PELO_ICONE, kit, painel)
         else:
             _sem_editor(lista_de_hoje, escolhidos, proj, conferir)
     except KeyboardInterrupt:  # Ctrl+C entre uma coisa e outra: vale como abrir depois
-        _passagem("Quando quiser, abra o assistente nesta pasta e escreva:", kit)
+        _passagem("Quando quiser, abra o assistente nesta pasta e escreva:", kit, painel)
 
 
 def _conferir_versoes(escolhidos):
@@ -127,12 +130,13 @@ def _perguntar(resultado, segundos, abrir, avisos, kit, proj, conferir):
     for aviso in avisos:
         _texto(aviso)
     sys.stdout.flush()
+    painel = fim.do_painel(resultado, proj)
     opcoes = [{"valor": r, "rotulo": "Abrir o " + NOMES[r]} for r in abrir]
     opcoes.append({"valor": DEPOIS, "rotulo": "Eu abro depois"})
     escolha = terminal.selecionar(PERGUNTA, opcoes, ajuda=[CONFIA, LEITURA] if "claude" in abrir else [LEITURA],
                                   rotulo_feito="Abrir agora?")
     if escolha == DEPOIS:
-        _passagem("Quando quiser, abra o assistente nesta pasta e escreva:", kit)
+        _passagem("Quando quiser, abra o assistente nesta pasta e escreva:", kit, painel)
         return
     nome = NOMES[escolha]
     print(ui.trilho())
@@ -141,25 +145,25 @@ def _perguntar(resultado, segundos, abrir, avisos, kit, proj, conferir):
     try:
         codigo, interrompido = _abrir(escolha, proj, fim.texto_frase(kit))
     except OSError as erro:
-        _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit,
+        _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit, painel,
                   ["Não consegui abrir o %s: %s." % (nome, erro.strerror or erro)])
         return
-    _volta(nome, codigo, interrompido, kit, conferir)
+    _volta(nome, codigo, interrompido, kit, painel, conferir)
 
 
-def _volta(nome, codigo, interrompido, kit, conferir):
+def _volta(nome, codigo, interrompido, kit, painel, conferir):
     """Lê o projeto de novo. Só diz que terminou quando nada falta ao assistente."""
     print()
     try:
         pendencias, destinos, envio = conferir()
         contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     except Exception:  # o assistente pode ter deixado um arquivo que não se lê: sem traceback
-        _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit, [NAO_CONFERIU])
+        _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit, painel, [NAO_CONFERIU])
         return
     if not sum(contagem.values()):
-        _pronto(lista, kit)
+        _pronto(lista, kit, painel)
         return
-    _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit,
+    _passagem("Para continuar, abra o %s nesta pasta e escreva:" % nome, kit, painel,
               [_o_que_houve(nome, codigo, interrompido)])
 
 

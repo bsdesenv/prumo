@@ -21,7 +21,8 @@ from . import contrato
 from .desenho import texto as inerte
 
 PACOTE = os.path.dirname(os.path.abspath(__file__))
-# Mais que os 20 s de um redesenho: quem tira o painel espera o que está em curso acabar.
+# Mais que os 20 s de um redesenho: quem tira o painel, ou troca a cópia pelo atualizar, espera o que está em curso
+# acabar.
 PRAZO_DE_REMOVER = 25
 TEMPORARIA = re.compile(r"\.tmp-([1-9]\d*)-")
 IMAGEM = re.compile(r"img/([^\"'()\s/]+\.svg)")
@@ -294,17 +295,28 @@ def apagar_erro(lugar):
             os.remove(os.path.join(lugar.guarda, "erro.txt"))
 
 
-def remover(lugar):
-    """Tira as pastas painel que o painel cria: a do projeto e a de cada pasta de trabalho, também a da que já não
-    está no disco. Os fatos, o mapa e os escapes ficam. Devolve (quantas saíram, por que o resto ficou)."""
-    if not lugar.comum:
-        return 0, []
+def _gits(lugar):
+    """A pasta do git de cada pasta de trabalho, e a do projeto por último: é a que tem a trava."""
     arvores = os.path.join(lugar.comum, "worktrees")
     gits = []
     if os.path.isdir(arvores) and not os.path.islink(arvores):
         gits = [os.path.join(arvores, n) for n in sorted(os.listdir(arvores))
                 if not os.path.islink(os.path.join(arvores, n))]
-    gits = list(dict.fromkeys(gits + [lugar.gitdir, lugar.comum]))  # a do projeto por último: é a que tem a trava
+    return list(dict.fromkeys(gits + [lugar.gitdir, lugar.comum]))
+
+
+def ha(lugar):
+    """Há pasta do painel em alguma pasta de trabalho deste projeto."""
+    return bool(lugar.comum) and any(os.path.lexists(os.path.join(git, "prumo", "painel")) for git in _gits(lugar))
+
+
+def remover(lugar):
+    """Tira as pastas painel que o painel cria: a do projeto e a de cada pasta de trabalho, também a da que já não
+    está no disco. Os fatos, o mapa e os escapes ficam; a pasta prumo que sobra vazia sai. Devolve (quantas saíram,
+    por que o resto ficou)."""
+    if not lugar.comum:
+        return 0, []
+    gits = _gits(lugar)
     saidas, ficaram = 0, []
     try:
         tem_trava = os.path.isdir(_pasta(lugar.comum, "prumo", "painel", criar=False))
@@ -322,6 +334,8 @@ def remover(lugar):
                 if os.path.isdir(pasta):
                     shutil.rmtree(pasta)
                     saidas += 1
+                    with contextlib.suppress(OSError):  # só sai vazia: a que tem o mapa ou os fatos fica
+                        os.rmdir(os.path.dirname(pasta))
             except Barrado as motivo:
                 ficaram.append(str(motivo))
             except OSError:

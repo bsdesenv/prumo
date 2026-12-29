@@ -15,6 +15,9 @@ O que é do kit:
 - o que o kit já entregou e aposentou (as aposentadas do manifesto), se está como ele o entregou;
 - o spec/_fontes/kit.json, que é do kit inteiro.
 
+O painel, que mora na pasta do git, sai inteiro, de todas as pastas de trabalho, e sem backup: um comando o refaz.
+Dele ficam os fatos (quando cada tarefa andou), como fica o mapa do kit. Vale também onde o kit já não está.
+
 O que NÃO é do kit (vira pendência, nunca apaga):
 - peça ou instância editada ou preenchida: "apague à mão";
 - core.hooksPath com valor alheio;
@@ -30,7 +33,7 @@ chamando o que já saiu. Sem JSON legível, o remover não consegue tirar o hook
 fica, como pendência que diz por quê. O plugin core do OpenCode que você editou fica, e com ele ficam
 o safety-net.sh, o trava-pleno.py e o settings.json com o deny, que ele usa.
 
-Formas das ações: apaga, pasta-fora, desconfig, linha-fora e reescreve (as de remoção do acoes.py). O
+Formas das ações: painel, apaga, pasta-fora, desconfig, linha-fora e reescreve (as de remoção do acoes.py). O
 destino de apaga é relativo ao projeto, ou absoluto para a memória. resumo(proj, acoes) diz o plano em
 palavras de quem usa, agrupado por pasta e com contagem: é o que a tela mostra.
 
@@ -45,6 +48,7 @@ import os
 import shlex
 
 from instalador import acoes as acoes_mod
+from instalador import com_painel
 from instalador import modelos as modelos_mod
 from instalador import destinos as destinos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
@@ -473,6 +477,10 @@ def planejar(ctx, opcoes):
     if os.path.isdir(os.path.join(proj, "spec")) and not opcoes.get("spec"):
         add("spec", "spec/", "spec/ fica: --spec apaga a pasta inteira, com backup")
 
+    # antes de tudo: sem a cópia, os avisos que ainda estão no projeto e nas outras pastas de trabalho não fazem nada
+    if com_painel.ha(proj):
+        acoes.insert(0, {"tipo": "painel"})
+
     n_arquivos = sum(1 for a in acoes if a["tipo"] == "apaga")
     n_pastas = sum(1 for a in acoes if a["tipo"] == "pasta-fora")
     return acoes, pend, (n_arquivos, n_pastas)
@@ -509,7 +517,9 @@ def resumo(proj, acoes):
         return grupos[chave]
 
     for i, a in enumerate(acoes):
-        if a["tipo"] == "apaga":
+        if a["tipo"] == "painel":
+            entra(("painel", ""), "apagar", i)
+        elif a["tipo"] == "apaga":
             entra(("apagar", _grupo(proj, a["destino"])), "apagar", i)["arquivos"] += 1
         elif a["tipo"] == "pasta-fora":
             entra(("apagar", _grupo(proj, a["destino"], pasta=True)), "apagar", i)["pastas"] += 1
@@ -522,7 +532,9 @@ def resumo(proj, acoes):
     saida = []
     for chave in ordem:
         g = grupos[chave]
-        if chave[0] == "apagar" and not chave[1].endswith("/"):  # um arquivo da raiz, como o CLAUDE.md
+        if chave[0] == "painel":
+            valor = "o painel, na pasta do git (não vai ao backup: um comando o refaz)"
+        elif chave[0] == "apagar" and not chave[1].endswith("/"):  # um arquivo da raiz, como o CLAUDE.md
             valor = chave[1]
         elif chave[0] == "apagar":
             partes = [_conta(g["arquivos"], "arquivo", "arquivos")] if g["arquivos"] else []

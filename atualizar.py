@@ -83,6 +83,7 @@ KIT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KIT)  # o instalador/ é do kit, mesmo quando o script é chamado por link
 from instalador import acoes as acoes_mod  # noqa: E402
 from instalador.ajuda import AnalisadorPt  # noqa: E402
+from instalador import com_painel  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
 from instalador import pendencias as pendencias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
@@ -539,8 +540,8 @@ def main(argv=None, resultado=None):
     instalar, passa um dict em resultado, e o main o preenche com o que a saida diz em texto:
     {"codigo", "aplicadas", "trocadas" (as que já estavam no projeto, em versão antiga), "pendentes":
     [{"estado", "caminho"}], "esperam": [caminho], "avisos": [str], "motivo"}; com a lista de guarda herdada,
-    também "heranca" (as linhas da tela) e "sairam" (caminhos). Um "kit_json" no dict vale no lugar do gravado
-    no projeto.
+    também "heranca" (as linhas da tela) e "sairam" (caminhos); se a cópia do painel não trocou, "painel" (a
+    frase). Um "kit_json" no dict vale no lugar do gravado no projeto.
     Com "modelos_com_quem_chama" no dict, o modelo do opencode fica para a etapa modelos de quem chama."""
     if resultado is None:
         resultado = {}
@@ -583,9 +584,14 @@ def main(argv=None, resultado=None):
                             and i["grupo"] in parados]
     if not modelos_depois and sinais(proj, gravado)["opencode"]:
         notas += acertar_modelos_opencode(a, proj, gravado, avisos, ui_mod)
-    gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
-    return fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, enfeita, ui_mod,
-                            resultado)
+    # a cópia do painel troca antes da versão: a velha, ao ver o kit mais novo, para de desenhar
+    with com_painel.copia_nova(proj, a.aplicar) as falha_do_painel:
+        gravar_kit_json(a, arq_versao, versao, gravado, antes, pendente, enfeita, ui_mod)
+    codigo = fechar_relatorio(a, proj, itens, pendente, avisos, escritos, feitos, notas, enfeita, ui_mod, resultado)
+    if falha_do_painel:
+        print((" " * ui_mod.RECUO if enfeita and ui_mod is not None else "") + falha_do_painel)
+        resultado["painel"] = falha_do_painel
+    return codigo
 
 
 if __name__ == "__main__":

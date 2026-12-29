@@ -97,7 +97,8 @@ def _argumentos(argv):
     return pedido
 
 
-def _versao():
+def versao():
+    """A versão que a cópia dos gatilhos leva: a do pacote que a grava."""
     try:
         with open(os.path.join(KIT, "package.json"), encoding="utf-8") as f:
             return str(json.load(f)["version"])
@@ -119,7 +120,7 @@ def _sem_onde_gravar(lugar):
     return "o prumo não está instalado neste projeto", frases.INSTALAR
 
 
-def _por_que(erro):
+def por_que(erro):
     """Por que não se gravou, sem o caminho desta máquina, que a mensagem do sistema traz."""
     if isinstance(erro, gravar.Barrado):
         return str(erro)
@@ -139,7 +140,7 @@ def _vez(lugar, motivo):
             vez = gravar.trava(lugar, PRAZO_DA_TRAVA, criar=True)
             motivo = "" if vez.__enter__() else OCUPADO
         except (gravar.Barrado, OSError) as erro:
-            vez, motivo = None, _por_que(erro)
+            vez, motivo = None, por_que(erro)
     try:
         yield motivo
     finally:
@@ -230,9 +231,9 @@ def _mostrar(lugar, pedido):
             if arquivos:
                 try:
                     readme = gravar.desenho(lugar, arquivos)
-                    gravar.codigo(lugar, _versao())
+                    gravar.codigo(lugar, versao())
                 except (gravar.Barrado, OSError) as erro:
-                    readme, motivo = "", _por_que(erro)
+                    readme, motivo = "", por_que(erro)
         except _Uso:
             raise
         except Exception as erro:
@@ -263,6 +264,14 @@ def _mostrar(lugar, pedido):
     return 1 if motivo and not falta else 0
 
 
+def ficou_o_registro(lugar, base=os.curdir):
+    """O que fica depois de tirar o painel, com o caminho a partir de `base`; "" quando não há."""
+    if not os.path.isfile(lugar.fatos):
+        return ""
+    return ("Do painel, ficou só o registro de quando cada tarefa andou, em %s. Apague o arquivo se não quiser guardá-lo."
+            % os.path.relpath(lugar.fatos, base))
+
+
 def _remover(lugar):
     if not lugar.comum:
         print("Este projeto não usa git: o painel não grava nada aqui, e não há o que tirar.")
@@ -270,16 +279,15 @@ def _remover(lugar):
     try:
         saidas, ficaram = gravar.remover(lugar)
     except (gravar.Barrado, OSError) as erro:
-        print("Nada foi tirado: %s." % (OCUPADO if isinstance(erro, gravar.Ocupado) else _por_que(erro)),
+        print("Nada foi tirado: %s." % (OCUPADO if isinstance(erro, gravar.Ocupado) else por_que(erro)),
               file=sys.stderr)
         return 1
     if saidas:
         print("O painel foi tirado deste computador.")
     elif not ficaram:
         print("O painel não está gravado neste projeto: não há o que tirar.")
-    if os.path.isfile(lugar.fatos):
-        print("Ficou só o registro de quando cada tarefa andou, em %s. Apague o arquivo se não quiser guardá-lo."
-              % os.path.relpath(lugar.fatos))
+    if ficou_o_registro(lugar):
+        print(ficou_o_registro(lugar))
     for motivo in ficaram:
         print("Ficou uma parte: %s." % motivo, file=sys.stderr)
     return 1 if ficaram else 0
