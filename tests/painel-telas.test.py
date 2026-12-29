@@ -17,7 +17,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, RAIZ)
 sys.dont_write_bytecode = True
 from instalador.painel import contrato, frases  # noqa: E402
-from instalador.painel.desenho import telas  # noqa: E402
+from instalador.painel.desenho import cartoes, letras, telas, tempo  # noqa: E402
 
 FALHAS = []
 TOTAL = 0
@@ -175,7 +175,17 @@ for nome, r in CENARIOS:
         conferir("%s, %s: o menu é o mesmo" % (nome, caminho), [a for a in menu if a in MENU][:7] == MENU, menu[:9])
         conferir("%s, %s: diz de onde leu, quando e a última busca" % (nome, caminho),
                  ("Lido em " + lido if lido else "Não se sabe quando foi lido") in t
-                 and ("Última busca no servidor" if r["projeto"]["servidor"] else "Sem servidor") in t)
+                 and ("Última busca no servidor" if r["projeto"]["servidor"] or r["projeto"]["buscadoEm"]
+                      else "Sem servidor") in t)
+r = exemplo()
+r["projeto"]["servidor"] = ""
+buscou = frases.rodape(r)
+r["projeto"]["buscadoEm"] = ""
+nunca = frases.rodape(r)
+conferir("quem buscou não lê que não há servidor, mesmo sem o endereço para mostrar",
+         "Última busca no servidor: %s." % frases.quando(EXEMPLO["projeto"]["buscadoEm"]) in buscou
+         and not any("Sem servidor" in x for x in buscou)
+         and "Sem servidor: só aparece o que há neste computador." in nunca, (buscou, nunca))
 
 internos = re.findall(r"\b(?:Retrato|[Ff]aixas?|[Ff]atos?|[Dd]egraus?|[Gg]atilhos?)\b",
                       " ".join(tudo(t) for c, t in SAIDAS["vazio"].items() if c.endswith(".md")))
@@ -246,8 +256,6 @@ quem = um["telas/frentes.md"]
 numeradas = re.findall(r"[Ff]rente \d|\d+ frentes?\b", " ".join(tudo(t) for c, t in um.items() if c.endswith(".md")))
 conferir("um dev só: a tela Frentes fala da pessoa",
          "# Quem conduz" in quem and "Ana conduz os planos abertos." in quem and not numeradas, numeradas)
-conferir("a legenda só explica a seta quando há recado",
-         "A seta é o recado" in SAIDAS["exemplo"]["README.md"] and "A seta é o recado" not in um["README.md"])
 r = exemplo()
 antigo = dict(r["mensagens"][0], id="M-99", texto="Isto já passou.", estado="sem resposta",
               plano=next(p["id"] for p in r["planos"] if p["estado"] == "concluído"))
@@ -289,7 +297,247 @@ tarde = telas.desenhar(r)
 conferir("sem horário não há desenho, e a tela diz por quê",
          "Ainda não há acontecimento" in semhora["telas/linha-do-tempo.md"]
          and not any("Linha do tempo de" in t for t in semhora.values())
-         and "Sem desenho: não houve nada com hora nos últimos 7 dias." in tarde["README.md"])
+         and "Sem desenho: não houve nada nos últimos 7 dias." in tarde["README.md"])
+
+
+# A linha do tempo desenhada: uma coluna por dia, uma linha por pessoa
+def formas(svg):
+    """(retângulos sem a moldura, textos), cada um com a caixa que ocupa: (x0, y0, x1, y1)."""
+    retangulos, textos = [], []
+    for x, y, w, h, cls in re.findall(r'<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)" '
+                                      r'rx="[^"]*" class="([^"]*)"', svg):
+        if cls != "moldura":
+            retangulos.append((float(x), float(y), float(x) + float(w), float(y) + float(h)))
+    for x, y, tam, peso, cls, resto, dito in re.findall(
+            r'<text x="([^"]*)" y="([^"]*)" font-size="([^"]*)" font-weight="(\d+)" class="([^"]*)"([^>]*)>'
+            r'([^<]*)</text>', svg):
+        x, y, tam, dito = float(x), float(y), float(tam), html.unescape(dito)
+        fixa = re.search(r'textLength="([^"]*)"', resto)
+        w = float(fixa.group(1)) if fixa else letras.largura(dito, tam, int(peso), cls.endswith(" m"))
+        textos.append({"caixa": (x, y - .8 * tam, x + w, y + .2 * tam), "x": x, "y": y, "tam": tam,
+                       "peso": int(peso), "cls": cls, "dito": dito})
+    return retangulos, textos
+
+
+def cruzados(caixas):
+    return [(a, b) for i, a in enumerate(caixas) for b in caixas[i + 1:]
+            if a[0] < b[2] - .1 and b[0] < a[2] - .1 and a[1] < b[3] - .1 and b[1] < a[3] - .1]
+
+
+ETIQUETA = re.compile(r"(?:! )?(T-\d+…?)$")
+CURTA = re.compile(r"(\d+) (\w{3})$")
+
+
+def fora_do_lugar(d):
+    """O que cruza, sai da caixa, sai da coluna do dia ou sai do desenho."""
+    retangulos, textos = formas(d.svg)
+    ruins = cruzados(retangulos) + cruzados([t["caixa"] for t in textos])
+    alto = float(re.search(r'height="(\d+)"', d.svg).group(1))
+    ruins += [c for c in retangulos + [t["caixa"] for t in textos]
+              if c[0] < 1 or c[2] > d.largura - 1 or c[1] < 0 or c[3] > alto]
+    if d.largura == cartoes.CHEIO:
+        col = (cartoes.CHEIO - 2 * tempo.ESQ) / 7
+        cortes = [tempo.ESQ + i * col for i in range(1, 7)]
+    else:
+        cortes = [tempo.DATA - 2]
+    colunas = retangulos + [t["caixa"] for t in textos if t["tam"] != 13]
+    ruins += [(c, corte) for c in colunas for corte in cortes if c[0] < corte < c[2]]
+    for t in textos:
+        if ETIQUETA.match(t["dito"]):
+            a = t["caixa"]
+            if not any(r[0] <= a[0] and a[2] <= r[2] and r[1] <= t["y"] <= r[3] for r in retangulos):
+                ruins.append(("fora da etiqueta", t["dito"]))
+    return ruins
+
+
+def celulas(d):
+    """{(pessoa, "16 dez"): (etiquetas, quantas no "e mais N", o número grande)}, lido do desenho largo."""
+    textos = formas(d.svg)[1]
+    col = (cartoes.CHEIO - 2 * tempo.ESQ) / 7
+    datas = [t["dito"] for t in textos if t["y"] < 30 and CURTA.match(t["dito"])]
+    nomes = sorted((t["y"], t["dito"].split(" · ")[0]) for t in textos if t["tam"] == 13)
+    achado = {}
+    for t in textos:
+        etiqueta, resto = ETIQUETA.match(t["dito"]), re.match(r"e mais (\d+)$", t["dito"])
+        if etiqueta or resto or t["tam"] == 24:
+            nome = [n for y, n in nomes if y < t["y"]][-1]
+            meio = (t["caixa"][0] + t["caixa"][2]) / 2
+            c = achado.setdefault((nome, datas[int((meio - tempo.ESQ) // col)]), [[], 0, 0])
+            if etiqueta:
+                c[0].append(etiqueta.group(1))
+            elif resto:
+                c[1] = int(resto.group(1))
+            else:
+                c[2] = int(t["dito"])
+    return achado
+
+
+def esperadas(r):
+    """{(pessoa, "16 dez"): {id: estado}} das tarefas com dia conhecido."""
+    certo = {}
+    for p in r["planos"]:
+        for t in cartoes.ao_vivo(p, r)["tarefas"]:
+            dia = {"concluida": t["fim"], "parada": t["fim"] or t["inicio"], "andamento": r["lidoEm"]}.get(t["estado"])
+            if dia:
+                nome = contrato.nome_da_faixa(contrato.faixa_da_tarefa(p, t))
+                certo.setdefault((nome, frases.dia(dia[:10])), {})[t["id"]] = t["estado"]
+    return certo
+
+
+def conta_certa(r, d):
+    """As etiquetas mais o "e mais N" são as tarefas do dia, o número grande são as prontas, e a que está em
+    andamento ou parada só fica de fora quando nenhuma pronta está à mostra."""
+    certo, ruins = esperadas(r), []
+
+    def inteiro(nome):
+        """O desenho corta o nome longo; o esperado o traz inteiro."""
+        return next((n for n, _ in certo if " ".join(n.split()).startswith(nome.rstrip("…"))), nome)
+
+    achado = {(inteiro(nome), dia): c for (nome, dia), c in celulas(d).items()}
+    for chave in set(certo) | set(achado):
+        do_dia = certo.get(chave, {})
+        etiquetas, mais, grande = achado.get(chave) or [[], 0, 0]
+        mostradas = [do_dia.get(i) for i in etiquetas]
+        prontas = sum(e == "concluida" for e in do_dia.values())
+        urgentes = [i for i, e in do_dia.items() if e != "concluida" and i not in etiquetas]
+        if None in mostradas or len(etiquetas) + mais != len(do_dia) or grande != prontas \
+                or (urgentes and "concluida" in mostradas):
+            ruins.append((chave, etiquetas, mais, grande, len(do_dia), urgentes))
+    return ruins
+
+
+def vinte():
+    """O exemplo com um dia de 20 tarefas da Ana, mais uma parada e a em andamento, e muito commit."""
+    r = exemplo()
+    plano = r["planos"][0]
+    molde = plano["tarefas"][0]
+    plano["tarefas"] += [dict(molde, id="T-%d" % (400 + i), fim=r["lidoEm"], depende=[]) for i in range(20)]
+    plano["tarefas"].append(dict(molde, id="T-499", estado="parada", fim=r["lidoEm"], depende=[]))
+    commit = next(a for a in r["acontecimentos"] if a["tipo"] == "commit")
+    r["acontecimentos"] += [commit] * 1234
+    return r
+
+
+def numero_longo():
+    r = vinte()
+    for i, t in enumerate(t for p in r["planos"] for t in p["tarefas"]):
+        t["id"] = "T-%d" % (12345 + i)
+    r["agora"] = []
+    return r
+
+
+def nome_longo():
+    r = exemplo()
+    r["planos"][0]["frentes"][0]["pessoa"] = "Ana Maria dos Santos Albuquerque de Vasconcelos " * 3
+    r["planos"][0]["frentes"][0]["titulo"] = "cálculo, API e tudo o mais que existe " * 3
+    return r
+
+
+def linhas_do_desenho(r, estreito=False):
+    return tempo.desenhar(r, estreito)[0]
+
+
+def informado(d):
+    """O que um desenho conta: quantas tarefas, os números grandes, os commits e os recados."""
+    ditos = [(t["dito"], t["tam"]) for t in formas(d.svg)[1]]
+    mais = [int(m.group(1)) for m in (re.match(r"e mais (\d+)$", x) for x, _ in ditos) if m]
+    return (sum(bool(ETIQUETA.match(x)) for x, _ in ditos) + sum(mais), sorted(x for x, tam in ditos if tam == 24),
+            sorted(x for x, _ in ditos if re.match(r"\d+ (commit|recado)s?$", x)))
+
+
+CASOS = (("uma pessoa", com_faixas(1)), ("duas", exemplo()), ("sete", com_faixas(7)), ("20 num dia", vinte()),
+         ("número longo", numero_longo()), ("nome longo", nome_longo()))
+for nome, r in CASOS:
+    largo, estreito = linhas_do_desenho(r)[0], linhas_do_desenho(r, True)[0]
+    ruins = fora_do_lugar(largo) + fora_do_lugar(estreito)
+    conferir("linha do tempo, %s: nada cruza, sai da caixa ou sai da coluna" % nome,
+             not ruins and (largo.largura, estreito.largura) == (716, 356), ruins[:3])
+    ruins = conta_certa(r, largo)
+    conferir("linha do tempo, %s: as etiquetas mais o \"e mais N\" são a contagem do dia" % nome,
+             not ruins and celulas(largo), ruins[:3])
+    conferir("linha do tempo, %s: o celular conta o mesmo que o desenho largo" % nome,
+             informado(estreito) == informado(largo), (informado(estreito), informado(largo)))
+    ditos = [t["dito"] for d in (largo, estreito) for t in formas(d.svg)[1]]
+    inventadas = [x for x in ditos if re.search(r"\bhoje\b|\d\dh\b|\b\dh\b|\d:\d\d", x)]
+    conferir("linha do tempo, %s: nem \"hoje\" nem hora" % nome, not inventadas, inventadas[:4])
+
+longe = [t for d in (linhas_do_desenho(vinte())[0],) for t in formas(d.svg)[1] if t["dito"] in ("! T-499", "T-104")]
+conferir("a parada e a que está em andamento não caem no \"e mais N\"",
+         len(longe) == 2 and [t["cls"] for t in longe] == ["erro m", "preto m"], longe)
+cabecalho = [t["dito"] for t in formas(linhas_do_desenho(exemplo())[0].svg)[1] if t["y"] < 30]
+conferir("o cabeçalho traz o dia da semana e a data, também no último dia",
+         cabecalho == ["sáb", "12 dez", "dom", "13 dez", "seg", "14 dez", "ter", "15 dez", "qua", "16 dez",
+                       "qui", "17 dez", "sex", "18 dez"], cabecalho)
+
+
+def sem_hora(valor):
+    """O mesmo retrato em que toda fonte só disse o dia."""
+    if isinstance(valor, dict):
+        return {k: sem_hora(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [sem_hora(v) for v in valor]
+    return valor[:10] if isinstance(valor, str) and re.match(r"\d{4}-\d\d-\d\dT", valor) else valor
+
+
+r = exemplo()
+r["planos"][0]["tarefas"][0]["fim"] = "2026-12-16T23:00:00-03:00"  # a T-101 acaba depois da T-102
+conferir("a hora não muda o desenho: a tarefa que só tem o dia entra como as outras, na ordem do número",
+         all(linhas_do_desenho(sem_hora(r), e)[0].svg == linhas_do_desenho(r, e)[0].svg for e in (False, True)))
+r = exemplo()
+r["planos"][0]["tarefas"][0]["fim"] = ""
+sem_dia = sum(t["estado"] == "concluida" and not t["fim"] for p in r["planos"] for t in p["tarefas"])
+frase = "Fora do desenho, sem o dia anotado: %d tarefas prontas." % sem_dia
+saida = telas.desenhar(r)
+desenhadas = sum(len(c[0]) + c[1] for c in celulas(tempo.desenhar(r)[0][0]).values())
+conferir("a tarefa pronta sem dia fica fora do desenho e vai dita em texto",
+         sem_dia > 1 and frase in saida["README.md"] and frase in saida["telas/linha-do-tempo.md"]
+         and desenhadas == sum(len(x) for x in esperadas(r).values()), (sem_dia, desenhadas))
+
+dito = linhas_do_desenho(exemplo())[0].alt
+conferir("o texto alternativo traz os totais, e por pessoa quando há mais de uma",
+         dito.startswith("Linha do tempo de 12 dez a 18 dez: 4 tarefas prontas, 2 em andamento, 1 parada, ")
+         and " Ana: 2 tarefas prontas, 1 em andamento, 1 parada" in dito
+         and " Beto: 2 tarefas prontas, 1 em andamento" in dito
+         and "Ana:" not in linhas_do_desenho(com_faixas(1))[0].alt, dito)
+
+celular = [t["dito"] for t in formas(linhas_do_desenho(exemplo(), True)[0].svg)[1]]
+datas = [x for x in celular if CURTA.match(x) or re.match(r"\d+ a \d+ \w{3}$", x)]
+conferir("no celular, um dia por linha, do mais novo ao mais antigo, e os vazios juntos numa só",
+         datas == ["18 dez", "17 dez", "16 dez", "12 a 15 dez"] * 2, datas)
+
+
+def legenda(r):
+    return tempo.desenhar(r)[1]
+
+
+r = exemplo()
+for t in (t for p in r["planos"] for t in p["tarefas"] if t["estado"] in ("andamento", "parada")):
+    t["estado"] = "pendente"
+r["agora"] = []
+conferir("a legenda só diz as cores que aparecem",
+         legenda(exemplo()) == "Cada etiqueta é uma tarefa (cheia: pronta; amarela: em andamento; contorno vermelho "
+                               "com “!”: parada)."
+         and legenda(r) == "Cada etiqueta é uma tarefa (cheia: pronta)."
+         and legenda(exemplo()) in SAIDAS["exemplo"]["README.md"], (legenda(exemplo()), legenda(r)))
+
+# Várias semanas: a mais nova à vista, as outras recolhidas, sem perder tarefa
+r = exemplo()
+antiga = next(t for p in r["planos"][1:] for t in p["tarefas"] if t["estado"] == "concluida")
+antiga.update(fim="2026-11-03")
+commit = next(a for a in r["acontecimentos"] if a["tipo"] == "commit")
+r["acontecimentos"].append(dict(commit, quando="2026-10-01T09:00:00-03:00"))
+tela = telas.desenhar(r)["telas/linha-do-tempo.md"]
+a_vista = re.sub(r"(?s)<details>.*?</details>", "", tela)
+abertas = [a for a in alternativos(a_vista) if a.startswith("Linha do tempo de")]
+todas = [a.split(":")[0] for a in alternativos(tela) if a.startswith("Linha do tempo de")]
+conferir("só a semana mais nova fica à vista, e as anteriores, recolhidas, da mais nova à mais antiga",
+         len(abertas) == 1 and abertas[0].startswith("Linha do tempo de 12 dez a 18 dez:")
+         and "Semanas anteriores (2)" in tela and "No celular: as semanas anteriores" in tela
+         and todas == ["Linha do tempo de %s" % x for x in  # a nova, larga e de celular; depois as antigas
+                       ["12 dez a 18 dez"] * 2 + ["31 out a 6 nov", "26 set a 2 out"] * 2], (len(abertas), todas))
+somadas = sum(len(c[0]) + c[1] for d in tempo.desenhar(r)[0] for c in celulas(d).values())
+conferir("a soma das semanas é a das tarefas com dia conhecido",
+         somadas == sum(len(x) for x in esperadas(r).values()), somadas)
 
 # A tela Ambiente
 ambiente = SAIDAS["exemplo"]["telas/ambiente.md"]

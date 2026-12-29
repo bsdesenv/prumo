@@ -208,19 +208,23 @@ def _acontecimentos(pag, itens, titulo="", so_hora=False):
                  texto.m(frases.acontecimento(a))] for a in itens], titulo)
 
 
-def _desenho_do_tempo(pag, dias, alvo=""):
-    """A linha do tempo desenhada; sem nada com hora, a frase que diz o porquê no lugar do desenho."""
-    largo, legenda = tempo.desenhar(pag.r, cartoes.CHEIO, dias)
-    if not largo:
+def _desenho_do_tempo(pag, semanas, alvo=""):
+    """A linha do tempo desenhada, com a semana mais nova à vista e as anteriores recolhidas; sem nada com dia no
+    período, a frase que diz o porquê no lugar do desenho. `semanas` é quantas entram (0: todas)."""
+    largos, legenda, fora = tempo.desenhar(pag.r, semanas=semanas)
+    if not largos:
         pag.poe("Sem desenho: %s." % (
-            "não houve nada com hora nos últimos %d dias" % dias if dias and pag.r["acontecimentos"]
-            else "nenhuma tarefa nem commit tem a hora anotada ainda"))
+            "não houve nada nos últimos 7 dias" if semanas and pag.r["acontecimentos"]
+            else "nenhuma tarefa, commit ou recado tem o dia anotado ainda"), fora)
         return False
-    estreito, _ = tempo.desenhar(pag.r, grafo.ESTREITO, dias, colunas=2)
-    pag.poe(pag.imagens([largo], alvo))
-    if estreito:
-        pag.poe(texto.dobra("No celular: os últimos dias", pag.imagens([estreito], alvo)))
-    pag.poe("<sub>%s</sub>" % legenda)
+    estreitos = tempo.desenhar(pag.r, True, semanas)[0]
+    notas = " ".join(x for x in (legenda, fora) if x)
+    pag.poe(pag.imagens(largos[:1], alvo),
+            texto.dobra("No celular: um dia por linha", pag.imagens(estreitos[:1], alvo)),
+            "<sub>%s</sub>" % notas if notas else "")
+    if largos[1:]:
+        pag.poe(texto.dobra("Semanas anteriores (%d)" % len(largos[1:]), pag.imagens(largos[1:], alvo)),
+                texto.dobra("No celular: as semanas anteriores", pag.imagens(estreitos[1:], alvo)))
     return True
 
 
@@ -283,7 +287,7 @@ def _agora(pag):
             pag.poe(" · ".join(pag.ligacao(_pagina_do_plano(p), _titulo(p)) for p in outros))
     if r["acontecimentos"]:
         pag.poe("## Últimos 7 dias")
-        desenhou = _desenho_do_tempo(pag, 7, "linha-do-tempo")
+        desenhou = _desenho_do_tempo(pag, 1, "linha-do-tempo")
         _acontecimentos(pag, r["acontecimentos"][:6], "Os últimos acontecimentos, por extenso" if desenhou else "")
     recentes = sorted(frases.recados(r)[0], key=lambda v: v["quando"], reverse=True)[:4]
     if recentes:

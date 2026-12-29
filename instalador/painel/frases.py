@@ -249,7 +249,7 @@ def rodape(retrato):
     partes = ("Lido em " + lido if lido else "Não se sabe quando foi lido",
               "branch " + projeto["branch"] if projeto["branch"] else "", "planos " + ONDE[onde] if onde else "")
     busca = "Sem servidor: só aparece o que há neste computador."
-    if projeto["servidor"]:
+    if projeto["servidor"] or projeto["buscadoEm"]:
         busca = ("Última busca no servidor: %s." % quando(projeto["buscadoEm"]) if projeto["buscadoEm"]
                  else "Ainda não houve busca no servidor: só aparece o que já está neste computador.")
     return [x for x in (" · ".join(x for x in partes if x),
