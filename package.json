@@ -31,6 +31,7 @@
     "remover.py",
     "problemas.py",
     "ambiente.py",
+    "painel.py",
     "maquina.json",
     "conferir-maquina.sh",
     "COMO-REPLICAR.md",

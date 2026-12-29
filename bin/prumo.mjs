@@ -87,6 +87,7 @@ export function uso(stream = process.stdout) {
     ${negrito("remover")}      tira o que é do prumo, com backup antes
     ${negrito("problemas")}    problemas conhecidos e como resolver cada um
     ${negrito("ambiente")}     guarda o ambiente de IA num repositório à parte: iniciar, clonar, estado, salvar, enviar, receber, remoto
+    ${negrito("painel")}       mostra o estado do projeto no terminal e num README local
     ${negrito("caminho")}      mostra onde está a pasta do kit
     ${negrito("--version")}    mostra a versão do pacote
 
@@ -103,7 +104,7 @@ export function uso(stream = process.stdout) {
 `
 }
 
-const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "ambiente", "caminho"]
+const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "ambiente", "painel", "caminho"]
 
 // A distância de edição (Levenshtein) entre duas palavras curtas.
 function distancia(a, b) {
@@ -162,7 +163,7 @@ function principal(argv) {
     process.stdout.write(`${KIT}\n`)
     return 0
   }
-  if (comando !== "instalar" && comando !== "atualizar" && comando !== "remover" && comando !== "problemas" && comando !== "ambiente") {
+  if (!COMANDOS.includes(comando)) {
     const sugestao = sugerir(comando)
     // No terminal, pergunta antes de corrigir (o clig.dev pede isso: sugerir não é trocar sozinho).
     if (sugestao && process.stdin.isTTY && process.stderr.isTTY) {
@@ -190,8 +191,8 @@ function principal(argv) {
   // Lista de argumentos e sem shell: argumento com espaço ou $(...) chega ao motor literal.
   // A versão do Node vai ao motor para a verificação do terminal mostrar o que a máquina tem.
   // O Ctrl+C chega a todos do grupo de processos (no instalar, antes de o assistente entrar em modo cru). Sem
-  // tratador o node morre, o shell volta, e a mensagem do instalar ou do ambiente sai depois do prompt.
-  const espera = comando === "instalar" || comando === "ambiente"
+  // tratador o node morre, o shell volta, e a mensagem do instalar, do ambiente ou do painel sai depois do prompt.
+  const espera = comando === "instalar" || comando === "ambiente" || comando === "painel"
   const esperaOMotor = () => {}
   if (espera) process.on("SIGINT", esperaOMotor)
   const r = spawnSync("python3", ["-E", "-s", join(KIT, `${comando}.py`), ...resto], {

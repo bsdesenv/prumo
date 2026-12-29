@@ -275,6 +275,17 @@ caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errad
   assert.match(errado.stderr, /uso: (npx \S+ ambiente|python3 \S+) iniciar/)
 })
 
+caso("painel: a ajuda lista o comando; ele chega ao painel.py, e a tela errada sai 2", () => {
+  assert.match(rodar(SHIM, ["--help"]).stdout, /painel\s+mostra o estado do projeto/)
+  assert.equal(sugerir("painell"), "painel")
+  const ajuda = rodar(SHIM, ["painel", "-h"], { cwd: VAZIO })
+  assert.equal(ajuda.status, 0, ajuda.stderr)
+  assert.ok(ajuda.stdout.startsWith("Uso: npx @bsdesenv/prumo painel "), ajuda.stdout)
+  const errado = rodar(SHIM, ["painel", "fazer-algo"], { cwd: VAZIO })
+  assert.equal(errado.status, 2)
+  assert.match(errado.stderr, /Não há a tela “fazer-algo”/)
+})
+
 const total = passou + falhas.length
 if (falhas.length > 0) {
   console.log(`FALHOU: ${falhas.length} de ${total} provas`)
