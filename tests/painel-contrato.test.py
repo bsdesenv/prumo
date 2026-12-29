@@ -246,7 +246,7 @@ with tempfile.TemporaryDirectory(prefix="painel-git-") as pasta:
     antes = dict(os.environ)
     os.environ.update(GIT_ASKPASS=programa(os.path.join(pasta, "janela"), "touch '%s'; echo x\n" % perguntou), NO_PROXY="*")
     try:
-        conferir("a busca que pede senha falha sem perguntar", Repo(certo).rodar("fetch", "-q", endereco) is None
+        conferir("a busca que pede senha falha sem perguntar", Repo(certo).rodar("fetch", "-q", endereco, rede=True) is None
                  and not os.path.exists(perguntou))
         subprocess.run(["git", "-C", certo, "fetch", "-q", endereco], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
@@ -256,8 +256,18 @@ with tempfile.TemporaryDirectory(prefix="painel-git-") as pasta:
         os.environ.update(antes)
         servidor.shutdown()
     subprocess.run(["git", "-C", certo, "config", "core.sshCommand", programa(ssh + ".sh", "touch '%s'; exit 1\n" % ssh)], check=True)
-    Repo(certo).rodar("fetch", "-q", "ssh://git@exemplo.test/x.git")
+    Repo(certo).rodar("fetch", "-q", "ssh://git@exemplo.test/x.git", rede=True)
     conferir("a busca usa o comando de ssh que a pessoa configurou", os.path.exists(ssh))
+
+    # Num clone parcial, o git vai ao servidor até para ler um arquivo antigo
+    subprocess.run(["git", "-C", certo, "config", "uploadpack.allowFilter", "true"], check=True)
+    subprocess.run(["git", "-C", certo, "-c", "user.name=Ana", "-c", "user.email=ana@exemplo.test", "commit", "-qm", "x"],
+                   check=True)
+    parcial = os.path.join(pasta, "parcial")
+    subprocess.run(["git", "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + certo, parcial], check=True)
+    ler = ("cat-file", "-p", "HEAD:ação.txt")
+    conferir("num clone parcial, ler não vai ao servidor", Repo(parcial).rodar(*ler) is None)
+    conferir("com a rede pedida ele iria, e a prova de cima vale", Repo(parcial).rodar(*ler, rede=True) is not None)
 
 
 # A bancada

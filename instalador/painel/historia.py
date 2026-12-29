@@ -390,7 +390,7 @@ def _trazer(lugar, repo):
         except OSError:
             continue
     certo = repo.rodar("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--refmap=", repo.remoto,
-                       "+refs/heads/*:refs/remotes/%s/*" % repo.remoto, prazo=PRAZO_DA_BUSCA) is not None
+                       "+refs/heads/*:refs/remotes/%s/*" % repo.remoto, prazo=PRAZO_DA_BUSCA, rede=True) is not None
     if not certo:
         for arquivo, conteudo, dados in antes:
             try:

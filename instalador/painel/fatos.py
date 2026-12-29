@@ -93,16 +93,20 @@ def _salvo(lugar, arquivo):
 
 def notar_mudancas(lugar, planos):
     """Anota cada estado de tarefa diferente do último visto, com a hora em que o arquivo do plano foi salvo. O da
-    primeira vez se guarda sem hora: não se sabe quando ele mudou."""
+    primeira vez se guarda sem hora: não se sabe quando ele mudou. Duas pastas de trabalho dividem o registro e podem ter
+    a mesma tarefa em estados diferentes: a mudança que já está nele não se soma de novo a cada leitura."""
     if not lugar.fatos:
         return
-    visto = {(f["plano"], f["tarefa"]): f["estado"] for f in ler(lugar) if f["tipo"] == "muda"}
+    mudas = [f for f in ler(lugar) if f["tipo"] == "muda"]
+    visto = {(f["plano"], f["tarefa"]): f["estado"] for f in mudas}
+    anotadas = {(f["plano"], f["tarefa"], f["estado"], f["quando"]) for f in mudas}
     for plano in planos:
         salvo = _salvo(lugar, plano["arquivo"])
         for tarefa in plano["tarefas"]:
             antes, estado = visto.get((plano["id"], tarefa["id"])), tarefa["estado"]
-            if estado and estado != antes:
-                _somar(lugar, dict(zip(CAMPOS, ("muda", salvo if antes else "", plano["id"], tarefa["id"], "", estado))))
+            quando = salvo if antes else ""
+            if estado and estado != antes and (plano["id"], tarefa["id"], estado, quando) not in anotadas:
+                _somar(lugar, dict(zip(CAMPOS, ("muda", quando, plano["id"], tarefa["id"], "", estado))))
 
 
 def _entregues(planos, fatos):

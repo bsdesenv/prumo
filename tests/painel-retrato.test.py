@@ -103,7 +103,7 @@ def caso_cenarios():
                     lugar = achar(p.pasta)
                     for repo in (lugar.projeto, lugar.aparte):
                         if repo:
-                            repo.rodar("fetch", "-q", repo.remoto)
+                            repo.rodar("fetch", "-q", repo.remoto, rede=True)
                 r = retrato.ler(achar(p.pasta))
                 erros = contrato.conferir(r)
             conferir("o Retrato do cenário %s passa no contrato" % c, not erros, erros[:3])

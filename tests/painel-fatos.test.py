@@ -237,6 +237,24 @@ with tempfile.TemporaryDirectory(prefix="painel-fatos-") as raiz:
     conferir("o entregue a um agente e o feito à mão aparecem juntos",
              quais(itens) == [("loja", "T-011", "agente"), ("loja", "T-012", "arquivos")], itens)
 
+    # Duas pastas de trabalho, o mesmo registro e a tarefa em estados diferentes
+    uma = novo("duas-pastas")
+    outra = contrato.Lugar(os.path.join(raiz, "segunda"), gitdir=uma.gitdir, comum=uma.comum)
+    feita, falta = plano("frete", [tarefa("T-001", "concluida")]), plano("frete", [tarefa("T-001")])
+    salvar(uma, feita, "2026-12-28T10:00:00-03:00")
+    salvar(outra, falta, "2026-12-28T09:00:00-03:00")
+    contagem = []
+    for _ in range(6):
+        fatos.notar_mudancas(uma, [feita])
+        fatos.notar_mudancas(outra, [falta])
+        contagem.append(len(linhas(uma)))
+    conferir("sem ninguém mexer, as duas pastas param de somar mudanças", contagem == [2, 3, 3, 3, 3, 3], contagem)
+    salvar(outra, falta, "2026-12-28T11:00:00-03:00")
+    fatos.notar_mudancas(uma, [feita])
+    fatos.notar_mudancas(outra, [falta])
+    conferir("a mudança de verdade continua a entrar", len(linhas(uma)) == 4 and fatos.ler(uma)[-1]["quando"]
+             == "2026-12-28T11:00:00-03:00", linhas(uma)[-2:])
+
     # Sem git, e com o registro que não se lê
     sem = contrato.Lugar(os.path.join(raiz, "sem-git"))
     fatos.notar_mudancas(sem, [p])

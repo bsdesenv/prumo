@@ -17,17 +17,21 @@ DO_REPOSITORIO = frozenset((
 # credenciais. O que já está guardado continua valendo, e o comando de ssh que a pessoa configurou também.
 SEM_PERGUNTA = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never", "GCM_INTERACTIVE": "never"}
 
-# Nada que o repositório configure roda daqui, e nenhuma preferência da pessoa muda a saída que se lê. Por isso, quem
-# quer saber onde estão os ganchos do projeto pergunta com `config --local`: sem ele, a resposta é a daqui.
+# Num clone parcial, até ler um arquivo antigo faz o git ir ao servidor. Sem protocolo nenhum aceito, ele não vai, e o
+# que falta é o que não se sabe. Só a busca que a pessoa pediu usa a rede.
+SEM_REDE = {"GIT_ALLOW_PROTOCOL": "none"}
+
+# Nenhum gancho nem vigia do repositório roda daqui, e nenhuma preferência da pessoa muda a saída que se lê. Por isso,
+# quem quer saber onde estão os ganchos do projeto pergunta com `config --local`: sem ele, a resposta é a daqui.
 AJUSTES = ("core.quotePath=false", "core.fsmonitor=false", "core.hooksPath=" + os.devnull, "color.ui=false",
            "log.showSignature=false", "i18n.logOutputEncoding=UTF-8", "gc.auto=0", "maintenance.auto=false",
            "fetch.recurseSubmodules=false")
 
 
-def ambiente():
+def ambiente(rede=False):
     """As variáveis com que o painel chama o git, e o validador, que também chama o git."""
     env = {k: v for k, v in os.environ.items() if k not in DO_REPOSITORIO}
-    env.update(SEM_PERGUNTA, GIT_OPTIONAL_LOCKS="0", GIT_PAGER="cat")
+    env.update(SEM_PERGUNTA, GIT_OPTIONAL_LOCKS="0", GIT_PAGER="cat", **({} if rede else SEM_REDE))
     return env
 
 
@@ -55,16 +59,16 @@ class Repo:
         self.pasta, self.gitdir = pasta, gitdir
         self.remoto, self.ramo, self.servidor = remoto, ramo, servidor
 
-    def rodar(self, *args, prazo=10):
+    def rodar(self, *args, prazo=10, rede=False):
         """O que o git respondeu, sem a última quebra de linha. None quando ele falha, não existe ou passa do prazo:
-        quem chama diz o que ficou sem saber."""
+        quem chama diz o que ficou sem saber. Só com `rede` ele fala com o servidor."""
         comando = ["git", "-C", self.pasta]
         for ajuste in AJUSTES:
             comando += ["-c", ajuste]
         if self.gitdir:
             comando += ["--git-dir=" + self.gitdir, "--work-tree=" + self.pasta]
         try:
-            p = subprocess.Popen(comando + list(args), env=ambiente(), stdin=subprocess.DEVNULL,
+            p = subprocess.Popen(comando + list(args), env=ambiente(rede), stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError:
             return None
