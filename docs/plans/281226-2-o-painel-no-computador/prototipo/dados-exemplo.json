@@ -1,0 +1,1643 @@
+{
+ "exemplo": true,
+ "versao": 1,
+ "lidoEm": "2026-12-18T15:42:00-03:00",
+ "projeto": {
+  "nome": "Loja da Vila",
+  "branch": "frete-por-regiao",
+  "kit": "1.9.0",
+  "servidor": "",
+  "ambiente": "junto do código"
+ },
+ "pessoas": [
+  {
+   "id": "ana",
+   "nome": "Ana"
+  },
+  {
+   "id": "beto",
+   "nome": "Beto"
+  }
+ ],
+ "planos": [
+  {
+   "id": "251216-frete-por-regiao",
+   "titulo": "Frete por região no carrinho",
+   "data": "2026-12-16",
+   "estado": "em execução",
+   "resumo": "Quem compra digita o CEP no carrinho e vê o valor e o prazo do frete antes de fechar o pedido.",
+   "podeSair": "A loja para de responder frete por mensagem, um pedido de cada vez.",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "cálculo e API",
+     "orientacao": "Tudo o que calcula valor e prazo. A tela só consome a rota, pelo formato combinado em D-2."
+    },
+    {
+     "n": 2,
+     "pessoa": "beto",
+     "titulo": "tela do carrinho",
+     "orientacao": "O que a pessoa vê no carrinho. Usa o exemplo de resposta até a rota de T-104 ficar pronta."
+    }
+   ],
+   "etapas": [
+    [
+     "T-101",
+     "T-201"
+    ],
+    [
+     "T-102",
+     "T-103",
+     "T-202"
+    ],
+    [
+     "T-104",
+     "T-203"
+    ],
+    [
+     "T-105",
+     "T-204"
+    ],
+    [
+     "T-106",
+     "T-205"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Criar a tabela de faixas de CEP",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [],
+     "criterios": [],
+     "escreve": [
+      "banco/migracoes/007_faixas_cep.sql",
+      "loja/frete/faixas.py"
+     ],
+     "motivoParada": "",
+     "prova": "As 27 faixas entram no banco sem sobrepor.",
+     "verifica": "pytest testes/frete/test_faixas.py",
+     "resultado": "27 faixas gravadas, nenhuma sobreposta.",
+     "inicio": "2026-12-16T09:10:00-03:00",
+     "fim": "2026-12-16T10:55:00-03:00",
+     "commits": [
+      "4be1a07"
+     ]
+    },
+    {
+     "id": "T-201",
+     "titulo": "Campo de CEP no carrinho",
+     "frente": 2,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [],
+     "criterios": [],
+     "escreve": [
+      "loja/carrinho/tela/cep.html",
+      "loja/carrinho/tela/cep.js"
+     ],
+     "motivoParada": "",
+     "prova": "O campo aceita oito números e põe o traço sozinho.",
+     "verifica": "npm test -- cep",
+     "resultado": "Campo com máscara e aviso de CEP incompleto.",
+     "inicio": "2026-12-16T10:05:00-03:00",
+     "fim": "2026-12-16T14:40:00-03:00",
+     "commits": [
+      "a09c3d2"
+     ]
+    },
+    {
+     "id": "T-102",
+     "titulo": "Calcular o frete pela faixa de CEP e pelo peso",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "pleno",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [
+      "AC-102"
+     ],
+     "escreve": [
+      "loja/frete/calculo.py",
+      "testes/frete/test_calculo.py"
+     ],
+     "motivoParada": "",
+     "prova": "Um CEP do Sul com 3 kg dá R$ 23,40.",
+     "verifica": "pytest testes/frete/test_calculo.py",
+     "resultado": "14 casos passam, com o arredondamento em centavos.",
+     "inicio": "2026-12-16T13:20:00-03:00",
+     "fim": "2026-12-16T17:35:00-03:00",
+     "commits": [
+      "c51f9e8",
+      "7d02b4a"
+     ]
+    },
+    {
+     "id": "T-103",
+     "titulo": "Importar os preços da transportadora",
+     "frente": 1,
+     "estado": "parada",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [
+      "loja/frete/importar.py",
+      "dados/precos_frete.csv"
+     ],
+     "motivoParada": "A planilha da transportadora veio sem a coluna de peso máximo.",
+     "prova": "Os preços da planilha aparecem no banco, linha por linha.",
+     "verifica": "pytest testes/frete/test_importar.py",
+     "resultado": "",
+     "inicio": "2026-12-17T09:05:00-03:00",
+     "fim": "2026-12-17T11:30:00-03:00",
+     "commits": []
+    },
+    {
+     "id": "T-202",
+     "titulo": "Buscar o CEP e mostrar a cidade",
+     "frente": 2,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-201"
+     ],
+     "criterios": [
+      "AC-101"
+     ],
+     "escreve": [
+      "loja/carrinho/tela/cep.js",
+      "loja/carrinho/enderecos.py"
+     ],
+     "motivoParada": "",
+     "prova": "Ao sair do campo, aparece a cidade e o estado.",
+     "verifica": "npm test -- endereco",
+     "resultado": "Mostra cidade e estado; CEP que não existe avisa na tela.",
+     "inicio": "2026-12-17T09:20:00-03:00",
+     "fim": "2026-12-17T16:10:00-03:00",
+     "commits": [
+      "e3a7710"
+     ]
+    },
+    {
+     "id": "T-104",
+     "titulo": "Rota que devolve o frete do carrinho",
+     "frente": 1,
+     "estado": "andamento",
+     "executor": "pleno",
+     "depende": [
+      "T-102"
+     ],
+     "criterios": [
+      "AC-103"
+     ],
+     "escreve": [
+      "loja/api/frete.py",
+      "testes/api/test_frete.py"
+     ],
+     "motivoParada": "",
+     "prova": "A rota devolve até três opções, com valor em centavos e prazo em dias úteis.",
+     "verifica": "pytest testes/api/test_frete.py",
+     "resultado": "",
+     "inicio": "2026-12-18T09:15:00-03:00",
+     "fim": "",
+     "commits": [
+      "19fd0c6"
+     ]
+    },
+    {
+     "id": "T-203",
+     "titulo": "Listar as opções de frete com o prazo",
+     "frente": 2,
+     "estado": "andamento",
+     "executor": "pleno",
+     "depende": [
+      "T-202"
+     ],
+     "criterios": [
+      "AC-103"
+     ],
+     "escreve": [
+      "loja/carrinho/tela/opcoes.html",
+      "loja/carrinho/tela/opcoes.js"
+     ],
+     "motivoParada": "",
+     "prova": "As opções aparecem da mais barata para a mais cara, cada uma com o prazo.",
+     "verifica": "npm test -- opcoes",
+     "resultado": "",
+     "inicio": "2026-12-18T10:30:00-03:00",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-105",
+     "titulo": "Frete grátis acima de R$ 250",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-104"
+     ],
+     "criterios": [
+      "AC-104",
+      "AC-105"
+     ],
+     "escreve": [
+      "loja/frete/calculo.py"
+     ],
+     "motivoParada": "",
+     "prova": "Um carrinho de R$ 260 para o Sudeste mostra frete R$ 0,00.",
+     "verifica": "pytest testes/frete/test_gratis.py",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-204",
+     "titulo": "Somar o frete no total do pedido",
+     "frente": 2,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-203",
+      "T-104"
+     ],
+     "criterios": [
+      "AC-106"
+     ],
+     "escreve": [
+      "loja/carrinho/tela/resumo.js"
+     ],
+     "motivoParada": "",
+     "prova": "Trocar a opção muda o total na hora.",
+     "verifica": "npm test -- resumo",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-106",
+     "titulo": "Guardar o frete escolhido no pedido",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "pleno",
+     "depende": [
+      "T-105",
+      "T-204"
+     ],
+     "criterios": [
+      "AC-107"
+     ],
+     "escreve": [
+      "loja/pedidos/modelo.py",
+      "banco/migracoes/008_frete_no_pedido.sql"
+     ],
+     "motivoParada": "",
+     "prova": "O pedido salvo mostra a opção, o valor e o prazo combinados.",
+     "verifica": "pytest testes/pedidos",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-205",
+     "titulo": "Conferir o carrinho no celular",
+     "frente": 2,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-204"
+     ],
+     "criterios": [],
+     "escreve": [
+      "testes/tela/test_carrinho_celular.js"
+     ],
+     "motivoParada": "",
+     "prova": "A tela de 360 px mostra CEP, opções e total sem cortar.",
+     "verifica": "npm test -- celular",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [
+    {
+     "id": "US-1",
+     "titulo": "Saber o frete antes de fechar o pedido",
+     "criterios": [
+      {
+       "id": "AC-101",
+       "titulo": "O CEP mostra a cidade",
+       "dado": "um carrinho com pelo menos um produto",
+       "quando": "a pessoa digita um CEP que existe",
+       "entao": [
+        "a tela mostra a cidade e o estado",
+        "o cursor continua no carrinho"
+       ],
+       "estado": "provado"
+      },
+      {
+       "id": "AC-102",
+       "titulo": "O valor sai pela faixa e pelo peso",
+       "dado": "um carrinho de 3 kg",
+       "quando": "o CEP é de uma cidade do Sul",
+       "entao": [
+        "o frete é de R$ 23,40",
+        "o valor é calculado em centavos, sem erro de arredondamento"
+       ],
+       "estado": "provado"
+      },
+      {
+       "id": "AC-103",
+       "titulo": "As opções aparecem com o prazo",
+       "dado": "um CEP atendido pela transportadora",
+       "quando": "a cidade aparece na tela",
+       "entao": [
+        "até três opções são listadas, da mais barata à mais cara",
+        "cada uma mostra o prazo em dias úteis"
+       ],
+       "estado": "aberto"
+      }
+     ]
+    },
+    {
+     "id": "US-2",
+     "titulo": "Ganhar frete grátis em compra grande",
+     "criterios": [
+      {
+       "id": "AC-104",
+       "titulo": "Acima de R$ 250 o frete é grátis",
+       "dado": "um carrinho de R$ 260",
+       "quando": "o CEP é do Sul ou do Sudeste",
+       "entao": [
+        "a opção mais barata custa R$ 0,00",
+        "as opções rápidas continuam cobradas"
+       ],
+       "estado": "aberto"
+      },
+      {
+       "id": "AC-105",
+       "titulo": "Perto do valor, a loja avisa",
+       "dado": "um carrinho de R$ 231",
+       "quando": "a pessoa vê as opções de frete",
+       "entao": [
+        "a tela diz que faltam R$ 19,00 para o frete grátis"
+       ],
+       "estado": "aberto"
+      }
+     ]
+    },
+    {
+     "id": "US-3",
+     "titulo": "O pedido guarda o frete escolhido",
+     "criterios": [
+      {
+       "id": "AC-106",
+       "titulo": "O total muda com a opção",
+       "dado": "três opções na tela",
+       "quando": "a pessoa escolhe outra opção",
+       "entao": [
+        "o total do pedido muda na hora"
+       ],
+       "estado": "aberto"
+      },
+      {
+       "id": "AC-107",
+       "titulo": "O combinado fica no pedido",
+       "dado": "uma opção escolhida",
+       "quando": "o pedido é fechado",
+       "entao": [
+        "o pedido guarda a opção, o valor e o prazo",
+        "mudar o preço da tabela depois não muda o pedido"
+       ],
+       "estado": "aberto"
+      }
+     ]
+    }
+   ],
+   "decisoes": [
+    {
+     "id": "D-1",
+     "titulo": "O frete sai de uma tabela nossa, não de consulta ao vivo",
+     "texto": "A consulta à transportadora demora e às vezes cai. A tabela é atualizada quando o contrato muda."
+    },
+    {
+     "id": "D-2",
+     "titulo": "A rota devolve centavos e dias úteis",
+     "texto": "Número inteiro não perde centavo, e a tela decide como escrever. Vale para as duas frentes."
+    },
+    {
+     "id": "D-3",
+     "titulo": "Frete grátis só na opção mais barata",
+     "texto": "As opções rápidas continuam cobradas, senão a margem some em pedido pequeno de cidade distante."
+    },
+    {
+     "id": "D-4",
+     "titulo": "CEP sem entrega devolve lista vazia",
+     "texto": "Não é erro do sistema: a tela mostra que a loja ainda não entrega ali e oferece retirada."
+    },
+    {
+     "id": "D-5",
+     "titulo": "O peso vem do cadastro do produto",
+     "texto": "Produto sem peso conta como 500 g, e aparece na lista de cadastro a completar."
+    }
+   ],
+   "perguntas": [
+    {
+     "id": "Q-1",
+     "texto": "Pedido acima de R$ 250 para o Norte também tem frete grátis?",
+     "para": "ana",
+     "desde": "2026-12-17T16:20:00-03:00",
+     "aberta": true
+    },
+    {
+     "id": "Q-2",
+     "texto": "A retirada na loja aparece junto das opções de frete?",
+     "para": "beto",
+     "desde": "2026-12-18T11:05:00-03:00",
+     "aberta": true
+    }
+   ],
+   "secoes": [
+    {
+     "titulo": "O pedido",
+     "md": "Hoje quem compra só descobre o frete **depois** de fechar o pedido, por mensagem. Muita gente desiste ali.\n\nQueremos o valor e o prazo no próprio carrinho."
+    },
+    {
+     "titulo": "O que fica de fora",
+     "md": "- Entrega no mesmo dia\n- Mais de uma transportadora\n- Cupom de frete"
+    },
+    {
+     "titulo": "Como as frentes se encontram",
+     "md": "A rota de T-104 responde assim, e a tela pode ser feita antes com este exemplo:\n\n```\n{\"opcoes\": [{\"nome\": \"Econômica\", \"centavos\": 2340, \"dias_uteis\": 7}]}\n```\n\nVer a decisão D-2 e a regra R-002."
+    }
+   ]
+  },
+  {
+   "id": "251218-cupom-primeira-compra",
+   "titulo": "Cupom de desconto na primeira compra",
+   "data": "2026-12-18",
+   "estado": "proposto",
+   "resumo": "Quem compra pela primeira vez ganha 10% de desconto com um cupom. Falta aprovar.",
+   "podeSair": "",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "Tudo",
+     "orientacao": ""
+    }
+   ],
+   "etapas": [
+    [
+     "T-101"
+    ],
+    [
+     "T-201"
+    ],
+    [
+     "T-301"
+    ],
+    [
+     "T-401"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Cadastrar o cupom",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "pleno",
+     "depende": [],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-201",
+     "titulo": "Conferir se é a primeira compra",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-301",
+     "titulo": "Campo do cupom no carrinho",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-201"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-401",
+     "titulo": "Mostrar o desconto no total",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-301"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [],
+   "decisoes": [],
+   "perguntas": [],
+   "secoes": [
+    {
+     "titulo": "Pedido",
+     "md": "Quem compra pela primeira vez ganha 10% de desconto com um cupom. Falta aprovar."
+    }
+   ]
+  },
+  {
+   "id": "251209-busca-por-nome",
+   "titulo": "Busca de produtos por nome",
+   "data": "2026-12-09",
+   "estado": "concluído",
+   "resumo": "A busca acha o produto mesmo sem acento ou com o nome pela metade.",
+   "podeSair": "",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "Tudo",
+     "orientacao": ""
+    }
+   ],
+   "etapas": [
+    [
+     "T-101"
+    ],
+    [
+     "T-201"
+    ],
+    [
+     "T-301"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Índice de nomes",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "pleno",
+     "depende": [],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-201",
+     "titulo": "Caixa de busca",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-301",
+     "titulo": "Aviso de nada encontrado",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-201"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [],
+   "decisoes": [],
+   "perguntas": [],
+   "secoes": [
+    {
+     "titulo": "Pedido",
+     "md": "A busca acha o produto mesmo sem acento ou com o nome pela metade."
+    }
+   ]
+  },
+  {
+   "id": "251202-fotos-do-catalogo",
+   "titulo": "Fotos com tamanho certo no catálogo",
+   "data": "2026-12-02",
+   "estado": "concluído",
+   "resumo": "As fotos carregam rápido no celular e não esticam.",
+   "podeSair": "",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "Tudo",
+     "orientacao": ""
+    }
+   ],
+   "etapas": [
+    [
+     "T-101"
+    ],
+    [
+     "T-201"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Gerar três tamanhos",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "pleno",
+     "depende": [],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-201",
+     "titulo": "Trocar as fotos da lista",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [],
+   "decisoes": [],
+   "perguntas": [],
+   "secoes": [
+    {
+     "titulo": "Pedido",
+     "md": "As fotos carregam rápido no celular e não esticam."
+    }
+   ]
+  },
+  {
+   "id": "251124-aviso-por-email",
+   "titulo": "Aviso de pedido por e-mail",
+   "data": "2026-11-24",
+   "estado": "concluído",
+   "resumo": "Quem compra recebe o resumo do pedido e a loja recebe o aviso.",
+   "podeSair": "",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "Tudo",
+     "orientacao": ""
+    }
+   ],
+   "etapas": [
+    [
+     "T-101"
+    ],
+    [
+     "T-201"
+    ],
+    [
+     "T-301"
+    ],
+    [
+     "T-401"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Modelo do e-mail",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "pleno",
+     "depende": [],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-201",
+     "titulo": "Enviar ao fechar o pedido",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-301",
+     "titulo": "Reenviar se falhar",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-201"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-401",
+     "titulo": "Conferir o texto",
+     "frente": 1,
+     "estado": "concluida",
+     "executor": "mecanico",
+     "depende": [
+      "T-301"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [],
+   "decisoes": [],
+   "perguntas": [],
+   "secoes": [
+    {
+     "titulo": "Pedido",
+     "md": "Quem compra recebe o resumo do pedido e a loja recebe o aviso."
+    }
+   ]
+  },
+  {
+   "id": "251110-pagamento-na-entrega",
+   "titulo": "Pagamento na entrega",
+   "data": "2026-11-10",
+   "estado": "arquivado",
+   "resumo": "Arquivado: a transportadora não recebe dinheiro na porta.",
+   "podeSair": "",
+   "frentes": [
+    {
+     "n": 1,
+     "pessoa": "ana",
+     "titulo": "Tudo",
+     "orientacao": ""
+    }
+   ],
+   "etapas": [
+    [
+     "T-101"
+    ],
+    [
+     "T-201"
+    ]
+   ],
+   "tarefas": [
+    {
+     "id": "T-101",
+     "titulo": "Opção no fechamento do pedido",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "pleno",
+     "depende": [],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    },
+    {
+     "id": "T-201",
+     "titulo": "Marcar pedido como a receber",
+     "frente": 1,
+     "estado": "pendente",
+     "executor": "mecanico",
+     "depende": [
+      "T-101"
+     ],
+     "criterios": [],
+     "escreve": [],
+     "motivoParada": "",
+     "prova": "",
+     "verifica": "",
+     "resultado": "",
+     "inicio": "",
+     "fim": "",
+     "commits": []
+    }
+   ],
+   "historias": [],
+   "decisoes": [],
+   "perguntas": [],
+   "secoes": [
+    {
+     "titulo": "Pedido",
+     "md": "Arquivado: a transportadora não recebe dinheiro na porta."
+    }
+   ]
+  }
+ ],
+ "mensagens": [
+  {
+   "id": "M-1",
+   "plano": "251216-frete-por-regiao",
+   "de": "ana",
+   "frente": 1,
+   "para": "beto",
+   "texto": "A rota vai devolver valor em centavos e prazo em dias úteis. Serve para a tela?",
+   "quando": "2026-12-16T11:20:00-03:00",
+   "commit": "4be1a07",
+   "estado": "fechada",
+   "respostas": [
+    {
+     "de": "beto",
+     "frente": 2,
+     "texto": "Serve. Escrevo o valor em reais na tela.",
+     "quando": "2026-12-16T14:50:00-03:00"
+    }
+   ]
+  },
+  {
+   "id": "M-2",
+   "plano": "251216-frete-por-regiao",
+   "de": "beto",
+   "frente": 2,
+   "para": "ana",
+   "texto": "Cidade sem entrega devolve erro ou lista vazia? Preciso saber para escrever o aviso na tela.",
+   "quando": "2026-12-18T11:40:00-03:00",
+   "commit": "",
+   "estado": "sem resposta",
+   "respostas": []
+  },
+  {
+   "id": "M-3",
+   "plano": "251216-frete-por-regiao",
+   "de": "ana",
+   "frente": 1,
+   "para": "beto",
+   "texto": "Mudei o nome do campo de prazo para dias_uteis. Atualize o exemplo da tela.",
+   "quando": "2026-12-17T14:05:00-03:00",
+   "commit": "7d02b4a",
+   "estado": "respondida",
+   "respostas": [
+    {
+     "de": "beto",
+     "frente": 2,
+     "texto": "Atualizado. O teste das opções já usa o nome novo.",
+     "quando": "2026-12-17T17:00:00-03:00"
+    }
+   ]
+  },
+  {
+   "id": "M-4",
+   "plano": "251216-frete-por-regiao",
+   "de": "beto",
+   "frente": 2,
+   "para": "ana",
+   "texto": "O campo de CEP está no ar no ambiente de teste, se quiser olhar.",
+   "quando": "2026-12-16T15:10:00-03:00",
+   "commit": "a09c3d2",
+   "estado": "fechada",
+   "respostas": [
+    {
+     "de": "ana",
+     "frente": 1,
+     "texto": "Olhei no celular. Ficou bom.",
+     "quando": "2026-12-16T16:30:00-03:00"
+    }
+   ]
+  }
+ ],
+ "acontecimentos": [
+  {
+   "quando": "2026-12-16T08:55:00-03:00",
+   "tipo": "plano",
+   "pessoa": "ana",
+   "frente": 0,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Aprovou o plano “Frete por região no carrinho”, com duas frentes.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T09:10:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-101, a tabela de faixas de CEP.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T10:05:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-201, o campo de CEP.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T10:50:00-03:00",
+   "tipo": "commit",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-101",
+   "texto": "feat(frete): tabela de faixas de CEP",
+   "ref": "4be1a07"
+  },
+  {
+   "quando": "2026-12-16T10:55:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Terminou T-101.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T11:20:00-03:00",
+   "tipo": "mensagem",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Perguntou a Beto sobre o formato da resposta (M-1).",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T13:20:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-102, o cálculo do frete.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T14:35:00-03:00",
+   "tipo": "commit",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-201",
+   "texto": "feat(carrinho): campo de CEP com máscara",
+   "ref": "a09c3d2"
+  },
+  {
+   "quando": "2026-12-16T14:40:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Terminou T-201.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T14:50:00-03:00",
+   "tipo": "mensagem",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Respondeu M-1: o formato serve.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-16T16:05:00-03:00",
+   "tipo": "commit",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-102",
+   "texto": "feat(frete): cálculo por faixa e peso",
+   "ref": "c51f9e8"
+  },
+  {
+   "quando": "2026-12-16T17:30:00-03:00",
+   "tipo": "commit",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-102",
+   "texto": "test(frete): arredondamento em centavos",
+   "ref": "7d02b4a"
+  },
+  {
+   "quando": "2026-12-16T17:35:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Terminou T-102. O critério AC-102 está provado.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T09:05:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-103, a importação dos preços.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T09:20:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-202, a busca do CEP.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T11:30:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Parou T-103: a planilha veio sem a coluna de peso.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T14:05:00-03:00",
+   "tipo": "mensagem",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Avisou Beto da mudança de nome do campo de prazo (M-3).",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T15:40:00-03:00",
+   "tipo": "revisao",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "A conferência de um juiz achou um aviso que faltava em CEP inexistente.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T16:00:00-03:00",
+   "tipo": "commit",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-202",
+   "texto": "feat(carrinho): cidade e estado pelo CEP",
+   "ref": "e3a7710"
+  },
+  {
+   "quando": "2026-12-17T16:10:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Terminou T-202. O critério AC-101 está provado.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T16:20:00-03:00",
+   "tipo": "plano",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Abriu a pergunta Q-1, sobre frete grátis no Norte.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-17T17:00:00-03:00",
+   "tipo": "mensagem",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Respondeu M-3: exemplo atualizado.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T08:50:00-03:00",
+   "tipo": "plano",
+   "pessoa": "ana",
+   "frente": 0,
+   "plano": "251218-cupom-primeira-compra",
+   "tarefa": "",
+   "texto": "Propôs o plano do cupom da primeira compra.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T09:15:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-104, a rota do frete.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T10:30:00-03:00",
+   "tipo": "tarefa",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Começou T-203, a lista de opções.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T11:05:00-03:00",
+   "tipo": "plano",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Abriu a pergunta Q-2, sobre retirada na loja.",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T11:40:00-03:00",
+   "tipo": "mensagem",
+   "pessoa": "beto",
+   "frente": 2,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "Perguntou a Ana o que a rota devolve sem entrega (M-2).",
+   "ref": ""
+  },
+  {
+   "quando": "2026-12-18T14:20:00-03:00",
+   "tipo": "commit",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "T-104",
+   "texto": "feat(api): rota de frete, ainda sem os prazos",
+   "ref": "19fd0c6"
+  },
+  {
+   "quando": "2026-12-18T15:02:00-03:00",
+   "tipo": "revisao",
+   "pessoa": "ana",
+   "frente": 1,
+   "plano": "251216-frete-por-regiao",
+   "tarefa": "",
+   "texto": "A conferência da etapa 2 passou, sem achados.",
+   "ref": ""
+  }
+ ],
+ "spec": {
+  "documentos": [
+   {
+    "id": "produto",
+    "titulo": "O produto",
+    "arquivo": "spec/produto.md",
+    "mudouEm": "2026-12-17T16:25:00-03:00",
+    "mudouPor": "ana",
+    "mudouNoPlano": "251216-frete-por-regiao",
+    "md": "A Loja da Vila vende mantimentos e utilidades de produtores da região, com entrega em casa ou retirada no balcão.\n\n## Para quem\n\nPara quem mora perto e quer comprar sem ligar, e para quem mora longe e recebe pela transportadora.\n\n## Como uma compra acontece\n\n1. A pessoa escolhe os produtos e abre o carrinho.\n2. Digita o CEP e escolhe o frete.\n3. Fecha o pedido e recebe o resumo por e-mail.\n\n## Quem faz o quê\n\n| Perfil | Pode |\n|---|---|\n| Quem compra | montar o carrinho, pedir, acompanhar |\n| Quem atende | ver pedidos, marcar como enviado |\n| Quem cuida do catálogo | cadastrar produto, preço, peso e foto |\n\n## Fora do produto\n\nA loja **não** guarda dados de cartão: o pagamento é feito pelo serviço de pagamento contratado."
+   },
+   {
+    "id": "convencoes",
+    "titulo": "Como se programa aqui",
+    "arquivo": "spec/convencoes.md",
+    "mudouEm": "2026-12-16T09:00:00-03:00",
+    "mudouPor": "beto",
+    "mudouNoPlano": "",
+    "md": "## Organização\n\nCada assunto tem a sua pasta em `loja/`: catálogo, carrinho, frete e pedidos.\n\n## Testes\n\nTodo critério de um plano vira teste antes do código. Os testes ficam em `testes/`, com o mesmo nome do que conferem.\n\n## Dinheiro\n\nSempre em centavos, como número inteiro. Ver a regra R-002."
+   }
+  ],
+  "regras": [
+   {
+    "id": "R-001",
+    "titulo": "Preço fechado não muda depois do pedido",
+    "porque": "Quem comprou combinou um valor. Mudar depois quebra a confiança e a lei do consumidor.",
+    "md": "O pedido guarda cópia do preço, do frete e do prazo."
+   },
+   {
+    "id": "R-002",
+    "titulo": "Dinheiro é sempre número inteiro, em centavos",
+    "porque": "Número com vírgula erra por um centavo em soma longa, e o caixa não fecha.",
+    "md": ""
+   },
+   {
+    "id": "R-003",
+    "titulo": "Dado de cartão nunca passa pela loja",
+    "porque": "Guardar cartão traz obrigações que a loja não tem como cumprir.",
+    "md": ""
+   },
+   {
+    "id": "R-004",
+    "titulo": "Migração de banco só soma, nunca apaga coluna em uso",
+    "porque": "A loja continua vendendo durante a atualização.",
+    "md": "Coluna antiga sai num plano separado, depois de ninguém a ler."
+   },
+   {
+    "id": "R-005",
+    "titulo": "Endereço de cliente não aparece em registro do sistema",
+    "porque": "Registro é lido por mais gente do que o cadastro, e fica guardado por meses.",
+    "md": ""
+   },
+   {
+    "id": "R-006",
+    "titulo": "Toda tela de compra funciona em 360 px",
+    "porque": "A maior parte dos pedidos chega de celular simples.",
+    "md": ""
+   }
+  ],
+  "perguntas": [
+   {
+    "id": "Q-1",
+    "texto": "Pedido acima de R$ 250 para o Norte também tem frete grátis?",
+    "para": "ana",
+    "desde": "2026-12-17T16:20:00-03:00"
+   },
+   {
+    "id": "Q-2",
+    "texto": "A retirada na loja aparece junto das opções de frete?",
+    "para": "beto",
+    "desde": "2026-12-18T11:05:00-03:00"
+   },
+   {
+    "id": "Q-3",
+    "texto": "Por quantos dias um carrinho abandonado fica guardado?",
+    "para": "ana",
+    "desde": "2026-12-9T10:00:00-03:00"
+   }
+  ],
+  "funcionalidades": [
+   {
+    "id": "F-catalogo",
+    "titulo": "Catálogo com fotos",
+    "estado": "pronta",
+    "resumo": "Produtos por categoria, com foto, preço e estoque."
+   },
+   {
+    "id": "F-busca",
+    "titulo": "Busca por nome",
+    "estado": "pronta",
+    "resumo": "Acha mesmo sem acento e com o nome pela metade."
+   },
+   {
+    "id": "F-frete",
+    "titulo": "Frete por região",
+    "estado": "em andamento",
+    "resumo": "Valor e prazo no carrinho, pelo CEP. Plano em execução."
+   },
+   {
+    "id": "F-email",
+    "titulo": "Aviso de pedido por e-mail",
+    "estado": "pronta",
+    "resumo": "Resumo para quem compra e aviso para quem atende."
+   },
+   {
+    "id": "F-cupom",
+    "titulo": "Cupom da primeira compra",
+    "estado": "proposta",
+    "resumo": "10% no primeiro pedido. Plano esperando aprovação."
+   }
+  ],
+  "glossario": [
+   {
+    "termo": "Carrinho",
+    "significado": "A lista do que a pessoa escolheu e ainda não pediu."
+   },
+   {
+    "termo": "Pedido",
+    "significado": "O carrinho depois de fechado. Não se edita, só se cancela."
+   },
+   {
+    "termo": "Frete",
+    "significado": "O que se paga pela entrega, sem contar os produtos."
+   },
+   {
+    "termo": "Faixa de CEP",
+    "significado": "Intervalo de CEPs que têm o mesmo preço e prazo de entrega."
+   },
+   {
+    "termo": "Prazo",
+    "significado": "Dias úteis entre o envio e a chegada."
+   },
+   {
+    "termo": "Retirada",
+    "significado": "A pessoa busca no balcão, sem pagar frete."
+   },
+   {
+    "termo": "Peso cobrado",
+    "significado": "Soma dos pesos do cadastro, arredondada para cima em quilos."
+   },
+   {
+    "termo": "Frente",
+    "significado": "Parte de um plano que uma pessoa conduz com o seu agente, sem mexer nos arquivos da outra."
+   },
+   {
+    "termo": "Etapa",
+    "significado": "Grupo de tarefas que podem andar ao mesmo tempo."
+   },
+   {
+    "termo": "Critério",
+    "significado": "Frase de Dado, Quando e Então que diz quando algo está pronto."
+   }
+  ]
+ },
+ "ambiente": {
+  "agentes": [
+   {
+    "nome": "mecanico",
+    "para": "Faz a tarefa que já vem desenhada: arquivos, modelo e como conferir.",
+    "degrau": "leve",
+    "tarefas": 4
+   },
+   {
+    "nome": "pleno",
+    "para": "Faz a tarefa que ainda tem uma decisão técnica local.",
+    "degrau": "médio",
+    "tarefas": 3
+   },
+   {
+    "nome": "levantamento",
+    "para": "Só lê: procura, conta e lista o que há no código.",
+    "degrau": "leve",
+    "tarefas": 5
+   },
+   {
+    "nome": "juiz",
+    "para": "Confere o que não escreveu, com prova em cada achado.",
+    "degrau": "forte",
+    "tarefas": 2
+   },
+   {
+    "nome": "etapa",
+    "para": "Conduz uma etapa do plano: entrega as tarefas, confere e grava.",
+    "degrau": "médio",
+    "tarefas": 3
+   },
+   {
+    "nome": "condutor",
+    "para": "Conduz a fase inteira quando a conversa principal já está longa.",
+    "degrau": "forte",
+    "tarefas": 0
+   }
+  ],
+  "travas": [
+   {
+    "nome": "Apagar em massa",
+    "barra": "Comando que apaga pasta inteira ou muitos arquivos de uma vez.",
+    "ligada": true
+   },
+   {
+    "nome": "Reescrever o histórico",
+    "barra": "Envio forçado ao git, que apagaria o trabalho da outra frente.",
+    "ligada": true
+   },
+   {
+    "nome": "Destruir o banco",
+    "barra": "Comando que apaga tabela, banco ou todos os registros.",
+    "ligada": true
+   },
+   {
+    "nome": "Ler segredo",
+    "barra": "Abrir arquivo de senha, chave ou credencial.",
+    "ligada": true
+   },
+   {
+    "nome": "Mexer nas próprias travas",
+    "barra": "Agente editando o que o segura.",
+    "ligada": true
+   },
+   {
+    "nome": "Conferência antes do commit",
+    "barra": "Commit sem os testes da parte que mudou. Para ligar, peça ao assistente.",
+    "ligada": false
+   }
+  ],
+  "consumo": {
+   "unidade": "US$",
+   "dias": [
+    {
+     "dia": "2026-12-09",
+     "leve": 0.62,
+     "medio": 2.1,
+     "forte": 1.35
+    },
+    {
+     "dia": "2026-12-10",
+     "leve": 0.48,
+     "medio": 1.2,
+     "forte": 0
+    },
+    {
+     "dia": "2026-12-11",
+     "leve": 0.35,
+     "medio": 0.9,
+     "forte": 0.8
+    },
+    {
+     "dia": "2026-12-15",
+     "leve": 0.2,
+     "medio": 0.75,
+     "forte": 3.1
+    },
+    {
+     "dia": "2026-12-16",
+     "leve": 1.05,
+     "medio": 3.4,
+     "forte": 1.2
+    },
+    {
+     "dia": "2026-12-17",
+     "leve": 0.94,
+     "medio": 2.15,
+     "forte": 0.6
+    },
+    {
+     "dia": "2026-12-18",
+     "leve": 0.71,
+     "medio": 2.8,
+     "forte": 0.95
+    }
+   ]
+  },
+  "saude": [
+   {
+    "nome": "Versão do kit",
+    "estado": "ok",
+    "texto": "1.9.0, a mais recente."
+   },
+   {
+    "nome": "Validador do plano",
+    "estado": "ok",
+    "texto": "As 11 tarefas, os 7 critérios e as dependências conferem."
+   },
+   {
+    "nome": "Conferência automática no servidor",
+    "estado": "atencao",
+    "texto": "A última rodada da frente 1 falhou num teste de T-103, que está parada."
+   },
+   {
+    "nome": "Spec em dia",
+    "estado": "atencao",
+    "texto": "Há 2 perguntas do plano sem resposta: Q-1 e Q-2."
+   }
+  ]
+ },
+ "precisaDeVoce": [
+  {
+   "tipo": "responder",
+   "titulo": "Beto espera uma resposta sobre cidade sem entrega",
+   "texto": "Espera por Ana. É a M-2, e a tela do aviso depende dela.",
+   "desde": "2026-12-18T11:40:00-03:00",
+   "dizer": "responda a mensagem M-2 do Beto",
+   "link": "#mensagens/sem%20resposta"
+  },
+  {
+   "tipo": "aprovar",
+   "titulo": "Cupom de desconto na primeira compra",
+   "texto": "Espera por quem aprova. São 4 tarefas, e nada começa sem o sim.",
+   "desde": "2026-12-18T08:50:00-03:00",
+   "dizer": "quero ver e aprovar o plano do cupom",
+   "link": "#plano/251218-cupom-primeira-compra"
+  },
+  {
+   "tipo": "parada",
+   "titulo": "Importar os preços da transportadora",
+   "texto": "Espera por Ana. A T-103 parou: a planilha veio sem a coluna de peso máximo.",
+   "desde": "2026-12-17T11:30:00-03:00",
+   "dizer": "a planilha nova chegou, retome a T-103",
+   "link": "#plano/251216-frete-por-regiao/grafo/T-103"
+  },
+  {
+   "tipo": "responder",
+   "titulo": "O Norte também tem frete grátis acima de R$ 250?",
+   "texto": "Espera por quem aprova. A Q-1 muda a regra do frete grátis, da T-105.",
+   "desde": "2026-12-17T16:20:00-03:00",
+   "dizer": "quero responder a Q-1",
+   "link": "#perguntas/Q-1"
+  }
+ ]
+}
