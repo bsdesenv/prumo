@@ -471,7 +471,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: mecanico
 - motivo_depende: o pacote `instalador/painel` nasce na T-3501
 
-### T-3507 — Os fatos desta máquina [pendente]
+### T-3507 — Os fatos desta máquina [concluida]
 - refs: AC-3505, AC-3511, AC-3512, AC-3519
 - depende: T-3501
 - escreve: instalador/painel/fatos.py, tests/painel-fatos.test.py
@@ -654,6 +654,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3501**, pela sessão. O contrato ganhou o que faltava para as outras tarefas não divergirem: hora com formato conferido, acontecimentos em ordem, quem nunca vazio e a frase de cada espera e de cada acontecimento num lugar só. O git do painel não troca mais o `core.sshCommand` da pessoa nem abre janela de senha. Um teste cobra de todo módulo novo a D1 e a gramática do Python 3.8.
 - **T-3500**, pelo `mecanico`, sem decisão em aberto. A linha `tarefa` do `--dados` ganhou a nona coluna, o estado. Medido em 82 planos e 392 tarefas: as oito primeiras colunas, as outras linhas e o código de saída são os de antes. Quem lê a saída lê por posição, e nenhum leitor mudou.
 - **T-3502**, pelo `pleno`. Decidido: quando a pasta principal também não tem os planos, o painel fica nesta pasta e diz que as outras não foram olhadas; escolher entre elas seria adivinhar qual branch vale. O endereço do servidor sai sem porta, e fica vazio quando não dá para separar a senha com certeza. Achar o Lugar leva 35 ms neste repositório.
+- **T-3507**, pelo `pleno`. Decidido: de dois começos da mesma tarefa sem fim no meio, vale o último, que é o que está rodando; o primeiro continua no arquivo. O último estado visto são as próprias linhas do registro, sem segundo arquivo. Nome de agente ou de plano com cara de chave ou de frase é recusado. Medido com 90 planos e 1.800 tarefas: 37 ms na primeira leitura e 9 ms na segunda.
 
 ## NÃO CONFERIDO
 
