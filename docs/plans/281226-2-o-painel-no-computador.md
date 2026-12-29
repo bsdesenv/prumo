@@ -447,7 +447,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - verifica: sh testar.sh tests/painel-produto.test.py
 - executor: mecanico
 
-### T-3505 — Ler o ambiente de IA inteiro, sem valor nenhum [pendente]
+### T-3505 — Ler o ambiente de IA inteiro, sem valor nenhum [concluida]
 - refs: AC-3510, AC-3511
 - depende: T-3501
 - escreve: instalador/painel/ambiente.py, instalador/painel/catalogo.json, tests/painel-ambiente.test.py
@@ -658,6 +658,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3503**, pelo `mecanico`, sem decisão em aberto; a sessão da etapa corrigiu na revisão o resultado das tarefas, que se perdia quando o registro abre em negrito. Lidos os 82 planos deste repositório: 38 com as tarefas do validador e 44 só com o texto, sem perder nenhum. Com dois devs ou mais, a fundação soma uma faixa às da conta quando há tarefa dela (D3).
 - **T-3504**, pelo `mecanico`, em duas voltas, com ajustes da sessão da etapa. O executor lia só a primeira linha do contexto de uma funcionalidade e escondia a linha com um tipo ou componente entre `<>`; os dois casos foram corrigidos. A funcionalidade sai do cabeçalho do arquivo dela, com o estado nas palavras do contrato.
 - **T-3506**, pelo `mecanico`, sem decisão em aberto. O endereço de um link só sai relativo, http ou https, e o espaço no nome de um arquivo vira %20. A sessão da etapa apertou o teste, que aceitava como marca do painel qualquer `img` ou `a` do texto hostil. A tabela recebe a célula já em Markdown seguro.
+- **T-3505**, pelo `pleno`. Decidido: a descrição de um agente ou de uma skill sai inteira, e quem desenha corta, porque a primeira frase diz quem ele é e só o desenho sabe a largura. Nome com um pedaço de 20 letras ou mais parece chave e não sai. Limite: a chave de pedaços curtos posta num campo de nome passa. Leva de 3 a 16 ms.
 
 ## NÃO CONFERIDO
 

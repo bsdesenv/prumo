@@ -1,0 +1,126 @@
+{
+  "ganchos": {
+    "claude": {
+      "safety-net.sh": {
+        "nome": "Trava do que não tem volta",
+        "faz": "Barra o comando que apaga sem volta, reescreve a história do git ou alcança arquivo protegido, como o de senhas."
+      },
+      "trava-aprovacao.py": {
+        "nome": "Trava da aprovação",
+        "faz": "Não deixa um plano passar a aprovado enquanto a conferência dele reprova."
+      },
+      "trava-escrita.py": {
+        "nome": "Trava de escrita pelo terminal",
+        "faz": "Barra o ajudante que escreve arquivo do projeto por comando de terminal, para a mudança passar pela edição."
+      },
+      "trava-frente.py": {
+        "nome": "Trava da parte de cada um",
+        "faz": "Com duas ou mais pessoas no plano, barra a mudança em arquivo que é da parte de outra."
+      },
+      "trava-pleno.py": {
+        "nome": "Trava dos ajudantes",
+        "faz": "Manda ao ajudante mais barato o pedido sem decisão a tomar, e não deixa um ajudante chamar um mais caro."
+      },
+      "aviso-consumo.py": {
+        "nome": "Aviso de consumo",
+        "faz": "Ao abrir uma conversa, mede os últimos dias e avisa quando o gasto piora.",
+        "extra": "custo"
+      },
+      "aviso-contexto.py": {
+        "nome": "Aviso de conversa grande",
+        "faz": "No fim da resposta, avisa quando a conversa fica cara de continuar.",
+        "extra": "custo"
+      },
+      "aviso-delegacao.py": {
+        "nome": "Aviso de trabalho de tela",
+        "faz": "Lembra o assistente de passar o trabalho no navegador a um ajudante mais barato.",
+        "extra": "custo"
+      },
+      "aviso-fable.py": {"nome": "Troca do modelo Fable", "faz": "Quando o seu plano não traz o modelo Fable, troca pelo Opus e avisa."},
+      "aviso-kit.py": {"nome": "Aviso de versão nova", "faz": "Ao abrir uma conversa, avisa quando há versão nova do prumo."},
+      "aviso-leitura.py": {
+        "nome": "Aviso de leitura grande",
+        "faz": "Lembra o assistente de passar a leitura grande a um ajudante mais barato.",
+        "extra": "custo"
+      },
+      "aviso-lote.py": {
+        "nome": "Aviso de pedidos um a um",
+        "faz": "Lembra o assistente de fazer juntos os pedidos que não dependem um do outro.",
+        "extra": "custo"
+      },
+      "aviso-plano.py": {
+        "nome": "Aviso de plano",
+        "faz": "Cada vez que um plano é salvo, confere o plano e mostra o que falta acertar."
+      },
+      "aviso-travas.py": {"nome": "Aviso de trava desligada", "faz": "Avisa você quando uma trava do projeto está desligada."}
+    },
+    "opencode": {
+      "safety-net.js": {
+        "nome": "Travas do OpenCode",
+        "faz": "Leva ao OpenCode as travas do que não tem volta, dos arquivos protegidos, dos ajudantes, da parte de cada um e da aprovação de plano.",
+        "usa": ["safety-net.sh", "trava-pleno.py", "trava-frente.py", "trava-aprovacao.py"]
+      },
+      "aviso-cache.js": {
+        "nome": "Aviso de custo da conversa",
+        "faz": "No fim da resposta, diz até quando continuar a conversa sai barato.",
+        "extra": "custo"
+      }
+    },
+    "git": {
+      "pre-commit": "Barra no commit o material de IA e de trabalho que não é para subir.",
+      "commit-msg": "Confere a mensagem do commit e se a spec acompanhou a mudança.",
+      "spec-acompanha": "Barra o commit em que muda o código que a spec descreve e a spec não muda junto.",
+      "frente-commit": "Barra o commit que mexe em arquivo da parte de outra pessoa.",
+      "frente-trailer": "Anota na mensagem do commit de que plano e de que parte ele é.",
+      "post-commit": "Anota de que tarefa é o commit, quando a mensagem não diz.",
+      "post-rewrite": "Mantém essa anotação certa quando um commit é reescrito.",
+      "post-checkout": "Quando o git tira da pasta um arquivo que o ambiente guarda, devolve na hora.",
+      "post-merge": "Faz o mesmo depois de juntar ou atualizar o código.",
+      "pre-push": "Antes de enviar, confere a versão e a documentação."
+    }
+  },
+  "papeis": {
+    "claude": {"principal": "forte", "pleno": "medio", "leve": "leve"},
+    "opencode": {"pleno": "forte", "principal": "medio", "leve": "leve"}
+  },
+  "agentes": {
+    "claude": {
+      "mecanico": "leve",
+      "navegador": "leve",
+      "levantamento": "leve",
+      "pleno": "pleno",
+      "etapa": "principal",
+      "condutor": "pleno",
+      "juiz-forte": "principal",
+      "juiz-medio": "pleno"
+    },
+    "opencode": {
+      "mecanico": "leve",
+      "navegador": "leve",
+      "pleno": "pleno",
+      "etapa": "principal",
+      "condutor": "pleno",
+      "juiz-forte": "pleno",
+      "juiz-medio": "principal"
+    }
+  },
+  "extras": {
+    "custo": "custo",
+    "rodape": "rodapé",
+    "release": "commits",
+    "verificar-comentarios": "conferência dos comentários",
+    "verificar-documentacao": "conferência da documentação",
+    "verificar-template": "conferência dos modelos de tela",
+    "verificar-entrega": "conferência da entrega",
+    "navegador": "navegador"
+  },
+  "protegidos": [
+    "**/vendor/**", "**/node_modules/**", ".env", "**/.env*", "**/*.env", "**/storage/**", "**/bootstrap/cache/**",
+    "**/database/seeders/**", "**/database/factories/**", "**/package-lock.json", "**/yarn.lock",
+    "**/pnpm-lock.yaml", "**/composer.lock", "**/dist/**", "**/dist-*/**", "**/coverage/**", "**/.git/**",
+    "**/.github/**", "**/.idea/**", "**/.vscode/**", "**/.cache/**", "**/.gitlab-ci.yml", "**/Dockerfile*",
+    "**/docker-compose*.yml", "**/*.log", "**/*.bak", "**/*.backup", "**/*.tmp", "**/*.swp", "**/*~",
+    "**/.claude/guarda.json", "**/.claude/hooks/guarda/**", "**/.claude/hooks/safety-net.sh",
+    "**/.claude/hooks/trava-*.py", "**/.claude/hooks/prumo_frente/**", "**/.opencode/plugins/safety-net.js"
+  ]
+}
