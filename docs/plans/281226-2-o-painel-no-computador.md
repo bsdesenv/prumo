@@ -495,7 +495,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: pleno
 - decidir: pergunta: a tarefa com mais de um commit: a hora do fim é a do último | a do commit que marcou `[concluida]`, e a do último sem ele
 
-### T-3509 — Os cartões e o grafo, para um dev ou para sete [pendente]
+### T-3509 — Os cartões e o grafo, para um dev ou para sete [concluida]
 - refs: AC-3501, AC-3502, AC-3522
 - depende: T-3506
 - escreve: instalador/painel/desenho/cartoes.py, instalador/painel/desenho/grafo.py, tests/painel-cartoes.test.py
@@ -660,6 +660,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3506**, pelo `mecanico`, sem decisão em aberto. O endereço de um link só sai relativo, http ou https, e o espaço no nome de um arquivo vira %20. A sessão da etapa apertou o teste, que aceitava como marca do painel qualquer `img` ou `a` do texto hostil. A tabela recebe a célula já em Markdown seguro.
 - **T-3505**, pelo `pleno`. Decidido: a descrição de um agente ou de uma skill sai inteira, e quem desenha corta, porque a primeira frase diz quem ele é e só o desenho sabe a largura. Nome com um pedaço de 20 letras ou mais parece chave e não sai. Limite: a chave de pedaços curtos posta num campo de nome passa. Leva de 3 a 16 ms.
 - **T-3515**, pelo `pleno`. Decidido: o medidor ganhou a opção `--por-dia`, que imprime uma linha de JSON; importar um arquivo com hífen em outro processo seria um segundo contrato. São hoje e os 6 dias anteriores, no fuso de quem lê. O relatório de antes saiu igual, byte a byte, em 64 rodadas. Limite: a conversa feita em outra pasta de trabalho não entra, porque o medidor lê a pasta principal.
+- **T-3509**, pelo `pleno`, em duas voltas, porque a primeira caiu no limite de uso. Decidido: o grafo com mais de 5 etapas se quebra em blocos, um embaixo do outro; encolher 10 etapas na largura do README deixaria a caixa ilegível. A dependência que não vira seta fica escrita na caixa. A tarefa que um agente está fazendo aparece como "agora" mesmo que o arquivo do plano ainda não diga: `cartoes.ao_vivo` faz isso, e a tela o passa ao grafo e à lista de planos. Conferido com os olhos em 1, 2, 3 e 7 faixas, no claro, no escuro e no celular.
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
 
