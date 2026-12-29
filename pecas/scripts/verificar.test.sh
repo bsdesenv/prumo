@@ -426,7 +426,7 @@ $saida
   d=$(mktemp -d)
   sed 's/^> status: rascunho$/> status: aprovado/' "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" \
     > "$d/dados-do-plano.md"
-  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts')
+  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\tpendente\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\tpendente\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts\tpendente')
   saida=$(sh "$DIR"/verificar-plano.sh --dados "$d/dados-do-plano.md" 2>&1)
   obtido=$?
   if [ "$obtido" -eq 0 ] && [ "$saida" = "$esperado" ]; then
@@ -434,6 +434,37 @@ $saida
   else
     falhou=$((falhou + 1))
     falhas="${falhas}  dados-do-plano: --dados saiu $obtido, saida: $saida
+"
+  fi
+  rm -r "$d"
+
+  # Com estados misturados, a nona coluna da linha `tarefa` diz o estado de cada uma.
+  d=$(mktemp -d)
+  sed -e 's/^> status: rascunho$/> status: aprovado/' \
+    -e 's/^\(### T-002 .*\)\[pendente\]$/\1[em-andamento]/' \
+    -e 's/^\(### T-003 .*\)\[pendente\]$/\1[concluida]/' \
+    "$DIR/fixtures/plano/passa-dev-em-duas-frentes.md" > "$d/estado-das-tarefas.md"
+  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\tpendente\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\tem-andamento\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts\tconcluida')
+  saida=$(sh "$DIR"/verificar-plano.sh --dados "$d/estado-das-tarefas.md" 2>&1)
+  obtido=$?
+  if [ "$obtido" -eq 0 ] && [ "$saida" = "$esperado" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  o --dados diz o estado de cada tarefa na última coluna: --dados saiu $obtido, saida: $saida
+"
+  fi
+
+  # As oito primeiras colunas da linha `tarefa` seguem as de antes, com o mesmo plano de estados misturados.
+  esperado=$(printf 'devs\t2\naberto\tsim\ncompartilhados\t-\ndev\t1\tFulano\ndev\t2\tFulano\ntarefa\tT-001\tTarefa T-001\t1\t0\tAC-001\t-\tsrc/types/pedido.ts\ntarefa\tT-002\tTarefa T-002\t2\t1\tAC-002\tT-001\tsrc/pedidos/criar.ts\ntarefa\tT-003\tTarefa T-003\t2\t2\tAC-003\tT-001\tsrc/relatorio/relatorio.ts')
+  bruto=$(sh "$DIR"/verificar-plano.sh --dados "$d/estado-das-tarefas.md" 2>&1)
+  obtido=$?
+  saida=$(printf '%s\n' "$bruto" | cut -f1-8)
+  if [ "$obtido" -eq 0 ] && [ "$saida" = "$esperado" ]; then
+    passou=$((passou + 1))
+  else
+    falhou=$((falhou + 1))
+    falhas="${falhas}  o --dados guarda as oito colunas de antes: --dados saiu $obtido, saida: $saida
 "
   fi
   rm -r "$d"

@@ -1404,6 +1404,7 @@ END {
 
   # --dados (AC-941): imprime o que o `prompts` e o `trailer` leem, por tabulacao, sem conferir prompt.
   # Com ciclo nao ha etapa e sai 1; os demais erros de conferencia nao mudam a saida.
+  # A ultima coluna da linha `tarefa` e o estado: pendente, em-andamento ou concluida, e `-` sem status.
   if (dados == 1) {
     if (ciclo) exit 1
     print "devs\t" devs_n
@@ -1414,7 +1415,7 @@ END {
     print "compartilhados\t" (comp_v == "" ? "-" : comp_v)
     for (nd = 1; nd <= devs_n; nd++) print "dev\t" nd "\t" ((nd in nome_dev) ? nome_dev[nd] : "-")
     for (i = 1; i <= nt; i++)
-      print "tarefa\t" tid[i] "\t" ttl[i] "\t" etapa[i] "\t" (frente[i] == "" ? "-" : frente[i]) "\t" refs[i] "\t" depende[i] "\t" escreve[i]
+      print "tarefa\t" tid[i] "\t" ttl[i] "\t" etapa[i] "\t" (frente[i] == "" ? "-" : frente[i]) "\t" refs[i] "\t" depende[i] "\t" escreve[i] "\t" (status[i] == "" ? "-" : status[i])
     exit 0
   }
 
