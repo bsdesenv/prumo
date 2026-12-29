@@ -424,7 +424,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: pleno
 - decidir: pergunta: a pasta principal também não tem os planos (um branch antigo): ficar nesta pasta e dizer | procurar nas outras pastas de trabalho
 
-### T-3503 — Ler um plano [pendente]
+### T-3503 — Ler um plano [concluida]
 - refs: AC-3501, AC-3502, AC-3520
 - depende: T-3500, T-3501
 - escreve: instalador/painel/plano.py, tests/painel-plano.test.py
@@ -655,6 +655,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3500**, pelo `mecanico`, sem decisão em aberto. A linha `tarefa` do `--dados` ganhou a nona coluna, o estado. Medido em 82 planos e 392 tarefas: as oito primeiras colunas, as outras linhas e o código de saída são os de antes. Quem lê a saída lê por posição, e nenhum leitor mudou.
 - **T-3502**, pelo `pleno`. Decidido: quando a pasta principal também não tem os planos, o painel fica nesta pasta e diz que as outras não foram olhadas; escolher entre elas seria adivinhar qual branch vale. O endereço do servidor sai sem porta, e fica vazio quando não dá para separar a senha com certeza. Achar o Lugar leva 35 ms neste repositório.
 - **T-3507**, pelo `pleno`. Decidido: de dois começos da mesma tarefa sem fim no meio, vale o último, que é o que está rodando; o primeiro continua no arquivo. O último estado visto são as próprias linhas do registro, sem segundo arquivo. Nome de agente ou de plano com cara de chave ou de frase é recusado. Medido com 90 planos e 1.800 tarefas: 37 ms na primeira leitura e 9 ms na segunda.
+- **T-3503**, pelo `mecanico`, sem decisão em aberto; a sessão da etapa corrigiu na revisão o resultado das tarefas, que se perdia quando o registro abre em negrito. Lidos os 82 planos deste repositório: 38 com as tarefas do validador e 44 só com o texto, sem perder nenhum. Com dois devs ou mais, a fundação soma uma faixa às da conta quando há tarefa dela (D3).
 
 ## NÃO CONFERIDO
 
