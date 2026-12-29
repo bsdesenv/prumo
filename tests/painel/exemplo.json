@@ -1486,35 +1486,35 @@
    {
     "id": "F-catalogo",
     "titulo": "Catálogo com fotos",
-    "estado": "pronta",
+    "estado": "concluído",
     "resumo": "Produtos por categoria, com foto, preço e estoque.",
     "arquivo": "spec/features/F-catalogo.md"
    },
    {
     "id": "F-busca",
     "titulo": "Busca por nome",
-    "estado": "pronta",
+    "estado": "concluído",
     "resumo": "Acha mesmo sem acento e com o nome pela metade.",
     "arquivo": "spec/features/F-busca.md"
    },
    {
     "id": "F-frete",
     "titulo": "Frete por região",
-    "estado": "em andamento",
+    "estado": "em execução",
     "resumo": "Valor e prazo no carrinho, pelo CEP. Plano em execução.",
     "arquivo": "spec/features/F-frete.md"
    },
    {
     "id": "F-email",
     "titulo": "Aviso de pedido por e-mail",
-    "estado": "pronta",
+    "estado": "concluído",
     "resumo": "Resumo para quem compra e aviso para quem atende.",
     "arquivo": "spec/features/F-email.md"
    },
    {
     "id": "F-cupom",
     "titulo": "Cupom da primeira compra",
-    "estado": "proposta",
+    "estado": "rascunho",
     "resumo": "10% no primeiro pedido. Plano esperando aprovação.",
     "arquivo": "spec/features/F-cupom.md"
    }
