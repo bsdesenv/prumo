@@ -519,7 +519,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: pleno
 - decidir: pergunta: a linha do tempo sem nenhum horário: esconder o desenho e dizer por quê | desenhar vazia com a frase dentro
 
-### T-3511 — O painel no terminal [pendente]
+### T-3511 — O painel no terminal [concluida]
 - refs: AC-3501, AC-3502, AC-3515, AC-3519, AC-3520, AC-3521
 - depende: T-3506
 - escreve: instalador/painel/terminal.py, tests/painel-terminal.test.py
@@ -661,6 +661,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3505**, pelo `pleno`. Decidido: a descrição de um agente ou de uma skill sai inteira, e quem desenha corta, porque a primeira frase diz quem ele é e só o desenho sabe a largura. Nome com um pedaço de 20 letras ou mais parece chave e não sai. Limite: a chave de pedaços curtos posta num campo de nome passa. Leva de 3 a 16 ms.
 - **T-3515**, pelo `pleno`. Decidido: o medidor ganhou a opção `--por-dia`, que imprime uma linha de JSON; importar um arquivo com hífen em outro processo seria um segundo contrato. São hoje e os 6 dias anteriores, no fuso de quem lê. O relatório de antes saiu igual, byte a byte, em 64 rodadas. Limite: a conversa feita em outra pasta de trabalho não entra, porque o medidor lê a pasta principal.
 - **T-3509**, pelo `pleno`, em duas voltas, porque a primeira caiu no limite de uso. Decidido: o grafo com mais de 5 etapas se quebra em blocos, um embaixo do outro; encolher 10 etapas na largura do README deixaria a caixa ilegível. A dependência que não vira seta fica escrita na caixa. A tarefa que um agente está fazendo aparece como "agora" mesmo que o arquivo do plano ainda não diga: `cartoes.ao_vivo` faz isso, e a tela o passa ao grafo e à lista de planos. Conferido com os olhos em 1, 2, 3 e 7 faixas, no claro, no escuro e no celular.
+- **T-3511**, pelo `pleno`, em duas voltas, porque a primeira caiu no limite de uso. Decidido: o título que não cabe quebra entre palavras, em quantas linhas precisar; o terminal não tem onde mostrar o resto, e nada pode sumir. Comando para copiar não se parte. Tela ou plano que não existe lança `ValueError` com a frase pronta, e `com_cor` e `colunas` dizem ao comando se há cor e em que largura escrever. Lidas as nove telas em 60 e 100 colunas, com 1, 2 e 7 faixas e com o projeto vazio. O módulo está em 600 linhas, no teto.
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
 
