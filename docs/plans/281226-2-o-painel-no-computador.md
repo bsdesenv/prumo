@@ -60,6 +60,7 @@ Vale para todas as tarefas, e o `contexto` de cada uma aponta para cá.
 - Python 3.8 ou mais novo, só com a biblioteca padrão. Confira a sintaxe com `ast.parse(texto, feature_version=(3, 8))`, e não use `str.removeprefix`, `dict | dict`, `list[str]` em anotação nem `functools.cache`.
 - O git se chama só pelo `Repo.rodar`; os outros programas, com lista de argumentos e prazo. Nunca um arquivo da pasta do projeto (D11).
 - Os caminhos da D10 não se tocam, nem para um teste passar: se um deles reprova, pare e reporte.
+- Em `pecas/claude/settings.json` e `maquina.json`, a entrada nova entra antes da última da lista. No fim, a última linha antiga ganharia uma vírgula, e a AC-3523 cobra que nenhuma linha saia.
 - Os testes usam a banca de `tests/painel/banca.py`, com `montar(m, cenario)`: nada lê nem grava a casa de quem os roda.
 
 ## Histórias
