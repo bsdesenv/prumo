@@ -63,13 +63,12 @@ def quebrar(t, maximo, tam, peso=400, linhas=2, mono=False):
 
 
 class Recorte:
-    """TTF estática: zera no glyf as letras que o desenho não usa e embrulha em WOFF (zlib)."""
+    """TTF estática, guardada em base64 ao lado do lugar de cada letra: zera no glyf as letras que o desenho não usa e embrulha em WOFF (zlib)."""
 
     def __init__(self, caminho):
-        with open(caminho + ".ttf", "rb") as a:
-            b = a.read()
-        with open(caminho + ".json", encoding="utf-8") as a:
-            self.mapa = json.load(a)
+        with open(caminho, encoding="utf-8") as a:
+            fonte = json.load(a)
+        self.mapa, b = fonte["letras"], base64.b64decode(fonte["ttf"])
         self.sabor, n = struct.unpack(">4sH", b[:6])
         self.tabelas = {}
         for i in range(n):
@@ -129,5 +128,5 @@ class Recorte:
 def recorte(peso):
     """O recorte da fonte de um peso, lido uma vez por processo."""
     if peso not in _RECORTES:
-        _RECORTES[peso] = Recorte(os.path.join(AQUI, "fontes", "hanken-%d" % peso))
+        _RECORTES[peso] = Recorte(os.path.join(AQUI, "fontes", "hanken-%d.json" % peso))
     return _RECORTES[peso]
