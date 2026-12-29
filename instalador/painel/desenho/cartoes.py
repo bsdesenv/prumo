@@ -442,7 +442,8 @@ def mensagem(recado):
     resposta = recado["respostas"][-1] if recado["respostas"] else None
     for i, linha in enumerate(linhas(recado["texto"], CARTAO - 32, 13.5, 400, 2 if resposta else 5)):
         s.texto(16, 80 + i * 19, linha, 13.5)
-    alt = "Mensagem %s de %s para %s, %s: %s" % (recado["id"], recado["de"], recado["para"], estado, recado["texto"])
+    quem = recado["de"] + (" para " + recado["para"] if recado["para"] else "")
+    alt = "Mensagem %s de %s, %s: %s" % (recado["id"], quem, estado, recado["texto"])
     if resposta:
         s.rect(16, 118, 3, 42, "ink")
         dita = "%s: %s" % (curto(resposta["de"], 120, 12.5), resposta["texto"])
