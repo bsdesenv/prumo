@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# aviso-painel: os ganchos do git o chamam com o número do processo deles. Com o painel ligado, solta a cópia
+# que o redesenha e volta sem esperar. Não lê a entrada, que o post-rewrite ainda vai ler; não imprime; e sai 0
+# sempre. As três saídas vão fechadas, para o git, e quem o lê por um pipe, não esperarem pela cópia.
+
+comum=$(git rev-parse --git-common-dir </dev/null 2>/dev/null) || exit 0
+case $comum in
+  /*) ;;
+  *) comum=$PWD/$comum ;;
+esac
+[ -f "$comum/prumo/painel/codigo/__main__.py" ] && command -v python3 >/dev/null 2>&1 || exit 0
+python3 -I "$comum/prumo/painel/codigo" git "$1" </dev/null >/dev/null 2>&1 &
+exit 0

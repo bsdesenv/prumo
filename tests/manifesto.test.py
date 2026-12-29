@@ -89,8 +89,9 @@ faltam = [e["origem"] for e in entradas if not os.path.exists(os.path.join(AQUI,
 conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else ""), not faltam)
 
 # A devolucao do git (D7): o post-checkout e o post-merge entram como spec, executaveis, em spec/_fontes/hooks.
-DEVOLVEM = ("post-checkout", "post-merge")
-conferir("o post-checkout e o post-merge entram como spec e executaveis em spec/_fontes/hooks",
+# O aviso-painel, que os ganchos chamam do lado deles, entra do mesmo jeito.
+DEVOLVEM = ("post-checkout", "post-merge", "aviso-painel")
+conferir("o post-checkout, o post-merge e o aviso-painel entram como spec e executaveis em spec/_fontes/hooks",
          all(any(e["origem"] == f"pecas/hooks/{h}" and e["destino"] == f"spec/_fontes/hooks/{h}"
                  and e["sinal"] == "spec" and e.get("executavel") is True for e in entradas) for h in DEVOLVEM))
 

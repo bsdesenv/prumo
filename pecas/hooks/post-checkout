@@ -11,6 +11,8 @@
 # Vale só para o projeto cujo prumo.projeto é esta pasta: numa worktree, ou com outro projeto, não escreve
 # nem imprime.
 
+[ -f "$(dirname "$0")/aviso-painel" ] && sh "$(dirname "$0")/aviso-painel" $$
+
 trap '' PIPE  # o aviso a um leitor que já fechou (| head) não pode derrubar o comando da pessoa
 
 A=$(git config --local --get prumo.ambiente 2>/dev/null) || exit 0

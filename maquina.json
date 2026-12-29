@@ -472,6 +472,13 @@
    "lacunas": []
   },
   {
+   "origem": "pecas/hooks/aviso-painel",
+   "destino": "spec/_fontes/hooks/aviso-painel",
+   "sinal": "spec",
+   "executavel": true,
+   "lacunas": []
+  },
+  {
    "origem": "pecas/hooks/frente-commit",
    "destino": "spec/_fontes/hooks/frente-commit",
    "sinal": "spec",

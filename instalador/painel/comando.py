@@ -12,7 +12,7 @@ import shlex
 import signal
 import sys
 
-from . import consumo, contrato, frases, gravar, historia, retrato, terminal
+from . import consumo, contrato, frases, gatilho, gravar, historia, retrato, terminal
 from .desenho import telas, texto
 from .lugar import achar
 
@@ -145,6 +145,8 @@ def _vez(lugar, motivo):
     finally:
         if vez:
             vez.__exit__(None, None, None)
+            if gatilho.pendente(lugar):  # um gancho pediu enquanto a vez era daqui
+                gatilho.soltar(lugar)
 
 
 def _sair_ja(*_):

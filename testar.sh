@@ -78,7 +78,8 @@ tests/ambiente-juncao-perdas.test.py
 tests/igualdade-escolhas.test.py
 tests/atualizar-caracterizacao.test.py
 pecas/claude/hooks/prumo_frente/trava-frente.test.py'
-SERIAIS='tests/guarda-tempo.test.py'
+SERIAIS='tests/guarda-tempo.test.py
+tests/painel-tempo.test.py'
 INICIO=$(date +%s)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT

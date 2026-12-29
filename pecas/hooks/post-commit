@@ -10,6 +10,8 @@
 # errada avisa sempre. Durante um rebase ou um git am (pastas rebase-merge e rebase-apply) o aviso nao
 # sai, porque la o commit nao e novo. Sai 0 sempre: este hook nao desfaz o commit.
 
+[ -f "$(dirname "$0")/aviso-painel" ] && sh "$(dirname "$0")/aviso-painel" $$
+
 RAIZ=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$RAIZ" || exit 0
 

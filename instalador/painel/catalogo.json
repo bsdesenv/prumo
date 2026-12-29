@@ -70,6 +70,7 @@
       "pre-commit": "Barra no commit o material de IA e de trabalho que não é para subir.",
       "commit-msg": "Confere a mensagem do commit e se a spec acompanhou a mudança.",
       "spec-acompanha": "Barra o commit em que muda o código que a spec descreve e a spec não muda junto.",
+      "aviso-painel": "Com o painel ligado, pede que ele seja redesenhado, sem segurar o comando.",
       "frente-commit": "Barra o commit que mexe em arquivo da parte de outra pessoa.",
       "frente-trailer": "Anota na mensagem do commit de que plano e de que parte ele é.",
       "post-commit": "Anota de que tarefa é o commit, quando a mensagem não diz.",

@@ -121,7 +121,7 @@ for i in .claude/skills/spec-analyze/SKILL.md spec/_fontes/feature.md spec/_font
   .claude/hooks/trava-aprovacao.py .claude/hooks/trava-frente.py .claude/hooks/prumo_frente/regra.py .claude/hooks/prumo_frente/__init__.py \
   spec/_fontes/frentes.sh spec/_fontes/frentes/indice.sh \
   spec/_fontes/frentes/trailer.sh spec/_fontes/frentes/readme.sh spec/_fontes/frentes/prompts.sh \
-  spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer; do
+  spec/_fontes/frentes/assumir.sh spec/_fontes/hooks/frente-commit spec/_fontes/hooks/frente-trailer spec/_fontes/hooks/aviso-painel; do
   [ -f "$A/$i" ]
   conferir "instância no lugar: $i" 0 $?
 done
