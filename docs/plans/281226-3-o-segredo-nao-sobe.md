@@ -1,10 +1,10 @@
 # Nenhuma chave sobe com o ambiente
 
 > 28/12/2026 · kit `prumo` · plano · status: proposto · devs: 1 ·
-> Achado na avaliação do painel, em 28/12/2026. O dono pediu o plano, sem mexer em código.
+> Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia (ver Aprovação); o status muda quando o [281226-2](281226-2-o-painel-no-computador.md) fechar, porque só há um plano ativo por vez.
 > Lema: a chave para antes de entrar na história, e o jeito certo de escrevê-la nunca é barrado.
 
-pode sair: não — espera o sim do dono.
+pode sair: não — vai na versão seguinte à 1.11.0, com o aval do dono.
 
 ## Contexto
 
@@ -222,3 +222,7 @@ Painel: 2 juízes · coerência e execução · trava e segurança, em 28/12/202
 Aceitos: todos. O merge do colega não para (D9, AC-3606). A chave nunca sai inteira, nem no motivo do escape (D5, D8). A referência, a prosa e o tamanho mínimo de cada formato (D4). O nome com acento, espaço e em subpasta (T-3601, T-3602). Lista própria para o que é de cada pessoa, porque o teste de hoje troca a outra inteira (D6). O contrato do `segredos.py`, com o arquivo inteiro como contexto (D10). A contagem da documentação e os testes que a peça nova quebra, no `verifica`. Os limites, escritos para quem usa (AC-3607).
 Rebatidos: nenhum. O `CLAUDE.md` de subpasta fica como limite escrito.
 Sem BLOQUEIA, não há rodada de fechamento.
+
+## Aprovação
+
+Em 28/12/2026 o dono pediu o plano. No mesmo dia, com ele pronto, a pergunta foi se eu podia construir o painel só neste computador e, em seguida, fechar o furo das chaves no gancho de commit do kit, sem enviar nem publicar nada. A resposta: "Faça como recomendado". A execução começa quando o [281226-2](281226-2-o-painel-no-computador.md) fechar. Enviar ao GitHub, juntar na `desenv`, criar tag e publicar continuam a pedir o sim dele.

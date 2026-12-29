@@ -1,6 +1,6 @@
 # O painel no computador, em todos os cenários
 
-> 28/12/2026 · kit `prumo` · arquivo vivo · status: proposto · devs: 1 ·
+> 28/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 28/12/2026 · devs: 1 ·
 > Executa a entrega 1 do desenho [251226-2](251226-2-o-painel-no-readme.md): o porquê, as telas e as decisões P1 a P18 estão lá.
 > Lema: o plano dita, o painel lê; e o que ele não sabe, ele diz.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -673,3 +673,5 @@ Fechamento: juiz-medio · não fecha, com 0 BLOQUEIA, 4 CORRIGE e 1 NOTA, todos 
 ## Aprovação
 
 Em 28/12/2026 o dono pediu: "trabalhe o plano e deixe profissional para todos os cenários [...] Entregue o painel funcional e profissional". No mesmo dia, à pergunta se eu podia seguir com a comparação de versão no lugar da conferência da cópia, e sem tocar na trava, respondeu: "Faça como um Engenheiro Senior em SDD faria". As decisões D1 a D14 e as das linhas `decidir` foram tomadas por delegação dele. Nenhuma sobe nada a servidor, publica ou muda o que a equipe vê.
+
+Ainda em 28/12/2026, com o "não fecha" do último juiz e os quatro acertos de texto à vista, a pergunta foi se eu podia construir o painel só neste computador e, em seguida, fechar o furo das chaves no gancho de commit, sem enviar nem publicar nada. A resposta: "Faça como recomendado". Vale para este plano e para o [281226-3](281226-3-o-segredo-nao-sobe.md), nesta ordem. Enviar ao GitHub, juntar na `desenv`, criar tag e publicar continuam a pedir o sim dele: até lá os commits ficam no branch `exec/251226-2`, e o CI fica por conferir.

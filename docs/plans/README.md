@@ -83,13 +83,13 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 26/12/2026 | [A lista de guarda de cada projeto, e as regras da trava em dado](261226-a-lista-de-guarda-do-projeto.md) | concluído em 27/12/2026; saiu na 1.10.0 |
 | 27/12/2026 | [Uma trava só, que erra menos e demora menos](271226-uma-trava-so.md) | concluído em 28/12/2026; sai na 1.11.0 |
 | 28/12/2026 | [Parecer de consumo de 28/12/2026](281226-parecer-de-consumo.md) | proposto: o experimento 1 fica, com o gatilho novo a conferir em 11/01/2027; as duas melhorias esperam o dono |
-| 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | proposto: a primeira entrega do painel; espera o dono |
-| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto: depois do painel; espera o dono |
+| 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | aprovado em 28/12/2026, em execução: a primeira entrega do painel |
+| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto, com o sim do dono de 28/12/2026: começa quando o painel fechar |
 
 ## Em andamento
 
 - a próxima versão, a 1.11.0, pronta em 28/12/2026 e à espera da publicação: [Uma trava só](271226-uma-trava-so.md), a F3 da guarda. A F2 saiu na 1.10.0, publicada em 27/12/2026.
-- à espera do sim do dono: [O painel no computador](281226-2-o-painel-no-computador.md), a primeira das duas entregas do [desenho do painel](251226-2-o-painel-no-readme.md); e [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md), que vem depois dele. A segunda entrega do painel, no servidor, espera a prova que o desenho pede.
+- em execução, com o sim do dono de 28/12/2026 e só neste computador: [O painel no computador](281226-2-o-painel-no-computador.md), a primeira das duas entregas do [desenho do painel](251226-2-o-painel-no-readme.md); depois dele, [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md). A segunda entrega do painel, no servidor, espera a prova que o desenho pede.
 
 A ordem do dono em 24/12/2026: a 1.8.0 (a guarda do 161226-2, a espera mais curta do 221226-2 e o pacote menor do 241226), publicada no mesmo dia; a 1.8.1, pequena, com o servidor MCP novo que passa a pedir o sim e o registro da trava fora do commit, publicada em 25/12/2026; a 1.9.0, com dois devs no mesmo plano, publicada em 25/12/2026; depois, uma versão para a F2 da guarda e outra para a F3.
 
