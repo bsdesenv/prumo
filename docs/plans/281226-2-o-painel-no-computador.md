@@ -412,7 +412,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: sessao
 - decidir: código não lido: é o contrato que as outras tarefas leem, e errar aqui custa todas elas
 
-### T-3502 — De onde se lê cada coisa [pendente]
+### T-3502 — De onde se lê cada coisa [concluida]
 - refs: AC-3507, AC-3508
 - depende: T-3501
 - escreve: instalador/painel/lugar.py, tests/painel-lugar.test.py
@@ -653,6 +653,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **Linha de base**, em 28/12/2026, no b13d056: 177 de 178 verdes. A que falhou, `tests/instalar-saida.test.py`, herdava o `COLORTERM` do terminal do VS Code, e o teste passou a limpá-lo; o código do kit não mudou.
 - **T-3501**, pela sessão. O contrato ganhou o que faltava para as outras tarefas não divergirem: hora com formato conferido, acontecimentos em ordem, quem nunca vazio e a frase de cada espera e de cada acontecimento num lugar só. O git do painel não troca mais o `core.sshCommand` da pessoa nem abre janela de senha. Um teste cobra de todo módulo novo a D1 e a gramática do Python 3.8.
 - **T-3500**, pelo `mecanico`, sem decisão em aberto. A linha `tarefa` do `--dados` ganhou a nona coluna, o estado. Medido em 82 planos e 392 tarefas: as oito primeiras colunas, as outras linhas e o código de saída são os de antes. Quem lê a saída lê por posição, e nenhum leitor mudou.
+- **T-3502**, pelo `pleno`. Decidido: quando a pasta principal também não tem os planos, o painel fica nesta pasta e diz que as outras não foram olhadas; escolher entre elas seria adivinhar qual branch vale. O endereço do servidor sai sem porta, e fica vazio quando não dá para separar a senha com certeza. Achar o Lugar leva 35 ms neste repositório.
 
 ## NÃO CONFERIDO
 
