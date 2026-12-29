@@ -73,6 +73,26 @@ with tempfile.TemporaryDirectory() as _tp:
     conferir("allows_devidos: a que o projeto já tem, no allow ou no ask, não é devida",
              sorted(_do_ambiente()) == ["Bash(%sestado)" % _npx, "Bash(%ssalvar)" % _npx])
 
+# --- o aviso do painel chega a quem já tinha o settings.json: o atualizar o liga nos dois eventos, com o prazo ---
+with tempfile.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    _peca = os.path.join(_proj, ".claude", "hooks", "aviso-painel.sh")
+    escrever(_peca, "#!/bin/sh\n")
+    _cfg = os.path.join(_proj, ".claude", "settings.json")
+    with open(os.path.join(AQUI, "pecas", "claude", "settings.json"), encoding="utf-8") as f:
+        _antigo = json.load(f)
+    for _grupos in _antigo["hooks"].values():
+        for _grupo in _grupos:
+            _grupo["hooks"] = [h for h in _grupo["hooks"] if "aviso-painel" not in h["command"]]
+    escrever(_cfg, json.dumps(_antigo, indent=2, ensure_ascii=False) + "\n")
+    _devidos = _settings.hooks_devidos(_proj, [{"destino": _peca, "estado": "ok"}])
+    _settings.aplicar_hooks(_proj, _settings.detectar_hooks(_proj, _devidos))
+    with open(_cfg, encoding="utf-8") as f:
+        _ligados = [(ev, g.get("matcher", ""), h.get("timeout")) for ev, gs in json.load(f)["hooks"].items()
+                    for g in gs for h in g["hooks"] if "aviso-painel" in h["command"]]
+    conferir("o atualizar liga o aviso-painel em PreToolUse Agent|Task e em Stop, com timeout 5",
+             sorted(_ligados) == [("PreToolUse", "Agent|Task", 5), ("Stop", "", 5)])
+
 # --- hooks_devidos: peça falta/sobra não ganha fiação; presente ganha ---
 with tempfile.TemporaryDirectory() as _tp:
     _proj = os.path.join(_tp, "p")

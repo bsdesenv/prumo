@@ -76,6 +76,13 @@
    "core": true
   },
   {
+   "origem": "pecas/opencode/plugins/aviso-painel.js",
+   "destino": ".opencode/plugins/aviso-painel.js",
+   "sinal": "opencode",
+   "grupo": "aviso-painel",
+   "core": true
+  },
+  {
    "origem": "pecas/opencode/plugins/aviso-cache.js",
    "destino": ".opencode/plugins/aviso-cache.js",
    "sinal": "opencode",
@@ -274,6 +281,13 @@
    "destino": ".claude/hooks/aviso-fable.test.py",
    "sinal": "claude",
    "grupo": "aviso-fable"
+  },
+  {
+   "origem": "pecas/claude/hooks/aviso-painel.sh",
+   "destino": ".claude/hooks/aviso-painel.sh",
+   "sinal": "claude",
+   "grupo": "aviso-painel",
+   "core": true
   },
   {
    "origem": "pecas/claude/hooks/aviso-travas.py",

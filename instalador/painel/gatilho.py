@@ -1,8 +1,10 @@
-"""O que os ganchos do git soltam, rodando da cópia: `python3 -I <codigo> git <pid>`.
+"""O que os ganchos soltam, rodando da cópia: `python3 -I <codigo> git <pid>` os do git, e `python3 -I <codigo>
+assistente` os do Claude Code e do OpenCode, com o JSON do gancho na entrada.
 
 Redesenha o README da pasta de trabalho do acontecimento e o da principal, sem ir à rede. Um processo desenha por
 vez em cada projeto: quem chega anota o pedido, com a pasta de onde veio, e só então tenta a trava; quem a tem a
-solta e só então olha se há pedido. Nada se imprime: a falha vai ao erro.txt.
+solta e só então olha se há pedido. Nada se imprime: a falha vai ao erro.txt. Do que o assistente manda, só fica
+anotada a tarefa entregue a um agente, quando o pedido abre com a linha `Tarefa: T-NNN`.
 """
 import contextlib
 import fcntl
@@ -15,14 +17,17 @@ import sys
 import threading
 import time
 
-from . import frases, gravar, retrato
+from . import fatos, frases, gravar, retrato
 from .desenho import telas
 from .lugar import achar
 
 COPIA = os.path.realpath(os.path.dirname(gravar.PACOTE))
-# O teto de um redesenho, em segundos, e quanto se espera pelo gancho que chamou.
+# O teto de um redesenho, em segundos, e quanto se espera pelo gancho que chamou ou pela entrada dele.
 PRAZO = 20
 ESPERA = 5
+# O maior JSON de gancho que se lê, em bytes, e a linha com que o pedido de uma tarefa abre.
+ENTRADA = 1 << 20
+ENTREGA = "Tarefa: "
 PAROU = ("O painel parou de se atualizar: este projeto passou a usar uma versão mais nova do prumo. Para trazê-lo de "
          "volta, rode `%s` numa pasta do projeto.")
 _ABERTOS = []
@@ -189,18 +194,58 @@ def _esperar(pid):
         time.sleep(0.02)
 
 
+def _recado():
+    """O JSON que o gancho do assistente manda pela entrada; {} quando não chega um que se leia."""
+    signal.alarm(ESPERA)  # a entrada que ninguém fecha não deixa o processo para trás
+    try:
+        dados = sys.stdin.buffer.read(ENTRADA + 1)
+        recado = json.loads(dados) if len(dados) <= ENTRADA else {}
+    except (OSError, ValueError, RecursionError):
+        recado = {}
+    signal.alarm(0)
+    return recado if isinstance(recado, dict) else {}
+
+
+def _anotar_entrega(lugar, recado):
+    """Anota a tarefa entregue a um agente. Do pedido, só se lê a linha que o abre, e nada mais dele se guarda."""
+    pedido = recado.get("tool_input")
+    if recado.get("hook_event_name") != "PreToolUse" or not isinstance(pedido, dict):
+        return
+    texto, agente = pedido.get("prompt"), pedido.get("subagent_type")
+    linha = texto.split("\n", 1)[0].rstrip() if isinstance(texto, str) else ""
+    tarefa = linha[len(ENTREGA):]
+    if not linha.startswith(ENTREGA) or not fatos.TAREFA.fullmatch(tarefa):
+        return
+    if not fatos.anotar(lugar, "comeca", tarefa, agente=agente if isinstance(agente, str) else ""):
+        fatos.anotar(lugar, "comeca", tarefa)  # o nome do agente fora do formato não apaga a entrega
+
+
+def _lugar(dita):
+    """O Lugar da pasta em que o assistente diz estar, quando ela é deste projeto; senão, o da pasta do processo."""
+    if isinstance(dita, str) and os.path.isabs(dita) and os.path.isdir(dita):
+        lugar = achar(dita)
+        if _e_daqui(lugar):
+            return lugar
+    return achar(os.getcwd())
+
+
 def principal(argv):
     os.closerange(3, 1024)  # o que veio de quem chamou o git: preso aqui, quem o lê ficaria esperando
     with contextlib.suppress(OSError):
         os.setsid()  # fechar o terminal ou encerrar o grupo de quem commitou não leva o redesenho junto
-    if argv[:1] != ["git"] or len(argv) < 2 or not argv[1].isdigit():
+    do_git = argv[:1] == ["git"] and len(argv) > 1 and argv[1].isdigit()
+    if not do_git and argv[:1] != ["assistente"]:
         return 0
     subprocess.Popen = _Anotado
     signal.signal(signal.SIGALRM, signal.SIG_DFL)
-    pasta = os.getcwd()
-    _esperar(int(argv[1]))
-    lugar = achar(pasta)
+    recado = {}
+    if do_git:
+        _esperar(int(argv[1]))
+    else:
+        recado = _recado()
+    lugar = _lugar(recado.get("cwd"))
     if _e_daqui(lugar) and _ligado(lugar) and not gravar.barrado(lugar):
+        _anotar_entrega(lugar, recado)  # antes do pedido, para o desenho já o ver
         _pedir(lugar)
         _atender(lugar)
     return 0

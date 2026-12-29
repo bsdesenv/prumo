@@ -52,13 +52,21 @@
         "nome": "Aviso de plano",
         "faz": "Cada vez que um plano é salvo, confere o plano e mostra o que falta acertar."
       },
-      "aviso-travas.py": {"nome": "Aviso de trava desligada", "faz": "Avisa você quando uma trava do projeto está desligada."}
+      "aviso-travas.py": {"nome": "Aviso de trava desligada", "faz": "Avisa você quando uma trava do projeto está desligada."},
+      "aviso-painel.sh": {
+        "nome": "Aviso do painel",
+        "faz": "Com o painel ligado, pede que ele seja redesenhado quando o assistente passa uma tarefa a um ajudante ou termina de responder."
+      }
     },
     "opencode": {
       "safety-net.js": {
         "nome": "Travas do OpenCode",
         "faz": "Leva ao OpenCode as travas do que não tem volta, dos arquivos protegidos, dos ajudantes, da parte de cada um e da aprovação de plano.",
         "usa": ["safety-net.sh", "trava-pleno.py", "trava-frente.py", "trava-aprovacao.py"]
+      },
+      "aviso-painel.js": {
+        "nome": "Aviso do painel",
+        "faz": "Com o painel ligado, pede que ele seja redesenhado quando o assistente passa uma tarefa a um ajudante ou termina de responder."
       },
       "aviso-cache.js": {
         "nome": "Aviso de custo da conversa",

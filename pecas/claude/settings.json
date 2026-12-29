@@ -203,6 +203,16 @@
         ]
       },
       {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-painel.sh\" ] || exit 0; sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-painel.sh\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
@@ -239,6 +249,11 @@
           {
             "type": "command",
             "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\" ] || exit 0; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-contexto.py\""
+          },
+          {
+            "type": "command",
+            "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-painel.sh\" ] || exit 0; sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/aviso-painel.sh\"",
+            "timeout": 5
           },
           {
             "type": "command",

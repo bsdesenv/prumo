@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Prova o que o painel custa: o que o gancho soma a um commit e quanto leva um redesenho de projeto grande.
+"""Prova o que o painel custa: o que os ganchos somam a um commit, a uma tarefa entregue e ao fim de uma resposta, e
+quanto leva um redesenho de projeto grande.
 
-Roda sozinho no portão, porque mede contra teto. Os ganchos, a banca e o clone do kit vêm do painel-gatilhos.
+Roda sozinho no portão, porque mede contra teto. Os ganchos dos assistentes vêm do painel-assistentes, e a banca e o
+clone do kit, do painel-gatilhos.
 Uso: python3 tests/painel-tempo.test.py
 """
 import importlib.util
+import json
 import os
 import statistics
 import sys
@@ -13,10 +16,10 @@ import time
 
 AQUI = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
-_modulo = importlib.util.spec_from_file_location("gatilhos", os.path.join(AQUI, "painel-gatilhos.test.py"))
-g = importlib.util.module_from_spec(_modulo)
-_modulo.loader.exec_module(g)
-banca = g.banca
+_modulo = importlib.util.spec_from_file_location("assistentes", os.path.join(AQUI, "painel-assistentes.test.py"))
+a = importlib.util.module_from_spec(_modulo)
+_modulo.loader.exec_module(a)
+g, banca = a.g, a.banca
 PARES = 20
 
 
@@ -53,6 +56,52 @@ def custo():
         print("o gancho soma %.1f ms ao commit (mediana de %d pares)" % (mediana, PARES))
 
 
+def assistentes():
+    """O que a tarefa entregue e o fim da resposta somam: com o aviso e sem ele, em pares."""
+    with banca.Maquina(kit=g.KIT) as m:
+        p = banca.montar(m, "junto")
+        painel = g.Painel(p)
+        peca = os.path.join(p.pasta, a.GANCHO)
+        sem_plugin = os.path.join(m.raiz, "sem-plugin.mjs")
+        g.escrever(sem_plugin, "export const AvisoPainel = async () => "
+                               '({ event: async () => {}, "tool.execute.before": async () => {} })\n')
+
+        def claude(evento, ligado):
+            if not ligado:
+                os.rename(peca, peca + ".fora")
+            inicio = time.perf_counter()
+            saida = a.gancho(p, evento)
+            durou = (time.perf_counter() - inicio) * 1000
+            if not ligado:
+                os.rename(peca + ".fora", peca)
+            assert saida == (0, ""), saida
+            return durou
+
+        def opencode(momento, ligado):
+            saida = a.sonda(p, momento, plugin="" if ligado else sem_plugin)
+            assert a.quieta(saida), saida
+            return json.loads(saida[1])["ms"]  # só a chamada: o arranque do node fica de fora
+
+        for quem, medir, momento, qual in (("Claude Code", claude, "PreToolUse", "a tarefa entregue"),
+                                           ("Claude Code", claude, "Stop", "o fim da resposta"),
+                                           ("OpenCode", opencode, "task", "a tarefa entregue"),
+                                           ("OpenCode", opencode, "session.idle", "o fim da resposta")):
+            diferencas, desenhos = [], []
+            for i in range(PARES):
+                medidos = {}
+                for ligado in ((True, False) if i % 2 else (False, True)):
+                    antes = os.stat(painel.readme).st_ino
+                    medidos[ligado] = medir(momento, ligado)
+                    if ligado:
+                        desenhos.append(g.esperar(lambda: os.stat(painel.readme).st_ino != antes))
+                        assert painel.quieto()
+                diferencas.append(medidos[True] - medidos[False])
+            mediana = statistics.median(diferencas)
+            g.conferir("o gatilho custa até 50 ms, medido em pares: %s no %s" % (qual, quem),
+                       mediana <= 50 and len(desenhos) == PARES and all(desenhos), (mediana, desenhos))
+            print("%s no %s: o aviso soma %.1f ms (mediana de %d pares)" % (qual, quem, mediana, PARES))
+
+
 def grande():
     with banca.Maquina(kit=g.KIT) as m:
         p = m.projeto("grande")
@@ -85,7 +134,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="painel tempo é-") as caixa:
         tempfile.tempdir = os.path.realpath(caixa)
         g.KIT = g.clonar_o_kit(tempfile.tempdir)
-        for grupo in (custo, grande):
+        for grupo in (custo, assistentes, grande):
             g.rodar_o_grupo(grupo)
     print("painel-tempo: %d de %d" % (g.TOTAL - len(g.FALHAS), g.TOTAL))
     sys.exit(1 if g.FALHAS else 0)

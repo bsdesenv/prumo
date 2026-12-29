@@ -163,13 +163,13 @@ quanto contexto ela custa:
 | Instrução permanente | O `CLAUDE.md`, e o `AGENTS.md` que aponta para ele | Em toda chamada, de todo agente | Pago em toda chamada; por isso curto |
 | Conhecimento sob demanda | A `spec/` e as skills (`spec`, `spec-analyze`, `consumo`, `prumo`, inventário, QA) | Quando a tarefa pede | Só o que se lê, e a classificação da tarefa decide quanto |
 | Execução delegada | Os subagentes `levantamento`, `mecanico`, `pleno`, `navegador`, `review`, `etapa` (o condutor de uma etapa da fase) e os juízes `juiz-forte` e `juiz-medio` (o painel do validador) | Quando a sessão principal delega | Contexto próprio, que começa vazio; a sessão recebe só o resultado |
-| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e nove avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
+| Hooks do runtime | `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente`, `trava-aprovacao` e dez avisos | Em eventos da sessão: antes e depois de uma ferramenta, ao receber o pedido, ao fim da resposta, na abertura | Nenhum enquanto calados; o aviso é uma linha |
 | Hooks do git | `pre-commit` (que chama a peça `frente-commit` das frentes), `commit-msg` e, nos projetos que versionam pelo commit, `pre-push`; com a trava do git ligada, `post-checkout` e `post-merge`. Com o painel ligado, o `post-commit`, o `post-checkout` e o `post-rewrite` chamam a peça `aviso-painel`, que pede o redesenho dele sem segurar o comando | No commit e no push, seja do agente, seja seu; na troca de branch, no merge e no pull | Nenhum: rodam fora da sessão. O `post-checkout` e o `post-merge` devolvem à pasta, na hora, o arquivo do ambiente à parte que a troca de branch, o merge ou o pull tirou dela, sem escrever por cima, sem devolver o que só mudou de nome e sem fazer o comando da pessoa falhar |
 | Verificadores | Os `verificar-*.sh` e o portão de entrega | Por comando, na gravação do grafo e no push | Só a saída do que falhou |
 | Medidores | O rodapé, o `medir-consumo.py` e o `medir-mcp.py` | A cada turno, ou por comando | O rodapé fica fora do contexto do modelo |
 
 No OpenCode, um plugin faz o papel das duas travas, e o medidor por comando lê as sessões dele
-também; o `aviso-cache` é o único aviso que também vale no OpenCode (toast com o estado do cache no fim da resposta); os demais avisos, o rodapé e a medição diária são só do Claude Code (a tabela da seção 17.1).
+também; dos avisos, valem no OpenCode o `aviso-cache` (toast com o estado do cache no fim da resposta) e o `aviso-painel`; os demais avisos, o rodapé e a medição diária são só do Claude Code (a tabela da seção 17.1).
 
 ### O caminho de uma tarefa
 
@@ -357,6 +357,7 @@ meu-projeto/
 │   ├── hooks/aviso-consumo.py    # mede o consumo uma vez por dia e lança o parecer
 │   ├── hooks/aviso-kit.py        # aviso de kit com versão nova, na abertura
 │   ├── hooks/aviso-travas.py     # aviso de trava desligada, na abertura e no fim da resposta
+│   ├── hooks/aviso-painel.sh     # com o painel ligado, pede o redesenho na tarefa entregue e no fim da resposta
 │   ├── hooks/trava-pleno.py      # trava do pleno sem decisão e do subagente que sobe
 │   ├── hooks/trava-escrita.py    # trava do subagente que escreve arquivo do projeto pelo Bash
 │   ├── hooks/trava-frente.py     # trava da frente: arquivo de outra frente aberta não se escreve
@@ -1058,7 +1059,7 @@ Use este roteiro se um termo da lista chegar ao GitHub. Ele vem do incidente de 
 
 ## 10. As travas: o que o kit bloqueia sozinho
 
-Documento não impede nada. Por isso o prumo instala catorze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; nove avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas` e `aviso-fable`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
+Documento não impede nada. Por isso o prumo instala quinze hooks no Claude Code (cinco travas: `safety-net`, `trava-pleno`, `trava-escrita`, `trava-frente` e `trava-aprovacao`; dez avisos: `aviso-lote`, `aviso-delegacao`, `aviso-contexto`, `aviso-leitura`, `aviso-plano`, `aviso-consumo`, `aviso-kit`, `aviso-travas`, `aviso-fable` e `aviso-painel`) — scripts que rodam automaticamente. O `statusline` é a linha de status, não um hook, e vem no mesmo `settings.json`.
 
 **Aviso ao usuário fala a língua de quem usa.** Toda linha que um hook mostra ao usuário (`systemMessage`) diz, em frase simples, a situação, o custo quando há, e o comando exato do que fazer. Só aparece quando há algo a fazer, e não repete o que o usuário já viu, salvo trava desligada, que avisa até ser ligada, e a linha do cache do `aviso-contexto`, que termina toda resposta (seção 13). Cor de faixa, `regrava`, TTL e nome de peça só entram entre parênteses, como explicação. O teste do hook congela o texto inteiro.
 
@@ -1077,6 +1078,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | Antes de um comando `Bash`, dentro de subagente | `trava-escrita` | **trava** | Barra a escrita de conteúdo em arquivo do projeto pelo `Bash` (`sed -i`, `perl -i`, redireção ou `tee` de `cat`, `echo`, `printf` ou heredoc, e o `python3 - <<` ou `python3 -c` que grava texto do agente, com `open(..., 'w')` ou `write_text`, num caminho do projeto dado por literais no código, e o interpretador com código na linha, `node -e`, `perl -e`, `ruby -e` e `--eval=`, que abre arquivo do projeto para escrita, com a saída dele redirecionada para o projeto, e o `bash -c`, `sh -c` e `eval`, lidos de novo por dentro) e manda usar `Edit` ou `Write`, que conferem o trecho exato e deixam o registro de quem escreveu. Fora do projeto (scratchpad, `/tmp`), a saída de programa gravada em arquivo, o `cp`, o `mv` e o python de destino calculado (`mkdtemp`, argumento), de conteúdo que é saída de programa, ou só de leitura passam. Comando que o parser não lê também passa |
 | Antes de chamar um subagente, e depois dele | `aviso-fable` | aviso ao modelo | Fable indisponível: troca o fable pelo opus na chamada e diz como fixar o opus (10.3) |
 | Antes de usar o Chrome | `aviso-delegacao` | aviso ao modelo | Tela é do `navegador` (seção 13) |
+| Ao entregar uma tarefa a um subagente e ao fim de cada resposta | `aviso-painel` | calado | Com o painel ligado, pede que ele seja redesenhado e não espera; não fala, não barra e não muda o pedido (abaixo) |
 | Depois de `Bash` ou `Read` | `aviso-leitura` | aviso ao modelo | Resultado acima de 8 KB na sessão principal: delegar ao `levantamento` (seção 13) |
 | Depois de gravar um arquivo | `aviso-plano` | aviso ao modelo | Feature com grafo: roda o `verificar-plano.sh` e põe as etapas ou as falhas no contexto (seção 8) |
 | Depois de cada lote de ferramentas | `aviso-lote` | aviso ao modelo | A cada três respostas seguidas com uma ferramenta só, lembra do lote (seção 13) |
@@ -1091,10 +1093,10 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 O aviso ao modelo entra no contexto e orienta a próxima chamada. O aviso ao usuário aparece só na
 tela, e chega quando ele pode agir: na abertura e no fim da resposta, nunca com a tarefa rodando.
 
-No OpenCode, as travas existem, e há um aviso só dele, o `aviso-cache` (abaixo). O plugin faz o papel do `safety-net`, e também nas ferramentas
+No OpenCode, as travas existem, e há dois avisos: o `aviso-cache`, só dele, e o `aviso-painel` (abaixo). O plugin faz o papel do `safety-net`, e também nas ferramentas
 de arquivo (`read`, `edit`, `write` e `apply_patch`), e chama a mesma `trava-pleno` na chamada de
-subagente; o `permission.task` de cada agente barra, além disso, subir de degrau. Os avisos, o
-rodapé e a medição diária são só do Claude Code, salvo o `aviso-cache` (o medidor por comando lê os dois runtimes); o
+subagente; o `permission.task` de cada agente barra, além disso, subir de degrau. Os demais avisos, o
+rodapé e a medição diária são só do Claude Code (o medidor por comando lê os dois runtimes); o
 `aviso-lote`, por exemplo, não tem como existir lá, porque o plugin não recebe o id da resposta para
 agrupar as chamadas.
 
@@ -1108,6 +1110,8 @@ agrupar as chamadas.
 Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/produto.md`), nenhum toast sai, como no `aviso-contexto` do Claude Code; a conversa que começa pela frase do instalador também fica sem toast até o fim.
 
 Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
+
+**O `aviso-painel` (os dois assistentes).** O `.claude/hooks/aviso-painel.sh` e o `.opencode/plugins/aviso-painel.js` mandam à cópia do painel, sem esperar por ela, a entrega de uma tarefa a um subagente e o fim de cada resposta. Do pedido ao subagente, só se lê a linha que o abre, `Tarefa: T-NNN`, que o roteiro do kit manda pôr: com ela, o painel anota a tarefa, o agente pedido e a hora, e mostra a tarefa como andando; sem ela, só se redesenha. Nenhum outro texto do pedido é guardado. Com o painel desligado, eles saem sem fazer nada. No Claude Code, um pedido com mais de cem mil caracteres pode chegar cortado à cópia, e então o painel só se redesenha. O OpenCode 2 não carrega os plugins do kit: nele, o painel só se redesenha pelos ganchos do git e pelo comando.
 
 ### 10.1. A trava de comandos
 
@@ -2266,7 +2270,7 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  244 arquivos, nada sobrescrito
+Instalado  245 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos
@@ -2651,6 +2655,7 @@ O `pecas/opencode/package.json` não tem import: ele é só o pino do `@opencode
 | Verificadores e portão de entrega | Por comando, e o do plano também pelo hook `aviso-plano` | Por comando | Por comando |
 | Medidor de consumo, por comando | Sim | Sim: lê as sessões do banco do OpenCode | Não |
 | Medição diária e parecer automático | Sim (`aviso-consumo`) | Não | Não |
+| Painel redesenhado na tarefa entregue e no fim da resposta | Sim (`aviso-painel`) | Sim (`aviso-painel`) | Não |
 | Avisos ao modelo e ao usuário | Sim | Não: o `aviso-lote`, por exemplo, não tem como existir, porque o plugin não recebe o id da resposta | Não |
 | Rodapé de contexto e custo, memória | Sim | Não | Não |
 | Proteções de cache | Sim | O OpenCode cacheia sozinho, por prefixo; o kit mantém o `AGENTS.md` estável | — |

@@ -102,7 +102,7 @@ class Painel:
 
     def vivos(self):
         saida = subprocess.run(["ps", "-A", "-ww", "-o", "args="], capture_output=True, timeout=30).stdout
-        return sum(self.marca in x and "/prumo/painel/codigo git " in x
+        return sum(self.marca in x and "/prumo/painel/codigo " in x
                    for x in saida.decode("utf-8", "replace").split("\n"))
 
     def quieto(self, prazo=20):
@@ -417,8 +417,8 @@ def falha():
 
         painel.quieto()
         carregou = os.path.join(p.maquina.raiz, "carregou")
-        painel.mudar("gatilho.py", "    _esperar(int(argv[1]))", "    open(%r, 'w').close()\n"
-                     "    _esperar(int(argv[1]))" % carregou)
+        painel.mudar("gatilho.py", "        _esperar(int(argv[1]))", "        open(%r, 'w').close()\n"
+                     "        _esperar(int(argv[1]))" % carregou)
         dorme = subprocess.Popen(["sleep", "30"])
         espera = subprocess.Popen([sys.executable, "-I", painel.codigo, "git", str(dorme.pid)], cwd=p.pasta,
                                   env=p.maquina.env)

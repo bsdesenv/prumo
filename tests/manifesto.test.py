@@ -98,6 +98,14 @@ conferir("o post-checkout, o post-merge e o aviso-painel entram como spec e exec
 conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))
 
+# O aviso do painel nos dois assistentes (D7): cada um no seu sinal, sem opcional, e o do Claude Code executavel
+avisos = {e["destino"]: e for e in entradas if e["origem"].endswith(("/aviso-painel.sh", "/aviso-painel.js"))}
+conferir("o aviso-painel dos dois assistentes e core, cada um no seu sinal, e o .sh e executavel",
+         {d: (e["sinal"], e.get("core"), e.get("opcional")) for d, e in avisos.items()}
+         == {".claude/hooks/aviso-painel.sh": ("claude", True, None),
+             ".opencode/plugins/aviso-painel.js": ("opencode", True, None)}
+         and os.access(os.path.join(AQUI, "pecas", "claude", "hooks", "aviso-painel.sh"), os.X_OK))
+
 # O sinal runtime marca o que vale nos dois assistentes: o que o plugin do OpenCode usa (a trava e a guarda, o
 # trava-pleno, a trava-frente, a trava-aprovacao, o settings.json e a lista do projeto), a skill prumo, o processo
 # (spec e spec-analyze) e o medidor de gasto com o que ele importa. A trava-escrita e do Claude Code e nao tem o sinal
