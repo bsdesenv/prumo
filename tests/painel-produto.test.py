@@ -8,8 +8,10 @@ import sys
 import tempfile
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path[:0] = [RAIZ]
+sys.path[:0] = [RAIZ, os.path.join(RAIZ, "tests", "painel")]
+import banca  # noqa: E402
 from instalador.painel import contrato, produto  # noqa: E402
+from instalador.painel.git import Repo  # noqa: E402
 
 MODELOS = os.path.join(RAIZ, "pecas", "spec", "templates")
 ARQUIVOS = ("produto.md", "regras.md", "estado.md", "glossario.md")
@@ -220,7 +222,46 @@ def caso_arquivo_de_fora():
     conferir("o limite de link não mostra a pasta de fora", not vaza)
 
 
-for caso in (caso_preenchido, caso_modelo_cru, caso_pergunta_com_marcador, caso_marcador, caso_estado_funcionalidade,
+def caso_quem_mudou():
+    """Cada documento diz quando mudou e quem mudou, com uma chamada só de git log."""
+    def mudancas(pr):
+        return {d["id"]: (d["mudouEm"], d["mudouPor"]) for d in pr["documentos"]}
+
+    with banca.Maquina() as m:
+        p = m.projeto("loja", remoto=False, kit=False)
+        for nome in ("produto.md", "regras.md"):
+            p.escrever("spec/" + nome, PREENCHIDO[nome])
+        p.git("add", "spec")
+        p.git("commit", "-q", "-m", "docs(spec): primeira")
+        p.escrever("spec/regras.md", PREENCHIDO["regras.md"] + "\nMais uma linha.\n")
+        p.git("add", "spec")
+        p.git("commit", "-q", "--date", "2026-12-01T10:00:00-03:00", "-m", "docs(spec): regras")
+        p.escrever("spec/estado.md", PREENCHIDO["estado.md"])  # ainda fora do git
+        primeira = contrato.hora(int(p.git("log", "--format=%at", "--", "spec/produto.md")))
+        do_arquivo = contrato.hora(os.path.getmtime(os.path.join(p.pasta, "spec", "estado.md")))
+        chamadas, rodar = [], Repo.rodar
+
+        def contado(repo, *args, **mais):
+            chamadas.append(args[0])
+            return rodar(repo, *args, **mais)
+
+        Repo.rodar = contado
+        try:
+            pr, _ = produto.ler(contrato.Lugar(p.pasta, onde={"spec": "projeto"}, projeto=Repo(p.pasta)))
+        finally:
+            Repo.rodar = rodar
+        conferir("cada documento diz quando mudou e quem mudou, pelo git", mudancas(pr) == {
+            "produto": (primeira, "Ana"), "regras": (contrato.hora("2026-12-01T10:00:00-03:00"), "Ana"),
+            "estado": (do_arquivo, "")}, repr(mudancas(pr)))
+        conferir("uma chamada só ao git para todos os documentos", chamadas == ["log"], repr(chamadas))
+        conferir("as horas passam no conferir", conforme(pr) == [], conforme(pr))
+        pr, _ = produto.ler(contrato.Lugar(p.pasta, onde={"spec": "maquina"}, projeto=Repo(p.pasta)))
+        conferir("com a spec só na máquina, a hora é a do arquivo e o nome fica vazio",
+                 mudancas(pr)["estado"] == (do_arquivo, "") and all(h and not quem for h, quem in mudancas(pr).values()),
+                 repr(mudancas(pr)))
+
+
+for caso in (caso_quem_mudou, caso_preenchido, caso_modelo_cru, caso_pergunta_com_marcador, caso_marcador, caso_estado_funcionalidade,
              caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo,
              caso_arquivo_de_fora):
     caso()

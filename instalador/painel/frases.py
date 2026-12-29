@@ -1,6 +1,7 @@
 """As frases que o README e o terminal dizem igual: a primeira da tela Agora, a de cada espera, a de cada
-acontecimento e a das horas.
+acontecimento, a das horas, as contagens e o que cada tela responde.
 
+Sai texto puro, sem Markdown e sem cor, e o que é lista sai em partes: quem destaca e monta é cada lado.
 O gênero de ninguém se adivinha: as frases falam da pessoa pelo nome, sem "o" nem "a" antes dele.
 """
 from datetime import datetime
@@ -8,6 +9,21 @@ from datetime import datetime
 from . import contrato
 
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
+COMANDO = "npx @bsdesenv/prumo painel"
+INSTALAR = "npx @bsdesenv/prumo instalar"
+# Do plano aberto mais adiantado ao que ainda se escreve: é a ordem em que aparecem.
+ORDEM = ("em execução", "aprovado", "proposto", "rascunho")
+SITUACAO = {
+    "rascunho": "é um rascunho", "proposto": "espera o sim", "aprovado": "está aprovado",
+    "em execução": "está em execução", "concluído": "está concluído", "arquivado": "foi arquivado",
+}
+ONDE = {"projeto": "no projeto", "maquina": "só neste computador", "aparte": "no repositório à parte", "": "não há"}
+PARTES = {"spec": "Spec", "planos": "Planos", "agente": "Configuração do assistente", "instrucoes": "Instruções"}
+# O que o resumo de um plano conta além das prontas: (estado, um, vários).
+CONTADOS = (("andamento", "em andamento", "em andamento"), ("parada", "parada", "paradas"),
+            ("", "sem estado que se leia", "sem estado que se leia"))
+NIVEIS = (("leve", "Leve"), ("medio", "Médio"), ("forte", "Forte"))
+DE_OUTRA = "gancho de outra ferramenta"  # o que se diz do gancho do git que não é do prumo
 
 
 def plural(n, um, varios):
@@ -138,3 +154,137 @@ def longe(item):
     """De quem trabalha em outra máquina só se vê o que foi enviado."""
     ultimo = "; o último envio é de %s" % quando(item["ultimo"]) if item["ultimo"] else ""
     return "O que está em andamento no computador de %s não se vê daqui%s." % (item["quem"], ultimo)
+
+
+def valor(v):
+    return "<0,01" if 0 < v < 0.005 else ("%.2f" % v).replace(".", ",")
+
+
+def gasto(consumo):
+    """O total medido e de que dias é; `consumo` tem ao menos um dia."""
+    dias = consumo["dias"]
+    total = valor(sum(d[n] for d in dias for n, _ in NIVEIS))
+    primeiro, ultimo = dia(dias[0]["dia"]), dia(dias[-1]["dia"])
+    de_quando = "de %s a %s" % (primeiro, ultimo) if len(dias) > 1 else "em " + primeiro
+    return "Gasto %s: %s %s." % (de_quando, consumo["unidade"], total)
+
+
+def abertos(retrato):
+    """Os planos abertos, do mais adiantado ao que ainda se escreve."""
+    return sorted((p for p in retrato["planos"] if p["estado"] in contrato.ABERTOS),
+                  key=lambda p: ORDEM.index(p["estado"]))
+
+
+def desde(formata, hora, antes="em "):
+    """ "há 3 h", ou `antes` e a data, quando não há horas a contar. `formata` é como o lado diz uma hora."""
+    dito = formata(hora)
+    return dito if dito.startswith("há ") else antes + dito
+
+
+def sinal(item, formata):
+    """O que se sabe do agente que está com a tarefa, em partes. `item` é um do retrato["agora"]."""
+    calado = "sem notícia " + desde(formata, item["ultimo"], "desde ") if item["ultimo"] else "sem notícia"
+    return [x for x in ("com o agente " + item["agente"] if item["agente"] else "",
+                        "pelos arquivos mudados" if item["fonte"] == "arquivos" else "",
+                        calado if item["semNoticia"] else "") if x]
+
+
+def prontas(tarefas):
+    """Quantas tarefas estão prontas. Sem estado em nenhuma, o plano não traz essa conta, e zero seria invenção."""
+    total = len(tarefas)
+    if not total:
+        return "sem tarefa que se leia"
+    if not any(t["estado"] for t in tarefas):
+        return "%s, e o plano não traz o estado %s" % (plural(total, "tarefa", "tarefas"),
+                                                      "dela" if total == 1 else "delas")
+    feitas = sum(t["estado"] == "concluida" for t in tarefas)
+    return "%d de %d %s" % (feitas, total, "tarefa pronta" if total == 1 else "tarefas prontas")
+
+
+def contagem(tarefas):
+    """O resumo de um plano em partes: as prontas e, quando ele traz estado, o que anda, o que parou e o que não diz."""
+    estados = [t["estado"] for t in tarefas]
+    return [prontas(tarefas)] + [plural(estados.count(e), um, varios) for e, um, varios in CONTADOS
+                                 if e in estados and any(estados)]
+
+
+def nao_leu(limites):
+    """Um (onde, motivo, lugares) por motivo; com mais de um lugar, `onde` diz quantos são."""
+    por_motivo = {}
+    for x in limites:
+        por_motivo.setdefault(x["texto"], []).append(x["onde"])
+    return [(lugares[0] if len(lugares) == 1 else "Em %d lugares" % len(lugares), motivo, lugares)
+            for motivo, lugares in por_motivo.items()]
+
+
+def recados(retrato):
+    """(os que ainda valem, os dos planos que já fecharam), cada lista na ordem em que se mostra. O recado de um
+    plano que acabou é histórico, e não espera por ninguém."""
+    fechados = {p["id"] for p in retrato["planos"] if p["estado"] not in contrato.ABERTOS}
+    vivos = sorted((m for m in retrato["mensagens"] if m["plano"] not in fechados),
+                   key=lambda m: (m["estado"] == "sem resposta", m["quando"]), reverse=True)
+    antigos = sorted((m for m in retrato["mensagens"] if m["plano"] in fechados), key=lambda m: m["quando"],
+                     reverse=True)
+    return vivos, antigos
+
+
+def para_quem(recado):
+    return "todas as frentes" if recado["para"] == "todas" else recado["para"] or "não se sabe quem"
+
+
+def resumo_dos_recados(retrato, vivos):
+    """A resposta da tela Mensagens sobre os recados que ainda valem."""
+    if vivos:
+        sem = sum(m["estado"] == "sem resposta" for m in vivos)
+        return "%s, %s sem resposta." % (plural(len(vivos), "recado", "recados"), sem or "nenhum")
+    if any(len(p["frentes"]) > 1 for p in abertos(retrato)):
+        return "Nenhum recado até agora."
+    return "Não há com quem trocar recados: nenhum plano aberto é dividido entre pessoas."
+
+
+def rodape(retrato):
+    """De onde se leu e quando, e a última busca no servidor: uma linha em cada item."""
+    projeto = retrato["projeto"]
+    lido, onde = quando(retrato["lidoEm"]), projeto["lugar"]["planos"]
+    partes = ("Lido em " + lido if lido else "Não se sabe quando foi lido",
+              "branch " + projeto["branch"] if projeto["branch"] else "", "planos " + ONDE[onde] if onde else "")
+    busca = "Sem servidor: só aparece o que há neste computador."
+    if projeto["servidor"]:
+        busca = ("Última busca no servidor: %s." % quando(projeto["buscadoEm"]) if projeto["buscadoEm"]
+                 else "Ainda não houve busca no servidor: só aparece o que já está neste computador.")
+    return [x for x in (" · ".join(x for x in partes if x),
+                        "Os planos foram lidos da pasta principal do projeto." if projeto["outraPasta"] else "",
+                        busca, "Dados de exemplo." if retrato["exemplo"] else "") if x]
+
+
+def assistentes(retrato):
+    """Os que a tela Ambiente lista. Sem o prumo e sem nenhum ligado, nenhum: "desligado" pareceria defeito, e a
+    primeira frase da tela já diz o que falta."""
+    todos = retrato["ambiente"]["assistentes"]
+    return todos if retrato["projeto"]["kit"] or any(x["ligado"] for x in todos) else []
+
+
+def ambiente(retrato):
+    """A primeira frase da tela Ambiente."""
+    a = retrato["ambiente"]
+    ligados = [x["nome"] for x in a["assistentes"] if x["ligado"]]
+    if ligados:
+        frase = "%s %s neste projeto." % (lista(ligados), "ligado" if len(ligados) == 1 else "ligados")
+    elif not retrato["projeto"]["kit"]:
+        frase = "O prumo não está instalado neste projeto. O primeiro passo: %s." % INSTALAR
+    else:
+        frase = "Não se achou assistente ligado neste projeto."
+    if a["atencao"]:
+        frase += " %s atenção." % plural(len(a["atencao"]), "ponto pede", "pontos pedem")
+    return frase
+
+
+def ganchos_do_git(git):
+    """O estado dos ganchos do prumo no git, sem desmentir o que a tela pede atenção no alto."""
+    if git["ligados"] is None:
+        return "Não se sabe se os ganchos do git estão ligados."
+    if git["ligados"]:
+        return "Os ganchos do git estão ligados."
+    if git["ganchos"] and all(x["faz"] == DE_OUTRA for x in git["ganchos"]):
+        return "Os ganchos do git são de outra ferramenta: os do prumo não rodam."
+    return "Os ganchos do git do prumo não rodam neste projeto."

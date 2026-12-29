@@ -16,9 +16,9 @@ import unicodedata
 from itertools import groupby
 
 from . import contrato, frases
+from .desenho import cartoes
 from .desenho import texto as inerte
 
-COMANDO = "npx @bsdesenv/prumo painel"
 # O que a pessoa copia para o terminal, mesmo no meio de uma frase que veio da leitura.
 COMANDOS = re.compile(r"npx @bsdesenv/prumo(?: (?:painel|plano|planos|tempo|consumo|instalar))*(?: --plano ID)?"
                       r"|python3 \.claude/medir-consumo\.py(?: --dias \d+)?")
@@ -37,18 +37,6 @@ ESTADOS = {
     "concluida": ("✓", "ok", "concluída"), "andamento": ("◆", "acento", "em andamento"),
     "parada": ("!", "aviso", "parada"), "pendente": ("○", "fraco", "a fazer"), "": ("?", "fraco", "estado não se sabe"),
 }
-SITUACAO = {
-    "rascunho": "é um rascunho", "proposto": "espera o sim", "aprovado": "está aprovado",
-    "em execução": "está em execução", "concluído": "está concluído", "arquivado": "foi arquivado",
-}
-# Do plano aberto mais adiantado ao que ainda se escreve: é a ordem em que aparecem.
-ORDEM = ("em execução", "aprovado", "proposto", "rascunho")
-ONDE = {"projeto": "no projeto", "maquina": "só neste computador", "aparte": "no repositório à parte", "": "não há"}
-PARTES = {"spec": "Spec", "planos": "Planos", "agente": "Configuração do assistente", "instrucoes": "Instruções"}
-# O que o resumo de um plano conta além das concluídas: (estado, um, vários).
-CONTADOS = (("andamento", "em andamento", "em andamento"), ("parada", "parada", "paradas"),
-            ("", "sem estado que se leia", "sem estado que se leia"))
-NIVEIS = (("leve", "Leve"), ("medio", "Médio"), ("forte", "Forte"))
 
 
 def _terminal(saida):
@@ -161,31 +149,8 @@ class _Folha:
         return frases.ha(hora, self.r["lidoEm"])
 
 
-def _desde(f, hora, antes="em "):
-    """ "há 3 h", ou `antes` e a data, quando não há horas a contar."""
-    t = f.ha(hora)
-    return t if t.startswith("há ") else antes + t
-
-
 def _marcada(hora, fonte):
     return hora + " (anotado nesta máquina)" if hora and fonte == "maquina" else hora
-
-
-def _estado(f, plano, t):
-    """O estado da tarefa. A que um agente está fazendo agora anda, mesmo que o plano ainda não diga."""
-    sinal = f.sinais.get((plano["id"], t["id"]))
-    return "andamento" if sinal and not sinal["semNoticia"] and t["estado"] != "concluida" else t["estado"]
-
-
-def _feitas(plano):
-    if not plano["tarefas"]:
-        return "sem tarefa que se leia"
-    n = sum(t["estado"] == "concluida" for t in plano["tarefas"])
-    return "%d de %s" % (n, frases.plural(len(plano["tarefas"]), "tarefa concluída", "tarefas concluídas"))
-
-
-def _abertos(f):
-    return sorted((p for p in f.r["planos"] if p["estado"] in contrato.ABERTOS), key=lambda p: ORDEM.index(p["estado"]))
 
 
 def _faixa(faixa):
@@ -193,17 +158,9 @@ def _faixa(faixa):
     return " · ".join(x for x in (contrato.nome_da_faixa(faixa), contrato.rotulo_da_faixa(faixa)) if x)
 
 
-def _sinal(f, sinal):
-    """O que se sabe do agente que está com a tarefa."""
-    calado = "sem notícia " + _desde(f, sinal["ultimo"], "desde ") if sinal["ultimo"] else "sem notícia"
-    return [x for x in ("com o agente " + sinal["agente"] if sinal["agente"] else "",
-                        "pelos arquivos mudados" if sinal["fonte"] == "arquivos" else "",
-                        calado if sinal["semNoticia"] else "") if x]
-
-
 def _detalhe(f, plano, t):
     """Estado, quem, hora e commit de uma tarefa."""
-    estado, sinal = _estado(f, plano, t), f.sinais.get((plano["id"], t["id"]))
+    estado, sinal = t["estado"], f.sinais.get((plano["id"], t["id"]))
     partes = [ESTADOS[estado][2]]
     if estado == "concluida":
         partes += [t["quem"] or "não se sabe quem concluiu",
@@ -212,9 +169,9 @@ def _detalhe(f, plano, t):
         partes.append(contrato.nome_da_faixa(contrato.faixa_da_tarefa(plano, t)))
         verbo, campo = {"andamento": ("começou ", "inicio"), "parada": ("parou ", "fim")}.get(estado, ("", ""))
         if campo and t[campo]:
-            partes.append(verbo + _marcada(_desde(f, t[campo]), t[campo + "Fonte"]))
+            partes.append(verbo + _marcada(frases.desde(f.ha, t[campo]), t[campo + "Fonte"]))
     if sinal and estado != "concluida":
-        partes += _sinal(f, sinal)
+        partes += frases.sinal(sinal, f.ha)
     if t["commits"]:
         outros = len(t["commits"]) - 1
         partes.append(t["commits"][0][:7] + (" e mais %d" % outros if outros else ""))
@@ -235,7 +192,7 @@ def _grupos(plano):
 
 
 def _nome_da_tarefa(f, plano, t, recuo=2):
-    marca, cor, _ = ESTADOS[_estado(f, plano, t)]
+    marca, cor, _ = ESTADOS[t["estado"]]
     f.par(t["titulo"], recuo, "%s %s  " % (marca, t["id"]), cor_marca=cor)
     return recuo + min(_largura(t["id"]) + 4, 12)
 
@@ -246,18 +203,18 @@ def _agora(f, plano):
     for item in r["longe"]:
         f.par(frases.longe(item), cor="fraco")
     andando = {a["plano"] for a in r["agora"]}
-    mostrados = [p for p in _abertos(f) if p["estado"] == "em execução" or p["id"] in andando]
-    for p in mostrados or [p for p in _abertos(f) if p["estado"] == "aprovado"]:
-        f.secao("%s (%s, %s)" % (p["titulo"], p["estado"], _feitas(p)))
+    mostrados = [p for p in frases.abertos(r) if p["estado"] == "em execução" or p["id"] in andando]
+    for p in mostrados or [p for p in frases.abertos(r) if p["estado"] == "aprovado"]:
+        f.secao("%s (%s, %s)" % (p["titulo"], p["estado"], frases.prontas(p["tarefas"])))
         prontas = {t["id"] for t in p["tarefas"] if t["estado"] == "concluida"}
         for titulo, tarefas in _grupos(p):
             f.par(titulo, 1, cor="fraco")
             for t in tarefas:
                 recuo = _nome_da_tarefa(f, p, t)
-                falta = [d for d in t["depende"] if d not in prontas] if _estado(f, p, t) == "pendente" else []
+                falta = [d for d in t["depende"] if d not in prontas] if t["estado"] == "pendente" else []
                 depois = " · depende de " + frases.lista(falta) if falta else ""
                 f.par(_detalhe(f, p, t) + depois, recuo, cor="fraco")
-                if _estado(f, p, t) == "parada" and t["motivoParada"]:
+                if t["estado"] == "parada" and t["motivoParada"]:
                     f.par("Parou porque: " + t["motivoParada"], recuo, cor="aviso")
     dizer = "Para resolver, diga ao assistente: “%s”"
     f.lista("Quem espera por quem", [("• ", frases.espera(x), (x["texto"], x["dizer"] and dizer % x["dizer"]))
@@ -267,7 +224,7 @@ def _agora(f, plano):
         for item in r["acontecimentos"][:6]:
             _acontecimento(f, item, f.ha(item["quando"]), 12)
         if len(r["acontecimentos"]) > 6:
-            f.par("Todos, por dia: %s tempo" % COMANDO, 2, cor="fraco")
+            f.par("Todos, por dia: %s tempo" % frases.COMANDO, 2, cor="fraco")
 
 
 def _acontecimento(f, item, hora, coluna):
@@ -277,7 +234,7 @@ def _acontecimento(f, item, hora, coluna):
 
 
 def _planos(f, plano):
-    abertos = _abertos(f)
+    abertos = frases.abertos(f.r)
     fechados = [p for p in f.r["planos"] if p not in abertos]
     quantos = frases.plural(len(abertos), "plano aberto", "planos abertos") if abertos else "Nenhum plano aberto"
     f.par("%s e %s no histórico." % (quantos, len(fechados) or "nenhum"), cor="destaque")
@@ -286,22 +243,20 @@ def _planos(f, plano):
             f.secao(titulo)
         for p in planos:
             f.par(p["titulo"], 2, "• ")
-            estados = [_estado(f, p, t) for t in p["tarefas"]]
-            partes = [p["estado"] or p["estadoTexto"] or "estado não se sabe", _feitas(p)]
-            partes += [frases.plural(estados.count(e), um, varios) for e, um, varios in CONTADOS if e in estados]
+            partes = [p["estado"] or p["estadoTexto"] or "estado não se sabe"] + frases.contagem(p["tarefas"])
             partes += ["aberto em " + frases.dia(p["data"])] if p["data"] else []
-            partes += ["último movimento " + _desde(f, p["atividade"])] if p["atividade"] else []
+            partes += ["último movimento " + frases.desde(f.ha, p["atividade"])] if p["atividade"] else []
             f.par(" · ".join(partes), 4, cor="fraco")
             f.par(p["id"], 4, cor="fraco")
     f.pular()
-    f.par("Para abrir um deles: %s plano --plano ID" % COMANDO, cor="fraco")
+    f.par("Para abrir um deles: %s plano --plano ID" % frases.COMANDO, cor="fraco")
 
 
 def _plano(f, p):
-    p = p or (_abertos(f) + f.r["planos"])[0]
+    p = p or (frases.abertos(f.r) + f.r["planos"])[0]
     escrito = "tem um estado que não se conhece: “%s”" % p["estadoTexto"] if p["estadoTexto"] else "não diz o estado"
-    situacao = SITUACAO.get(p["estado"]) or escrito
-    f.par("“%s” %s: %s." % (p["titulo"], situacao, _feitas(p)), cor="destaque")
+    situacao = frases.SITUACAO.get(p["estado"]) or escrito
+    f.par("“%s” %s: %s." % (p["titulo"], situacao, frases.prontas(p["tarefas"])), cor="destaque")
     f.par("%s · %s" % (p["id"], p["arquivo"]), cor="fraco")
     f.pular()
     for valor in (p["resumo"], "Pode sair: " + p["podeSair"] if p["podeSair"] else ""):
@@ -313,7 +268,7 @@ def _plano(f, p):
         for t in tarefas:
             recuo = _nome_da_tarefa(f, p, t)
             f.par(_detalhe(f, p, t), recuo, cor="fraco")
-            motivo = t["motivoParada"] if _estado(f, p, t) == "parada" else ""
+            motivo = t["motivoParada"] if t["estado"] == "parada" else ""
             for rotulo, valor in (("Depende de", frases.lista(t["depende"])), ("Parou porque", motivo),
                                   ("Prova", t["prova"]), ("Resultado", t["resultado"])):
                 if valor:
@@ -329,7 +284,8 @@ def _plano(f, p):
 
 
 def _perguntas(f, perguntas):
-    abertas = [(q, " (aberta %s)" % _desde(f, q["desde"]) if q["desde"] else "") for q in perguntas if q["aberta"]]
+    abertas = [(q, " (aberta %s)" % frases.desde(f.ha, q["desde"]) if q["desde"] else "")
+               for q in perguntas if q["aberta"]]
     f.lista("Perguntas em aberto", [(q["id"] + "  ", q["texto"] + desde, ()) for q, desde in abertas])
 
 
@@ -345,7 +301,7 @@ def _sem_sinal(tarefas):
 
 
 def _frentes(f, plano):
-    abertos = _abertos(f)
+    abertos = frases.abertos(f.r)
     if not abertos:
         f.par("Nenhum plano aberto: ninguém tem tarefa a conduzir.", cor="destaque")
         return
@@ -367,8 +323,8 @@ def _frentes(f, plano):
             sinais, longe = ([x for x in f.r[parte] if x["plano"] == p["id"] and x["frente"] == faixa["n"]]
                              for parte in ("agora", "longe"))
             for a in sinais:
-                partes = ["começou " + _desde(f, a["desde"])] if a["desde"] else []
-                f.par("Agora: %s." % ", ".join([a["tarefa"]] + _sinal(f, a) + partes), 4)
+                partes = ["começou " + frases.desde(f.ha, a["desde"])] if a["desde"] else []
+                f.par("Agora: %s." % ", ".join([a["tarefa"]] + frases.sinal(a, f.ha) + partes), 4)
             for x in longe:
                 f.par(frases.longe(x), 4)
             if not sinais and not longe:
@@ -380,30 +336,29 @@ def _frentes(f, plano):
 
 
 def _mensagens(f, plano):
-    mensagens = sorted(f.r["mensagens"], key=lambda m: (m["estado"] == "sem resposta", m["quando"]), reverse=True)
-    if not mensagens:
-        dividido = any(len(p["frentes"]) > 1 for p in _abertos(f))
-        f.par("Nenhum recado até agora." if dividido
-              else "Não há com quem trocar recados: nenhum plano aberto é dividido entre pessoas.", cor="destaque")
-        return
-    sem = sum(m["estado"] == "sem resposta" for m in mensagens)
-    total = frases.plural(len(mensagens), "recado", "recados")
-    f.par("%s, %s sem resposta." % (total, sem or "nenhum"), cor="destaque")
+    vivos, antigos = frases.recados(f.r)
+    f.par(frases.resumo_dos_recados(f.r, vivos), cor="destaque")
     titulos = {p["id"]: p["titulo"] for p in f.r["planos"]}
-    for m in mensagens:
-        f.pular()
-        aberta = m["estado"] == "sem resposta"
-        para = "todas as frentes" if m["para"] == "todas" else m["para"] or "não se sabe quem"
-        partes = ["de %s para %s" % (m["de"] or "não se sabe quem", para),
-                  f.ha(m["quando"]) or "sem hora anotada", m["estado"]]
-        marca, cor = ("!", "aviso") if aberta else ("✓", "ok")
-        f.par(" · ".join(partes), 0, "%s %s  " % (marca, m["id"]), cor_marca=cor)
-        if m["plano"] in titulos:
-            f.par(titulos[m["plano"]], 2, cor="fraco")
-        f.par(m["texto"], 2)
-        for resposta in m["respostas"]:
-            quem = ", ".join(x for x in (resposta["de"], f.ha(resposta["quando"])) if x)
-            f.par("%s: %s" % (quem, resposta["texto"]), 4, "↳ ")
+    for m in vivos:
+        _recado(f, m, titulos, ("!", "aviso") if m["estado"] == "sem resposta" else ("✓", "ok"))
+    if antigos:
+        f.secao("Nos planos que já fecharam")
+        f.par(frases.plural(len(antigos), "recado guardado.", "recados guardados."))
+    for m in antigos:
+        _recado(f, m, titulos, ("·", "fraco"))
+
+
+def _recado(f, m, titulos, marca):
+    f.pular()
+    partes = ["de %s para %s" % (m["de"] or "não se sabe quem", frases.para_quem(m)),
+              f.ha(m["quando"]) or "sem hora anotada", m["estado"]]
+    f.par(" · ".join(partes), 0, "%s %s  " % (marca[0], m["id"]), cor_marca=marca[1])
+    if m["plano"] in titulos:
+        f.par(titulos[m["plano"]], 2, cor="fraco")
+    f.par(m["texto"], 2)
+    for resposta in m["respostas"]:
+        quem = ", ".join(x for x in (resposta["de"], f.ha(resposta["quando"])) if x)
+        f.par("%s: %s" % (quem, resposta["texto"]), 4, "↳ ")
 
 
 def _tempo(f, plano):
@@ -445,26 +400,20 @@ def _produto(f, plano):
     f.lista("Palavras do projeto", [("• ", "%(termo)s: %(significado)s" % x, ()) for x in produto["glossario"]])
     documentos = []
     for x in produto["documentos"]:
-        mudou = (_desde(f, x["mudouEm"]) if x["mudouEm"] else "", "por " + x["mudouPor"] if x["mudouPor"] else "")
+        mudou = (frases.desde(f.ha, x["mudouEm"]) if x["mudouEm"] else "",
+                 "por " + x["mudouPor"] if x["mudouPor"] else "")
         partes = (x["titulo"], x["arquivo"], "atualizado " + " ".join(filter(None, mudou)) if any(mudou) else "")
         documentos.append(("• ", " · ".join(y for y in partes if y), ()))
     f.lista("Para ler por inteiro", documentos)
 
 
-def _ligado(valor, sim="ligado", nao="desligado", duvida="não se sabe se está ligado"):
-    return duvida if valor is None else sim if valor else nao
+def _ligado(valor):
+    return "não se sabe se está ligado" if valor is None else "ligado" if valor else "desligado"
 
 
 def _ambiente(f, plano):
     a = f.r["ambiente"]
-    ligados = [x["nome"] for x in a["assistentes"] if x["ligado"]]
-    frase = "Não se achou assistente ligado neste projeto."
-    if ligados:
-        frase = "%s %s neste projeto." % (frases.lista(ligados), "ligado" if len(ligados) == 1 else "ligados")
-    n = len(a["atencao"])
-    if n:
-        frase += " %s atenção." % frases.plural(n, "ponto pede", "pontos pedem")
-    f.par(frase, cor="destaque")
+    f.par(frases.ambiente(f.r), cor="destaque")
     f.par("Só mostra a configuração deste projeto.", cor="fraco")
     if a["atencao"]:
         f.secao("Pede atenção")
@@ -473,8 +422,8 @@ def _ambiente(f, plano):
             if x["fazer"]:
                 f.par("O que fazer: " + x["fazer"], 4)
     f.secao("Onde mora")
-    for parte, rotulo in PARTES.items():
-        f.par("%s: %s" % (rotulo, ONDE[f.r["projeto"]["lugar"][parte]]), 2)
+    for parte, rotulo in frases.PARTES.items():
+        f.par("%s: %s" % (rotulo, frases.ONDE[f.r["projeto"]["lugar"][parte]]), 2)
 
     def de(x):
         return contrato.NOMES_ASSISTENTES.get(x["assistente"], x["assistente"])
@@ -483,9 +432,8 @@ def _ambiente(f, plano):
         """O que vai entre parênteses depois do nome: o assistente, o que mais se souber e se veio de fora do kit."""
         return " · ".join(y for y in (de(x),) + mais + ("" if x.get("doKit", True) else "deste projeto",) if y)
 
-    git = a["git"]
     blocos = [
-        ("Assistentes", ["%s: %s" % (x["nome"], _ligado(x["ligado"])) for x in a["assistentes"]]),
+        ("Assistentes", ["%s: %s" % (x["nome"], _ligado(x["ligado"])) for x in frases.assistentes(f.r)]),
         ("Modelos", ["%s, papel %s: %s" % (de(x), x["papel"], x["modelo"]) for x in a["modelos"]]),
         ("Agentes", ["%s (%s): %s" % (x["nome"], dono(x, x["modelo"]), x["para"] or "sem descrição")
                      for x in a["agentes"]]),
@@ -498,37 +446,27 @@ def _ambiente(f, plano):
                             _ligado(x["ligado"])) for x in a["mcp"]]),
         ("Skills", ["%s: %s" % (x["nome"], x["para"] or "sem descrição") for x in a["skills"]]),
         ("Extras", ["%s: %s" % (x["nome"], _ligado(x["ligado"])) for x in a["extras"]]),
-        ("Ganchos do git (%s)" % _ligado(git["ligados"], "ligados", "desligados", "não se sabe se estão ligados"),
-         ["%s: %s" % (x["nome"], x["faz"]) for x in git["ganchos"]]),
+        ("Ganchos do git", ["%s: %s" % (x["nome"], x["faz"]) for x in a["git"]["ganchos"]]),
         ("Instruções", ["%s: %s" % (x["arquivo"], frases.plural(x["linhas"], "linha", "linhas"))
                         for x in a["instrucoes"]]),
     ]
     for titulo, itens in blocos:
         f.lista(titulo, [("• ", item, ()) for item in itens])
-    vazios = [titulo.split(" (")[0].lower() for titulo, itens in blocos if not itens]
+        if titulo == "Ganchos do git":
+            f.par(frases.ganchos_do_git(a["git"]), 2 if itens else 0)
+    # sem assistente para listar, a primeira frase da tela já disse o que falta
+    vazios = [titulo.lower() for titulo, itens in blocos if not itens and titulo != "Assistentes"]
     if vazios:
         f.pular()
         f.par("Nada encontrado de: %s." % ", ".join(vazios).replace("servidores mcp", "servidores MCP"), cor="fraco")
     f.secao("Consumo")
     consumo = a["consumo"]
     if consumo["dias"]:
-        f.par(_gasto(consumo), 2)
-        f.par("Medido em %s. Por dia e nível: %s consumo" % (frases.quando(consumo["medidoEm"]), COMANDO), 2,
+        f.par(frases.gasto(consumo), 2)
+        f.par("Medido em %s. Por dia e nível: %s consumo" % (frases.quando(consumo["medidoEm"]), frases.COMANDO), 2,
               cor="fraco")
     else:
         f.par(consumo["comoMedir"] or "Ainda não há medida.", 2)
-
-
-def _valor(v):
-    return "<0,01" if 0 < v < 0.005 else ("%.2f" % v).replace(".", ",")
-
-
-def _gasto(consumo):
-    dias = consumo["dias"]
-    total = _valor(sum(d[n] for d in dias for n, _ in NIVEIS))
-    primeiro, ultimo = frases.dia(dias[0]["dia"]), frases.dia(dias[-1]["dia"])
-    quando = "de %s a %s" % (primeiro, ultimo) if len(dias) > 1 else "em " + primeiro
-    return "Gasto %s: %s %s." % (quando, consumo["unidade"], total)
 
 
 def _consumo(f, plano):
@@ -537,14 +475,14 @@ def _consumo(f, plano):
     if not dias:
         f.par(consumo["comoMedir"] or "Ainda não há medida.", cor="destaque")
         return
-    f.par(_gasto(consumo), cor="destaque")
+    f.par(frases.gasto(consumo), cor="destaque")
     f.pular()
-    forma = "  %-7s" + "%10s" * (len(NIVEIS) + 1)
-    f.linhas.append(f.tinta(forma % (("Dia",) + tuple(r for _, r in NIVEIS) + ("Total",)), "fraco"))
-    somas = {n: sum(d[n] for d in dias) for n, _ in NIVEIS}
+    forma = "  %-7s" + "%10s" * (len(frases.NIVEIS) + 1)
+    f.linhas.append(f.tinta(forma % (("Dia",) + tuple(r for _, r in frases.NIVEIS) + ("Total",)), "fraco"))
+    somas = {n: sum(d[n] for d in dias) for n, _ in frases.NIVEIS}
     for rotulo, d in [(frases.dia(d["dia"]), d) for d in dias] + [("Total", somas)]:
-        f.linhas.append(forma % ((rotulo,) + tuple(_valor(d[n]) for n, _ in NIVEIS)
-                                 + (_valor(sum(d[n] for n, _ in NIVEIS)),)))
+        valores = [d[n] for n, _ in frases.NIVEIS]
+        f.linhas.append(forma % ((rotulo,) + tuple(map(frases.valor, valores + [sum(valores)]))))
     f.pular()
     f.par("Medido em %s, em %s, por nível de modelo." % (frases.quando(consumo["medidoEm"]), consumo["unidade"]),
           cor="fraco")
@@ -560,34 +498,27 @@ TELAS = tuple(DESENHOS)
 
 def _rodape(f):
     """O que não deu para ler, de onde se leu, quando, e a última ida ao servidor."""
-    r, projeto = f.r, f.r["projeto"]
+    r = f.r
     if r["limites"]:
         f.secao("Não deu para ler")
-        for x in r["limites"]:
-            f.par("%s: %s" % (x["onde"], x["texto"]), 2, "! ", cor_marca="aviso")
+        for onde, motivo, lugares in frases.nao_leu(r["limites"]):
+            f.par("%s: %s" % (onde, motivo), 2, "! ", cor_marca="aviso")
+            for lugar in lugares if len(lugares) > 1 else ():
+                f.par(lugar, 6, cor="fraco")
     f.pular()
-    lido, onde = frases.quando(r["lidoEm"]), projeto["lugar"]["planos"]
-    partes = ("Lido em " + lido if lido else "Não se sabe quando foi lido",
-              "branch " + projeto["branch"] if projeto["branch"] else "", "planos " + ONDE[onde] if onde else "")
-    busca = ("Última busca no servidor: %s." % frases.quando(projeto["buscadoEm"]) if projeto["buscadoEm"]
-             else "Ainda não houve busca no servidor: só aparece o que já está neste computador.")
-    for linha in (" · ".join(x for x in partes if x),
-                  "Os planos foram lidos da pasta principal do projeto." if projeto["outraPasta"] else "",
-                  busca if projeto["servidor"] else "Sem servidor: só aparece o que há neste computador.",
-                  "Dados de exemplo." if r["exemplo"] else ""):
-        if linha:
-            f.par(linha, cor="fraco")
+    for linha in frases.rodape(r):
+        f.par(linha, cor="fraco")
 
 
 def tela(nome, retrato, largura=80, cor=False, plano=""):
     """O texto de uma tela do Retrato, em até `largura` colunas (entre 60 e 120)."""
     if nome not in DESENHOS:
         raise ValueError("Não há a tela “%s”. As telas são: %s." % (inerte.limpo(nome), frases.lista(TELAS)))
-    r = _limpo(retrato)
+    r = cartoes.como_se_mostra(_limpo(retrato))
     escolhido = next((p for p in r["planos"] if p["id"] == inerte.limpo(plano)), None)
     if plano and escolhido is None:
         raise ValueError("Não há o plano “%s” neste projeto. Para ver os que há: %s planos"
-                         % (inerte.limpo(plano), COMANDO))
+                         % (inerte.limpo(plano), frases.COMANDO))
     f = _Folha(r, max(MINIMA, min(MAXIMA, largura)), cor)
     titulo, desenhar = DESENHOS[nome]
     f.par(" · ".join(x for x in (r["projeto"]["nome"], titulo) if x), cor="acento")

@@ -11,7 +11,7 @@ import re
 import shlex
 from urllib.parse import urlsplit
 
-from . import contrato
+from . import contrato, frases
 
 CATALOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalogo.json")
 TAMANHO = 1 << 20  # o que passa disto não é configuração
@@ -28,7 +28,7 @@ SCRIPT = re.compile(r"(?:[\w.${}-]*/)*(\w[\w.-]*\.(?:sh|py|js|mjs|cjs|ts|rb|pl|p
 DO_GIT = frozenset("applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit prepare-commit-msg "
                    "commit-msg post-commit pre-rebase post-checkout post-merge pre-push post-rewrite".split())
 DEGRAUS = {"forte": "forte", "medio": "médio", "leve": "leve"}
-INSTALAR = "rode npx @bsdesenv/prumo instalar"
+INSTALAR = "rode " + frases.INSTALAR
 GANCHOS_DO_PRUMO = "spec/_fontes/hooks"
 
 
@@ -460,7 +460,7 @@ class _Leitura:
                 continue
             if so_do_git:
                 if arquivo in DO_GIT:
-                    achados.append({"nome": arquivo, "faz": "gancho de outra ferramenta"})
+                    achados.append({"nome": arquivo, "faz": frases.DE_OUTRA})
             elif not arquivo.endswith((".test.sh", ".sample")) and _nome(arquivo):
                 achados.append({"nome": arquivo,
                                 "faz": self.catalogo["ganchos"]["git"].get(arquivo, "gancho deste projeto")})

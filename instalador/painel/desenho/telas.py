@@ -114,34 +114,19 @@ class Pagina:
 
 def _nao_leu(limites):
     """O mesmo motivo em vários lugares é uma linha só, com a lista deles recolhida."""
-    por_motivo = {}
-    for x in limites:
-        por_motivo.setdefault(x["texto"], []).append(x["onde"])
-    linhas = ["- **%s:** %s" % (texto.m(ondes[0]) if len(ondes) == 1 else "Em %d lugares" % len(ondes), texto.m(motivo))
-              for motivo, ondes in por_motivo.items()]
-    varios = [(motivo, ondes) for motivo, ondes in por_motivo.items() if len(ondes) > 1]
-    onde = "\n".join("%s:\n\n%s\n" % (texto.m(motivo), "\n".join("- " + texto.m(o) for o in ondes))
-                     for motivo, ondes in varios)
+    grupos = frases.nao_leu(limites)
+    linhas = ["- **%s:** %s" % (texto.m(onde), texto.m(motivo)) for onde, motivo, _ in grupos]
+    onde = "\n".join("%s:\n\n%s\n" % (texto.m(motivo), "\n".join("- " + texto.m(o) for o in lugares))
+                     for _, motivo, lugares in grupos if len(lugares) > 1)
     blocos = ["\n".join(linhas)] + ([texto.dobra("Em que lugares", onde).strip("\n")] if onde else [])
     return ["## Não deu para ler", "", "\n\n".join(blocos), ""] if limites else []
 
 
 def _rodape(r):
     """O que não deu para ler, de onde se leu, quando, e a última ida ao servidor."""
-    projeto, linhas = r["projeto"], _nao_leu(r["limites"])
-    lido, onde = frases.quando(r["lidoEm"]), projeto["lugar"]["planos"]
-    partes = ["Lido em " + lido if lido else "Não se sabe quando foi lido",
-              "branch " + texto.m(projeto["branch"]) if projeto["branch"] else "",
-              "planos " + terminal.ONDE[onde] if onde else ""]
-    busca = "Sem servidor: só aparece o que há neste computador."
-    if projeto["servidor"]:
-        busca = ("Última busca no servidor: %s." % frases.quando(projeto["buscadoEm"]) if projeto["buscadoEm"]
-                 else "Ainda não houve busca no servidor: só aparece o que já está neste computador.")
-    notas = [" · ".join(x for x in partes if x) + ".",
-             "Os planos foram lidos da pasta principal do projeto." if projeto["outraPasta"] else "", busca,
-             "Dados de exemplo." if r["exemplo"] else "",
-             "Gerado pelo prumo: não edite, a próxima leitura escreve por cima."]
-    return "\n".join(linhas + ["---", "", "<sub>%s</sub>" % "<br>".join(x for x in notas if x)])
+    onde, *resto = [texto.m(x) for x in frases.rodape(r)]
+    notas = [onde + "."] + resto + ["Gerado pelo prumo: não edite, a próxima leitura escreve por cima."]
+    return "\n".join(_nao_leu(r["limites"]) + ["---", "", "<sub>%s</sub>" % "<br>".join(notas)])
 
 
 def _pagina_do_plano(plano):
@@ -150,11 +135,6 @@ def _pagina_do_plano(plano):
     if limpo != plano["id"]:
         limpo += "-" + hashlib.sha256(plano["id"].encode("utf-8", "replace")).hexdigest()[:6]
     return "plano-" + limpo
-
-
-def _feitas(plano):
-    """Quantas tarefas estão prontas; sem estado em nenhuma, só quantas há."""
-    return cartoes._conta(plano["tarefas"])[1] if plano["tarefas"] else "sem tarefa que se leia"
 
 
 def _titulo(plano):
@@ -194,7 +174,7 @@ def _quem(plano, tarefa):
 def _o_que_e(pag, plano, t):
     """O título da tarefa e, embaixo, o que o plano e o agente dizem dela."""
     sinal = next((a for a in pag.r["agora"] if (a["plano"], a["tarefa"]) == (plano["id"], t["id"])), None)
-    notas = [", ".join(terminal._sinal(pag, sinal)) if sinal and t["estado"] != "concluida" else "",
+    notas = [", ".join(frases.sinal(sinal, pag.ha)) if sinal and t["estado"] != "concluida" else "",
              "parou porque: " + t["motivoParada"] if t["estado"] == "parada" and t["motivoParada"] else "",
              "depende de " + frases.lista(t["depende"]) if t["depende"] else "",
              "prova: " + t["prova"] if t["prova"] else "",
@@ -290,11 +270,12 @@ def _agora(pag):
                 if len(plano["frentes"]) == 1 else "## As frentes agora")
         pag.poe(pag.imagens(cartoes.faixas(plano, r), "frentes"))
         pag.poe("## O plano %s" % ("em execução" if plano["estado"] == "em execução" else "aprovado"),
-                "**%s** · %s" % (pag.ligacao(_pagina_do_plano(plano), _titulo(plano)), _feitas(plano)))
+                "**%s** · %s" % (pag.ligacao(_pagina_do_plano(plano), _titulo(plano)),
+                                 frases.prontas(plano["tarefas"])))
         _grafo(pag, plano, _pagina_do_plano(plano))
         _tabela_de_tarefas(pag, plano, "As tarefas deste plano")
         andando = {a["plano"] for a in r["agora"]}
-        outros = [p for p in terminal._abertos(pag)
+        outros = [p for p in frases.abertos(r)
                   if p is not plano and (p["estado"] == "em execução" or p["id"] in andando)]
         if outros:
             pag.poe("## Também em andamento")
@@ -304,7 +285,7 @@ def _agora(pag):
         pag.poe("## Últimos 7 dias")
         desenhou = _desenho_do_tempo(pag, 7, "linha-do-tempo")
         _acontecimentos(pag, r["acontecimentos"][:6], "Os últimos acontecimentos, por extenso" if desenhou else "")
-    recentes = sorted(_em_aberto(pag), key=lambda v: v["quando"], reverse=True)[:4]
+    recentes = sorted(frases.recados(r)[0], key=lambda v: v["quando"], reverse=True)[:4]
     if recentes:
         pag.poe("## Últimos recados", texto.centro([pag.imagem(cartoes.mensagem(v), "mensagens") for v in recentes]),
                 pag.ligacao("mensagens", "Todos os recados, por extenso"))
@@ -316,19 +297,16 @@ def _mes(plano):
 
 
 def _linha_de_plano(pag, p):
-    estados = [t["estado"] for t in p["tarefas"]]
-    contas = [_feitas(p)] + [frases.plural(estados.count(e), um, varios) for e, um, varios in terminal.CONTADOS
-                             if e and e in estados]
-    nome = pag.ligacao(_pagina_do_plano(p), _titulo(p))
+    nome =pag.ligacao(_pagina_do_plano(p), _titulo(p))
     if p["data"]:
         nome += "<br>aberto em " + frases.dia(p["data"])
-    return [nome, texto.m(p["estado"] or p["estadoTexto"]) or SEM, "<br>".join(contas),
+    return [nome, texto.m(p["estado"] or p["estadoTexto"]) or SEM, "<br>".join(frases.contagem(p["tarefas"])),
             frases.quando(p["atividade"]) or SEM, texto.m(cartoes.curto(p["resumo"], 1600, 13)) or SEM]
 
 
 def _planos(pag):
     r = pag.r
-    abertos = terminal._abertos(pag)
+    abertos = frases.abertos(r)
     fechados = sorted((p for p in r["planos"] if p not in abertos), key=lambda p: p["data"] or p["atividade"],
                       reverse=True)
     pag.poe("# Planos")
@@ -354,7 +332,8 @@ def _planos(pag):
 def _um_plano(pag, p):
     pag.poe("# " + texto.m(_titulo(p)))
     escrito = "tem um estado que não se conhece: “%s”" % p["estadoTexto"] if p["estadoTexto"] else "não diz o estado"
-    pag.poe(texto.m("O plano %s: %s." % (terminal.SITUACAO.get(p["estado"]) or escrito, _feitas(p))),
+    situacao = frases.SITUACAO.get(p["estado"]) or escrito
+    pag.poe(texto.m("O plano %s: %s." % (situacao, frases.prontas(p["tarefas"]))),
             texto.m(p["resumo"]), "**Pode sair:** " + texto.m(p["podeSair"]) if p["podeSair"] else "",
             "No arquivo: " + pag.arquivo(p["arquivo"]) if p["arquivo"] else "")
     faixas = [" · ".join(x for x in (contrato.nome_da_faixa(f), contrato.rotulo_da_faixa(f)) if x)
@@ -393,7 +372,7 @@ def _perguntas(pag, perguntas):
 
 
 def _frentes(pag):
-    r, abertos = pag.r, terminal._abertos(pag)
+    r, abertos = pag.r, frases.abertos(pag.r)
     faixas = [f for p in abertos for f in p["frentes"]]
     dividido = any(len(p["frentes"]) > 1 for p in abertos)
     pag.poe("# Frentes" if dividido else "# Quem conduz")
@@ -441,32 +420,15 @@ def _uma_faixa(pag, p, faixa):
                "Commits%s (%d)" % (de_quem, len(commits)))
 
 
-def _em_aberto(pag):
-    """Os recados dos planos abertos: o de um plano que acabou é histórico, e não espera por ninguém."""
-    fechados = {p["id"] for p in pag.r["planos"]} - {p["id"] for p in terminal._abertos(pag)}
-    return [v for v in pag.r["mensagens"] if v["plano"] not in fechados]
-
-
-def _para(recado):
-    return "todas as frentes" if recado["para"] == "todas" else recado["para"] or "não se sabe quem"
-
-
 def _mensagens(pag):
-    r = pag.r
     pag.poe("# Mensagens")
-    vivos = _em_aberto(pag)
-    if not vivos:
-        dividido = any(len(p["frentes"]) > 1 for p in terminal._abertos(pag))
-        pag.poe("Nenhum recado até agora." if dividido
-                else "Não há com quem trocar recados: nenhum plano aberto é dividido entre pessoas.")
-    else:
-        vivos.sort(key=lambda v: (v["estado"] == "sem resposta", v["quando"]), reverse=True)
-        sem = sum(v["estado"] == "sem resposta" for v in vivos)
-        pag.poe("%s, %s sem resposta." % (frases.plural(len(vivos), "recado", "recados"), sem or "nenhum"),
-                "Para responder, diga ao assistente o número do recado." if sem else "",
-                texto.centro([pag.imagem(cartoes.mensagem(v)) for v in vivos[:CARTOES]]))
+    vivos, antigos = frases.recados(pag.r)
+    pag.poe(frases.resumo_dos_recados(pag.r, vivos))
+    if vivos:
+        if any(v["estado"] == "sem resposta" for v in vivos):
+            pag.poe("Para responder, diga ao assistente o número do recado.")
+        pag.poe(texto.centro([pag.imagem(cartoes.mensagem(v)) for v in vivos[:CARTOES]]))
         _por_extenso(pag, vivos, "Por extenso: ")
-    antigos = sorted((v for v in r["mensagens"] if v not in vivos), key=lambda v: v["quando"], reverse=True)
     if antigos:
         pag.poe("## Nos planos que já fecharam",
                 frases.plural(len(antigos), "recado guardado.", "recados guardados."))
@@ -481,7 +443,8 @@ def _por_extenso(pag, recados, antes=""):
 
 
 def _linha_de_recado(v):
-    quem = "%s <strong>%s</strong> para %s" % (texto.codigo(v["id"]), texto.m(v["de"]) or SEM, texto.m(_para(v)))
+    quem = "%s <strong>%s</strong> para %s" % (texto.codigo(v["id"]), texto.m(v["de"]) or SEM,
+                                             texto.m(frases.para_quem(v)))
     dito = [texto.m(v["texto"])]
     dito += ["↳ <strong>%s</strong>, %s: %s" % (texto.m(x["de"]) or SEM, frases.quando(x["quando"]) or "sem hora",
                                                 texto.m(x["texto"])) for x in v["respostas"]]
@@ -565,7 +528,7 @@ def _produto(pag):
 def desenhar(retrato, raiz="../../.."):
     """{caminho: texto} de todas as telas e desenhos. `raiz` é o caminho da pasta do painel até a do projeto, para os
     links dos arquivos dele: o padrão é o de <projeto>/.git/prumo/painel."""
-    r = dict(retrato, planos=[cartoes.ao_vivo(p, retrato) for p in retrato["planos"]])
+    r = cartoes.como_se_mostra(retrato)
     arquivos = {}
     telas = (("", _agora), ("planos", _planos), ("frentes", _frentes), ("mensagens", _mensagens),
              ("linha-do-tempo", _linha_do_tempo), ("produto", _produto), ("ambiente", telas_ambiente.escrever))

@@ -5,6 +5,8 @@ Nenhum deles pergunta quantos devs há: cada plano traz as faixas dele. Número 
 porquê embaixo, e nunca como 0. O texto que não cabe é cortado depois de uma palavra inteira; o texto inteiro está
 no alternativo ou na tabela da tela.
 """
+import re
+
 from .. import contrato, frases
 from . import letras, texto, traco
 
@@ -12,7 +14,6 @@ from . import letras, texto, traco
 CHEIO, CARTAO, NUMERO = 716, 356, 176
 AMPLIA = 1.4  # o cartão de uma faixa só é o mesmo desenho, ampliado até a largura toda
 ESTADOS = {"pendente": "pendente", "andamento": "agora", "concluida": "feita", "parada": "! parada", "": "sem estado"}
-NOMES_DO_CONSUMO = (("leve", "Leve"), ("medio", "Médio"), ("forte", "Forte"))
 
 # A marca "prumo" do topo: o peso é o do traço; aqui ficam as quatro letras, o fio e o contorno.
 _QUATRO_LETRAS = (
@@ -85,6 +86,19 @@ def ao_vivo(plano, retrato):
                                 for t in plano["tarefas"]])
 
 
+def como_se_mostra(retrato):
+    """O Retrato como as telas e o terminal o mostram: a tarefa que um agente está fazendo agora em andamento, e os
+    títulos de plano e de tarefa sem o par de crases, que no desenho e no terminal sai cru."""
+    def sem_crase(item, campo="titulo"):
+        return dict(item, **{campo: re.sub(r"`([^`]*)`", r"\1", item[campo])})
+
+    planos = [ao_vivo(p, retrato) for p in retrato["planos"]]
+    return dict(retrato, planos=[sem_crase(dict(p, tarefas=[sem_crase(t) for t in p["tarefas"]])) for p in planos],
+                espera=[sem_crase(e) for e in retrato["espera"]],
+                acontecimentos=[sem_crase(a, "texto") if a["tipo"] in ("tarefa", "comeco", "plano") else a
+                                for a in retrato["acontecimentos"]])
+
+
 def etapas_de(plano):
     """{id da tarefa: etapa, contada de 0 e sem etapa vazia}. A tarefa que o plano não põe em etapa nenhuma vai
     pela dependência dela."""
@@ -138,11 +152,12 @@ def _barra(s, x, y, w, h, tarefas):
 def _conta(tarefas):
     """(a contagem curta do canto, a mesma por extenso). Sem estado em nenhuma, não há quantas prontas."""
     total = len(tarefas)
-    if total and not any(t["estado"] for t in tarefas):
-        return (frases.plural(total, "tarefa", "tarefas"),) * 2
-    feitas, um = sum(1 for t in tarefas if t["estado"] == "concluida"), total == 1
-    return ("%d de %d %s" % (feitas, total, "pronta" if um else "prontas") if total else "",
-            "%d de %d %s" % (feitas, total, "tarefa pronta" if um else "tarefas prontas"))
+    if not total:  # a faixa sem tarefa: nada no canto
+        return "", "0 de 0 tarefas prontas"
+    if not any(t["estado"] for t in tarefas):
+        return frases.plural(total, "tarefa", "tarefas"), frases.prontas(tarefas)
+    feitas = sum(1 for t in tarefas if t["estado"] == "concluida")
+    return "%d de %d %s" % (feitas, total, "pronta" if total == 1 else "prontas"), frases.prontas(tarefas)
 
 
 def cabecalho(retrato):
@@ -477,10 +492,6 @@ def plano_na_lista(plano):
     return s.desenho("plano", "%s, %s: %s. Com %s." % (plano["titulo"], estado, dito, frases.lista(nomes)))
 
 
-def _valor(v):
-    return "<0,01" if 0 < v < .005 else ("%.2f" % v).replace(".", ",")
-
-
 def consumo(consumo):
     """Devolve um Desenho: o gasto por dia e nível de modelo de retrato["ambiente"]["consumo"], com o dia da medida.
     Sem medida (`dias` vazio) devolve None: a tela diz então o consumo["comoMedir"]."""
@@ -489,29 +500,29 @@ def consumo(consumo):
         return None
     s = traco.Svg(CHEIO, 250)
     s.rect(1, 1, CHEIO - 2, 248, "moldura", 14)
-    for i, (chave, nome) in enumerate(NOMES_DO_CONSUMO):
+    for i, (chave, nome) in enumerate(frases.NIVEIS):
         s.rect(18 + i * 80, 14, 14, 11, chave, 2)
         s.texto(38 + i * 80, 24, nome, 13, cls="suave")
     medido = frases.dia(consumo["medidoEm"])
     unidade = "em %s%s" % (consumo["unidade"] or "unidades", " · medido em " + medido if medido else "")
     s.texto(CHEIO - 18, 24, unidade, 12, cls="suave", mono=True, ancora="end")
     faixa, base = (CHEIO - 52) / len(dias), 218
-    maximo = max(sum(d[c] for c, _ in NOMES_DO_CONSUMO) for d in dias) or 1
+    maximo = max(sum(d[c] for c, _ in frases.NIVEIS) for d in dias) or 1
     alt = []
     for i, d in enumerate(dias):
         largura = min(40, faixa * .55)
         x, topo = 26 + i * faixa + (faixa - largura) / 2, base
-        for chave, _ in NOMES_DO_CONSUMO:
+        for chave, _ in frases.NIVEIS:
             h = d[chave] / maximo * 148
             if h > 2:
                 s.rect(x, topo - h + 1, largura, h - 1, chave, 2)
             topo -= h
-        total = _valor(sum(d[c] for c, _ in NOMES_DO_CONSUMO))
+        total = frases.valor(sum(d[c] for c, _ in frases.NIVEIS))
         dia = frases.dia(d["dia"]) or d["dia"]
         s.texto(x + largura / 2, topo - 6, curto(total, faixa - 2, 12, 700, True), 12, 700, mono=True, ancora="middle")
         s.texto(x + largura / 2, base + 19, curto(dia, faixa - 2, 11.5, mono=True), 11.5, cls="suave", mono=True,
                 ancora="middle")
-        alt.append("%s: %s (%s)" % (dia, total, ", ".join("%s %s" % (n.lower(), _valor(d[c]))
-                                                          for c, n in NOMES_DO_CONSUMO)))
+        alt.append("%s: %s (%s)" % (dia, total, ", ".join("%s %s" % (n.lower(), frases.valor(d[c]))
+                                                          for c, n in frases.NIVEIS)))
     s.linha(16, base, CHEIO - 16, base, "traco", ' stroke-width="1.5"')
     return s.desenho("consumo", "Consumo por dia e nível de modelo, %s. %s." % (unidade.replace(" ·", ","), "; ".join(alt)))

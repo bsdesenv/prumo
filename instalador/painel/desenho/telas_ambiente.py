@@ -3,7 +3,7 @@
 Só nomes, contagens e o que cada peça faz: o Retrato não traz valor de configuração. As listas longas ficam
 recolhidas, e a peça dos dois assistentes aparece numa linha só.
 """
-from .. import contrato, frases, terminal
+from .. import contrato, frases
 from . import cartoes, texto
 
 LONGA = 8  # a lista maior que isto fica recolhida
@@ -13,8 +13,8 @@ def _assistente(x):
     return contrato.NOMES_ASSISTENTES.get(x["assistente"], x["assistente"])
 
 
-def _ligado(valor, sim="ligado", nao="desligado"):
-    return "não se sabe" if valor is None else sim if valor else nao
+def _ligado(valor):
+    return "não se sabe" if valor is None else "ligado" if valor else "desligado"
 
 
 def _lista(pag, titulo, cabecalho, linhas, resumo):
@@ -67,38 +67,30 @@ def _consumo(pag, consumo):
     if not desenho:
         pag.poe(texto.m(consumo["comoMedir"]) or "Ainda não há medida.")
         return
-    pag.poe(texto.m(terminal._gasto(consumo)), pag.imagens([desenho]))
-    pag.tabela(["Dia"] + [nome for _, nome in cartoes.NOMES_DO_CONSUMO],
+    pag.poe(texto.m(frases.gasto(consumo)), pag.imagens([desenho]))
+    pag.tabela(["Dia"] + [nome for _, nome in frases.NIVEIS],
                [[frases.dia(d["dia"]) or texto.m(d["dia"])]
-                + [cartoes._valor(d[chave]) for chave, _ in cartoes.NOMES_DO_CONSUMO] for d in consumo["dias"]],
+                + [frases.valor(d[chave]) for chave, _ in frases.NIVEIS] for d in consumo["dias"]],
                "Os mesmos números em tabela, em " + (consumo["unidade"] or "unidades"))
     medido = frases.quando(consumo["medidoEm"])
-    pag.poe("%sPara medir de novo: `%s consumo`." % ("Medido em %s. " % medido if medido else "", terminal.COMANDO))
+    pag.poe("%sPara medir de novo: `%s consumo`." % ("Medido em %s. " % medido if medido else "", frases.COMANDO))
 
 
 def escrever(pag):
     a = pag.r["ambiente"]
-    ligados = [x["nome"] for x in a["assistentes"] if x["ligado"]]
-    frase = "Não se achou assistente ligado neste projeto."
-    if ligados:
-        frase = "%s %s neste projeto." % (frases.lista(ligados), "ligado" if len(ligados) == 1 else "ligados")
-    if a["atencao"]:
-        frase += " %s atenção." % frases.plural(len(a["atencao"]), "ponto pede", "pontos pedem")
-    pag.poe("# Ambiente", texto.m(frase), "Só mostra a configuração deste projeto.")
+    pag.poe("# Ambiente", texto.m(frases.ambiente(pag.r)), "Só mostra a configuração deste projeto.")
     if a["atencao"]:
         pag.poe("## Pede atenção", "\n".join(
             "- **%s:** %s%s" % (texto.m(x["onde"]), texto.m(x["texto"]),
                                 " O que fazer: " + texto.m(x["fazer"]) if x["fazer"] else "") for x in a["atencao"]))
     pag.poe("## Onde mora")
-    pag.tabela(["Parte", "Onde está"], [[rotulo, terminal.ONDE[pag.r["projeto"]["lugar"][parte]]]
-                                        for parte, rotulo in terminal.PARTES.items()])
+    pag.tabela(["Parte", "Onde está"], [[rotulo, frases.ONDE[pag.r["projeto"]["lugar"][parte]]]
+                                        for parte, rotulo in frases.PARTES.items()])
     cabecalho_dos_modelos, modelos = _modelos(a["modelos"])
     git = a["git"]
-    estado_do_git = ("Não se sabe se os ganchos do git estão ligados." if git["ligados"] is None
-                     else "Os ganchos do git estão %s." % _ligado(git["ligados"], "ligados", "desligados"))
     partes = (
         ("assistentes", "Assistentes", ["Assistente", "Estado"],
-         [[texto.m(x["nome"]), _ligado(x["ligado"])] for x in a["assistentes"]]),
+         [[texto.m(x["nome"]), _ligado(x["ligado"])] for x in frases.assistentes(pag.r)]),
         ("modelos", "Modelos", cabecalho_dos_modelos, modelos),
         ("travas e avisos", "Travas e avisos", ["Nome", "Tipo", "O que faz", "Estado"], _ganchos(a["ganchos"])),
         ("permissões", "Permissões", ["Assistente", "Libera", "Pergunta", "Barra", "Arquivos protegidos"],
@@ -122,10 +114,11 @@ def escrever(pag):
     )
     vazias = []
     for nome, titulo, cabecalho, linhas in partes:
-        if not _lista(pag, titulo, cabecalho, linhas, titulo):
+        # sem assistente para listar, a primeira frase da tela já disse o que falta
+        if not _lista(pag, titulo, cabecalho, linhas, titulo) and nome != "assistentes":
             vazias.append(nome)
         if nome == "ganchos do git":
-            pag.poe(estado_do_git)
+            pag.poe(frases.ganchos_do_git(git))
     if vazias:
         pag.poe("Nada encontrado de: %s." % ", ".join(vazias))
     _consumo(pag, a["consumo"])

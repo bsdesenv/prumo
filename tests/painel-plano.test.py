@@ -137,6 +137,20 @@ def caso_resultado():
     conferir_pedaco("plano com resultado", pedaco)
 
 
+def caso_status_fora_do_vocabulario():
+    """Reprova a versão que deixa o plano sem estado sem dizer por quê."""
+    motivo = "o status não é um dos que o kit conhece: o plano fica sem estado"
+    with tempfile.TemporaryDirectory() as tmp:
+        caminho = os.path.join(tmp, "011225-status.md")
+        for status, avisa in (("em-andamentoo", True), ("aprovado", False), ("", False)):
+            with open(caminho, "w", encoding="utf-8") as f:
+                f.write("# Plano\n\n> 01/12/2026%s\n\nTexto.\n" % (" · status: " + status if status else ""))
+            pedaco = plano.ler(caminho, "docs/plans/011225-status.md", VALIDADOR)
+            conferir("status “%s” %s a limites" % (status, "vai" if avisa else "não vai"),
+                     ({"onde": "docs/plans/011225-status.md", "texto": motivo} in pedaco["limites"]) == avisa,
+                     str(pedaco["limites"]))
+
+
 def caso_sem_bloco():
     """O plano antigo, sem o bloco `plano`, não some: sai com o texto e o motivo em limites."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -213,6 +227,7 @@ def caso_recado():
 caso_planos()
 caso_devs()
 caso_resultado()
+caso_status_fora_do_vocabulario()
 caso_sem_bloco()
 caso_arquivo_ruim()
 caso_recado()

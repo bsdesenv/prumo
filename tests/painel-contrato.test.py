@@ -159,14 +159,30 @@ def fora_da_regra(texto, funda):
     return achados
 
 
+def privado_de_outro(texto):
+    """O nome com "_" que um módulo do painel pega de outro."""
+    arvore = ast.parse(texto)
+    importados = [a for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom) and no.level for a in no.names]
+    nomes = {a.asname or a.name for a in importados}
+    return [a.name for a in importados if a.name.startswith("_")] + sorted(
+        "%s.%s" % (no.value.id, no.attr) for no in ast.walk(arvore) if isinstance(no, ast.Attribute)
+        and isinstance(no.value, ast.Name) and no.value.id in nomes and re.match(r"_(?!_)", no.attr))
+
+
 for pasta, _, nomes in os.walk(PACOTE):
     for nome in sorted(n for n in nomes if n.endswith(".py")):
         caminho = os.path.join(pasta, nome)
         with open(caminho, encoding="utf-8") as f:
-            achados = fora_da_regra(f.read(), os.path.relpath(caminho, PACOTE).count(os.sep))
+            fonte = f.read()
+        achados = fora_da_regra(fonte, os.path.relpath(caminho, PACOTE).count(os.sep))
         conferir("o %s só depende do pacote e do Python 3.8" % os.path.relpath(caminho, PACOTE), achados == [], achados)
+        privados = privado_de_outro(fonte)
+        conferir("o %s não usa nome privado de outro módulo" % os.path.relpath(caminho, PACOTE), not privados, privados)
 conferir("a regra do pacote reprova o que sai dele", all(fora_da_regra(t, 0) for t in (
     "from .. import ui", "import instalador.ui", "from instalador.nucleo import x", "x.removeprefix('a')")))
+
+conferir("a regra do nome privado reprova quem pega o de outro", all(privado_de_outro(t) for t in (
+    "from . import terminal\nterminal._sinal()", "from .frases import _data")))
 
 # O git
 do_git = subprocess.run(["git", "rev-parse", "--local-env-vars"], stdout=subprocess.PIPE).stdout.decode().split()

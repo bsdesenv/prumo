@@ -5,6 +5,7 @@ Agora abre com a frase de todos; não sai cor quando ninguém a vê; e o texto d
 Uso: python3 tests/painel-terminal.test.py
 """
 import copy
+import html
 import json
 import os
 import re
@@ -15,6 +16,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, RAIZ)
 sys.dont_write_bytecode = True
 from instalador.painel import contrato, frases, terminal  # noqa: E402
+from instalador.painel.desenho import telas as telas_md  # noqa: E402
 
 FALHAS = []
 TOTAL = 0
@@ -190,6 +192,76 @@ for largura in LARGURAS:
         estranhas = set(COR.findall(saida)) - do_painel
         conferir("com cor, só as sequências do painel (%s, %d)" % (nome, largura),
                  not estranhas and not PERIGO.search(COR.sub("", saida)), estranhas)
+
+ambiente()
+
+
+# O terminal e as telas contam igual, no exemplo e num projeto com plano fechado com recado
+def com_fechado():
+    """O exemplo com um recado num plano que acabou, um motivo em três lugares e um plano sem estado nas tarefas."""
+    r = copy.deepcopy(EXEMPLO)
+    fechado = next(p for p in r["planos"] if p["estado"] == "concluído")
+    r["mensagens"].append(dict(r["mensagens"][0], id="M-99", texto="Isto já passou.", estado="sem resposta",
+                               plano=fechado["id"]))
+    for tarefa in fechado["tarefas"]:
+        tarefa["estado"] = ""
+    r["limites"] = [{"onde": "docs/plans/%d.md" % i, "texto": "sem tarefas"} for i in range(3)]
+    r["limites"].append({"onde": "plano do cupom", "texto": "o validador não aceitou o arquivo"})
+    return r
+
+
+def corrido(t):
+    """O texto numa linha só, sem a marcação das telas."""
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", t)).replace("**", "").split())
+
+
+CONTAS = (("tarefas", "planos", r"\d+ de \d+ tarefas? \w+|\d+ tarefas?, e o plano não traz o estado delas?"),
+          ("recados sem resposta", "mensagens", r"\d+ recados?, (?:\d+|nenhum) sem resposta|\d+ recados? guardados?"),
+          ("não deu para ler", "planos", r"Em \d+ lugares:|plano do cupom:"))
+for nome, r in (("exemplo", EXEMPLO), ("com plano fechado", com_fechado())):
+    md = telas_md.desenhar(r)
+    for o_que, tela, forma in CONTAS:
+        no_terminal = sorted(re.findall(forma, corrido(terminal.tela(tela, r))))
+        no_readme = sorted(re.findall(forma, corrido(md["telas/%s.md" % tela])))
+        vazio = o_que == "não deu para ler" and not r["limites"]
+        conferir("o terminal e as telas contam igual: %s (%s)" % (o_que, nome),
+                 no_terminal == no_readme and (vazio or bool(no_terminal)), (no_terminal, no_readme))
+
+r = copy.deepcopy(EXEMPLO)
+r["agora"] = []
+for tarefa in (t for p in r["planos"] for t in p["tarefas"]):
+    tarefa["estado"] = ""
+for nome in ("planos", "plano", "agora"):
+    dito = corrido(terminal.tela(nome, r))
+    conferir("plano sem o estado das tarefas não diz 0 de N (%s)" % nome,
+             "o plano não traz o estado delas" in dito and not re.search(r"\b0 de \d", dito)
+             and "sem estado que se leia" not in dito, dito)
+r = com_fechado()
+dito = corrido(terminal.tela("mensagens", r))
+vivos, _, antigos = dito.partition("Nos planos que já fecharam")
+conferir("a tela Mensagens separa o recado de plano fechado, que não pede resposta",
+         "4 recados, 1 sem resposta." in vivos and "Isto já passou." not in vivos
+         and "1 recado guardado." in antigos and "Isto já passou." in antigos and "! M-99" not in antigos, dito)
+dito = corrido(terminal.tela("agora", r))
+conferir("não deu para ler sai agrupado, com cada lugar na lista",
+         "! Em 3 lugares: sem tarefas" in dito and dito.count("sem tarefas") == 1
+         and all("docs/plans/%d.md" % i in dito for i in range(3))
+         and "! plano do cupom: o validador não aceitou o arquivo" in dito, dito)
+
+r = copy.deepcopy(EXEMPLO)
+r["planos"][0]["titulo"] = "Frete do `prumo painel`"
+for tarefa in r["planos"][0]["tarefas"]:
+    tarefa["titulo"] = "Ligar o `painel` " + tarefa["id"]
+for item in r["acontecimentos"]:
+    if item["tipo"] != "commit" and item["tipo"] != "mensagem":
+        item["texto"] = "Ligar o `painel`"
+for item in r["espera"]:
+    item["titulo"] = "Ligar o `painel`"
+saidas = telas(r)
+conferir("crase de título de plano ou de tarefa não aparece no terminal",
+         not [n for n, s in saidas.items() if "`" in s] and "Frete do prumo painel" in corrido(saidas["planos"])
+         and "Ligar o painel T-104" in corrido(saidas["plano"]),
+         [(n, s[s.index("`") - 40:][:80]) for n, s in saidas.items() if "`" in s][:3])
 
 print("painel-terminal: %d passaram, %d falharam" % (TOTAL - len(FALHAS), len(FALHAS)))
 sys.exit(1 if FALHAS else 0)

@@ -341,6 +341,24 @@ conferir("o mesmo motivo em 43 lugares é uma linha, e cada lugar fica na lista"
          and all("- docs/plans/%d.md" % i in visivel(muitos_lugares) for i in range(43))
          and "**plano do cupom:**" in muitos_lugares)
 
+# Crase de título: nos desenhos, sai o par e fica o texto
+r = exemplo()
+r["planos"][0]["titulo"] = "Frete do `painel`"
+for tarefa in r["planos"][0]["tarefas"]:
+    tarefa["titulo"] = "Ligar o `painel`"
+for item in r["espera"]:
+    item["titulo"] = "Ligar o `painel`"
+for item in r["acontecimentos"]:
+    if item["tipo"] in ("tarefa", "comeco", "plano"):
+        item["texto"] = "Ligar o `painel`"
+crases = telas.desenhar(r)
+desenhos = {c: t for c, t in crases.items() if c.endswith(".svg")}
+com_crase = [c for c, t in desenhos.items() if "`" in html.unescape(t)]
+conferir("crase de título de plano ou de tarefa não aparece nos desenhos",
+         not com_crase and any("Ligar o painel" in t for t in desenhos.values())
+         and any("Frete do painel" in t for t in desenhos.values())
+         and not any("&#96;painel" in t for t in crases.values()), com_crase[:4])
+
 # Texto dos outros não vira código nem quebra tabela
 HOSTIL = "<script>x()</script> [isca](https://mau.exemplo) | `crase` </details> @alguem $x$ \u202e](javascript:y)"
 PERIGO = re.compile("<script|https://mau|\\]\\(javascript|@alguem|\\[isca\\]|`crase`|\u202e")

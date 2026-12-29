@@ -56,6 +56,9 @@ def ler(lugar):
         produto["regras"] = _regras(textos["regras.md"])
     if "glossario.md" in textos:
         produto["glossario"] = _glossario(textos["glossario.md"])
+    mudancas = _mudancas(lugar, [d["arquivo"] for d in produto["documentos"]])
+    for d in produto["documentos"]:
+        d["mudouEm"], d["mudouPor"] = mudancas.get(d["arquivo"], ("", ""))
     produto["funcionalidades"] = _funcionalidades(lugar, limites)
     return produto, limites
 
@@ -89,7 +92,28 @@ def _documento(nome, md):
     titulo = achado.group(1).strip() if achado else ""
     if not titulo or MARCADOR.search(titulo):
         titulo = nome[:-3]
-    return {"id": nome[:-3], "titulo": titulo, "arquivo": "spec/" + nome, "md": md, "mudouEm": "", "mudouPor": ""}
+    return {"id": nome[:-3], "titulo": titulo, "arquivo": "spec/" + nome, "md": md}
+
+
+def _mudancas(lugar, arquivos):
+    """{arquivo: (quando mudou, quem)}, do último commit de cada um, numa chamada só ao git. O que só existe neste
+    computador leva a hora do arquivo, sem nome; se o git não responde, ou não se sabe onde a spec está, nada."""
+    if not lugar.onde["spec"]:
+        return {}
+    repo = lugar.repo_de("spec")
+    historico = repo.rodar("log", "--name-only", "--format=%x01%at%x09%an", "--", "spec") if repo else ""
+    if historico is None:
+        return {}
+    mudancas = {}
+    for commit in historico.split("\x01")[1:]:
+        cabeca, *nomes = commit.split("\n")
+        segundos, _, quem = cabeca.partition("\t")
+        for nome in nomes:
+            mudancas.setdefault(nome, (contrato.hora(int(segundos)), quem))
+    for arquivo in arquivos:
+        if arquivo not in mudancas:
+            mudancas[arquivo] = (contrato.hora(os.path.getmtime(os.path.join(lugar.principal, arquivo))), "")
+    return mudancas
 
 
 def _funcionalidades(lugar, limites):

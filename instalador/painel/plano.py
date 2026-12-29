@@ -57,6 +57,8 @@ def ler(caminho, arquivo, validador):
         "decisoes": _decisoes(secoes), "perguntas": _perguntas(secoes, cab["data"]), "secoes": secoes,
     }
     mensagens = _comunicados(secoes, ident, arquivo, devs, frentes, limites)
+    if cab["status"] and not plano["estado"]:
+        limites.append({"onde": arquivo, "texto": "o status não é um dos que o kit conhece: o plano fica sem estado"})
     return {"plano": plano, "mensagens": mensagens, "limites": limites}
 
 
@@ -199,7 +201,7 @@ def separar(texto):
     return [{"titulo": t, "md": md} for t, md in secoes if t or md]
 
 
-def _subsecoes(md):
+def subsecoes(md):
     partes, titulo, linhas = [], "", []
     for linha in md.split("\n"):
         if linha.startswith("### "):
@@ -219,7 +221,7 @@ def _dia(dd, mm, aaaa):
         return ""
 
 
-def _dia_br(texto):
+def dia_br(texto):
     m = re.search(r"(\d\d)/(\d\d)/(\d{4})", texto)
     return _dia(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else ""
 
@@ -249,7 +251,7 @@ def _cabecalho(fora, ident, secoes):
                        if re.match(r"(Contexto|O pedido|Objetivo|Resumo|Em uma frase)", s["titulo"])), "")
     if not resumo:
         resumo = next((x.strip() for x in topo if x.strip() and x[0] not in "#>|-`<"), "")
-    data = _dia_br(cab)
+    data = dia_br(cab)
     if not data:
         d = re.match(r"(\d\d)(\d\d)(\d\d)-", ident)
         data = _dia(int(d.group(1)), int(d.group(2)), 2000 + int(d.group(3))) if d else ""
@@ -267,13 +269,13 @@ def _execucao(secoes):
     resultados, orientacao = {}, {}
     for s in secoes:
         if s["titulo"].startswith("Execução"):
-            for item in _itens(s["md"]):
+            for item in itens(s["md"]):
                 r = re.match(r"^-[ \t]+(?:(T-\d+)|\*\*(T-\d+)\*\*)[ \t]*[:,·]?[ \t]+(.*)$", item)
                 if r:
                     ident = r.group(1) or r.group(2)
                     resultados[ident] = (resultados.get(ident, "") + "\n" + r.group(3)).strip()
         elif s["titulo"].startswith("Orientação por frente"):
-            for sub, corpo in _subsecoes(s["md"]):
+            for sub, corpo in subsecoes(s["md"]):
                 f = re.match(r"Frente (\d+)", sub)
                 if f:
                     orientacao[int(f.group(1))] = corpo
@@ -409,9 +411,9 @@ def _comunicados(secoes, ident, arquivo, devs, frentes, limites):
         if s["titulo"] != "Comunicados":
             secoes_antigas += s["titulo"].startswith("Comunicados")
             continue
-        for sub, corpo in _subsecoes(s["md"]):
+        for sub, corpo in subsecoes(s["md"]):
             f = re.match(r"Frente (\d+)$", sub)
-            for item in _itens(corpo):
+            for item in itens(corpo):
                 m = RE_COM.match(item)
                 if not m:
                     linhas_fora += 1
@@ -426,7 +428,7 @@ def _comunicados(secoes, ident, arquivo, devs, frentes, limites):
     for m, sub_frente in entradas:
         tipo, id_recado, ddmmaa, hhmm, quem, destino, data, sha, texto = m.groups()
         if tipo:
-            respostas.append((id_recado, tipo, None if devs <= 1 else sub_frente, texto, _dia_br(data)))
+            respostas.append((id_recado, tipo, None if devs <= 1 else sub_frente, texto, dia_br(data)))
             continue
         autor = None if devs <= 1 else _frente_do_id(quem)
         if autor is None and devs > 1:
@@ -454,7 +456,7 @@ def _comunicados(secoes, ident, arquivo, devs, frentes, limites):
     return mensagens
 
 
-def _itens(corpo):
+def itens(corpo):
     """Cada item `- ` com as linhas que o continuam (as que começam com dois espaços)."""
     blocos = []
     for linha in corpo.split("\n"):

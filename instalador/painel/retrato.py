@@ -299,9 +299,9 @@ def _linhas(lido):
     for secao in lido["plano"]["secoes"]:
         if secao["titulo"] != "Comunicados":
             continue
-        for sub, corpo in plano._subsecoes(secao["md"]):
+        for sub, corpo in plano.subsecoes(secao["md"]):
             faixa = re.match(r"Frente (\d+)$", sub)
-            for item in plano._itens(corpo):
+            for item in plano.itens(corpo):
                 m = plano.RE_COM.match(item)
                 if m:
                     tipo, ident, _, _, _, destino, dia, _, texto = m.groups()
@@ -320,7 +320,7 @@ def _para(destino, planos):
     if destino == "todas":
         return "todas"
     m = RE_DESTINO.match(destino or "")
-    alvo = m and historia._nomeado(list(planos.values()), m.group(1))
+    alvo = m and historia.nomeado(list(planos.values()), m.group(1))
     return _nome(alvo, int(m.group(2))) if alvo else ""
 
 
@@ -351,7 +351,7 @@ def _recados(valem, planos, autores, limites):
         frente = faixa if planos[origem]["devs"] > 1 else None
         quem = (quantas[(tipo, ident)] == 1 and autores.get((tipo, ident))) or _nome(planos[origem], frente)
         for m in alvos:
-            m["respostas"].append({"de": quem, "frente": frente, "texto": texto, "quando": plano._dia_br(dia or "")})
+            m["respostas"].append({"de": quem, "frente": frente, "texto": texto, "quando": plano.dia_br(dia or "")})
             if tipo == "fechado":
                 fechadas.add((m["plano"], m["id"]))
     for outra in mensagens.values():

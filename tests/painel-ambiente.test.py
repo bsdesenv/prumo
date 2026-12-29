@@ -15,7 +15,8 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [RAIZ, os.path.join(RAIZ, "tests", "painel")]
 import banca  # noqa: E402
 from instalador import modelos  # noqa: E402
-from instalador.painel import ambiente, contrato  # noqa: E402
+from instalador.painel import ambiente, contrato, terminal  # noqa: E402
+from instalador.painel.desenho import telas  # noqa: E402
 from instalador.painel.git import Repo  # noqa: E402
 
 FALHAS = []
@@ -53,6 +54,15 @@ def mudar(p, rel, muda):
         dados = {}
     muda(dados)
     p.escrever(rel, json.dumps(dados, indent=2) + "\n")
+
+
+def na_tela(p, amb, kit=""):
+    """A tela Ambiente no README e no terminal, numa linha só cada, sem marcação."""
+    retrato = contrato.vazio()
+    retrato["ambiente"], retrato["projeto"]["kit"] = amb, kit
+    md = telas.desenhar(retrato)["telas/ambiente.md"]
+    return [" ".join(re.sub(r"<[^>]*>|\*\*", " ", t).replace("\u2060", "").split())
+            for t in (md, terminal.tela("ambiente", retrato, 120))]
 
 
 def textos(amb):
@@ -342,6 +352,24 @@ with banca.Maquina() as m:
     conferir("sem prumo, nada é inventado",
              not any(amb[k] for k in ("modelos", "agentes", "ganchos", "permissoes", "extras", "atencao"))
              and amb["git"] == {"ligados": False, "ganchos": []} and limites == [], (amb, limites))
+    for tela in na_tela(p, amb):
+        conferir("sem o prumo, a tela diz o primeiro passo em vez de “desligado”",
+                 "O prumo não está instalado neste projeto. O primeiro passo: npx @bsdesenv/prumo instalar." in tela
+                 and "desligado" not in tela and "Nada encontrado de: assistentes" not in tela, tela[:900])
+    for tela in na_tela(p, amb, kit="1.10.0"):
+        conferir("com o prumo e nenhum assistente ligado, os dois aparecem desligados",
+                 "Não se achou assistente ligado neste projeto." in tela and tela.count("desligado") >= 2
+                 and "não está instalado" not in tela, tela[:900])
+
+    # Ganchos de outra ferramenta, no alto e embaixo da tela
+    p.escrever(".githooks/pre-commit", "#!/bin/sh\n")
+    p.git("config", "core.hooksPath", ".githooks")
+    amb, _ = ler("ganchos de outra ferramenta", p)
+    for tela in na_tela(p, amb):
+        alto, _, embaixo = tela.partition("Onde mora")
+        conferir("ganchos de outra ferramenta: o alto e o fim da tela dizem o mesmo",
+                 "são de outra ferramenta" in alto and "são de outra ferramenta: os do prumo não rodam" in embaixo
+                 and "desligados" not in tela, tela[:1200])
 
 print("painel-ambiente: %d de %d" % (TOTAL - len(FALHAS), TOTAL))
 sys.exit(1 if FALHAS else 0)

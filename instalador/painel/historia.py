@@ -184,7 +184,7 @@ def _resolver(linhagem, pontos, no_arquivo):
     return _mais_adiantado(estados + [e for _, e, _ in vivos]) or no_arquivo, vivos
 
 
-def _nomeado(planos, *nomes):
+def nomeado(planos, *nomes):
     """O único dos `planos` que atende por um dos `nomes`, pelo id inteiro ou pelo número dele; None sem nenhum ou
     com mais de um."""
     achados = []
@@ -205,9 +205,9 @@ def _dono(commit, planos, marcados):
     ele, o plano que o próprio commit marcou, o número do plano no assunto e, por fim, o número da tarefa, com o
     plano aberto na frente."""
     if _rodape(commit):
-        return _nomeado(planos, _rodape(commit))
-    dito = (_nomeado([p for p in planos if p["id"] in marcados], *marcados)
-            or _nomeado(planos, *RE_NUMERO.findall(commit["assunto"])))
+        return nomeado(planos, _rodape(commit))
+    dito = (nomeado([p for p in planos if p["id"] in marcados], *marcados)
+            or nomeado(planos, *RE_NUMERO.findall(commit["assunto"])))
     if dito or len(planos) == 1:
         return dito or planos[0]
     # o commit anterior ao plano não é dele
@@ -255,7 +255,7 @@ def _commits(lugar, grafo, planos, pontos):
                 donos[tarefa] = dono["id"]
         principal = next(iter(donos.values()), "")
         if not principal and _rodape(c):
-            principal = (_nomeado(planos, _rodape(c)) or {}).get("id", "")
+            principal = (nomeado(planos, _rodape(c)) or {}).get("id", "")
         frente = re.search(r"\.(\d+)$", c["frente"])
         novo = {"sha": c["sha"], "quando": c["quando"], "pessoa": c["pessoa"], "assunto": c["assunto"],
                 "plano": principal, "tarefa": next((t for t, p in donos.items() if p == principal), ""),
