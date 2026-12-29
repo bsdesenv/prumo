@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Prova o produto que o painel lê da spec: a direção, as perguntas abertas, as regras, o glossário, as suposições em
+aberto e as funcionalidades. Com a spec preenchida, sai o conteúdo; com os modelos crus de pecas/spec/templates, nada
+disso aparece como conteúdo; o que falta, ou não deu para ler, vai a limites. Uso: python3 tests/painel-produto.test.py
+"""
+import os
+import sys
+import tempfile
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path[:0] = [RAIZ]
+from instalador.painel import contrato, produto  # noqa: E402
+
+MODELOS = os.path.join(RAIZ, "pecas", "spec", "templates")
+ARQUIVOS = ("produto.md", "regras.md", "estado.md", "glossario.md")
+FALHAS = []
+TOTAL = 0
+
+PREENCHIDO = {
+    "produto.md": "# Produto: Painel do projeto\n\n## Em uma frase\n\nMostra o trabalho de quem conduz agentes.\n",
+    "regras.md": "# Regras invioláveis\n\n---\n\n## R-001 — Não apagar dado\n\nNão apagar o histórico.\n\n"
+                 "**Por quê:** perde a história do projeto.\n\n---\n\n## R-002 — Não usar `<comum>` no texto\n\n"
+                 "Nenhum texto da tela leva a marca de código.\n\n---\n",
+    "estado.md": "# Estado atual\n\n## Direção atual\n\nPainel no computador, etapa 2, com `<comum>` e o HTML <div> "
+                 "na tela.\n\n| Tema | Situação |\n|---|---|\n| Painel | em execução |\n\n## Lacunas abertas\n\n"
+                 "### Q-001 — Qual o prazo da entrega 2?\n\n**Status:** aberta\n\nDetalhe da pergunta.\n\n"
+                 "### Q-002 — Já foi decidido?\n\n**Status:** respondida\n\nSim.\n\n## Restrições de processo\n\n"
+                 "Não mexer na pasta de outro setor.\n\n## Suposições em aberto\n\n| ID | Suposição | Status | "
+                 "Resolução |\n|---|---|---|---|\n| ASM-001 | O servidor já existe | aberta | |\n| ASM-002 | O CI "
+                 "roda em três núcleos | confirmada | |\n",
+    "glossario.md": "# Glossário\n\n| Termo | Significa |\n|---|---|\n| Retrato | A forma do que o painel lê |\n",
+    "features/F-busca.md": "# Feature: Busca por nome\n\n> status: em-implementacao\n\n## Contexto\n\nAcha o produto mesmo "
+                           "sem acento e com o nome pela metade.\n\n## Fora de escopo\n\nNada além da busca.\n",
+    "features/F-catalogo.md": "# Feature: Catálogo com fotos\n\n> status: pronta\n\n## Contexto\n\nProdutos por categoria, "
+                              "com foto e preço.\n\n## Fora de escopo\n\nNada.\n",
+}
+
+
+def conferir(nome, ok, detalhe=""):
+    global TOTAL
+    TOTAL += 1
+    if not ok:
+        FALHAS.append(nome)
+        print("FALHA  %s%s" % (nome, " | %s" % (detalhe,) if detalhe else ""))
+
+
+def lido(arquivos):
+    """Lê o produto de uma pasta de projeto com a spec dada: {caminho na spec: texto}, ou None para não criar a spec.
+    Devolve (produto, limites, se algum limite mostra a pasta desta máquina)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        if arquivos is not None:
+            pasta = os.path.join(tmp, "spec")
+            os.makedirs(pasta)
+            for nome, dado in arquivos.items():
+                caminho = os.path.join(pasta, nome)
+                os.makedirs(os.path.dirname(caminho), exist_ok=True)
+                with open(caminho, "wb") as f:
+                    f.write(dado if isinstance(dado, bytes) else dado.encode("utf-8"))
+        pr, limites = produto.ler(contrato.Lugar(tmp))
+        vaza = any(tmp in "%s %s" % (x["onde"], x["texto"]) for x in limites)
+    return pr, limites, vaza
+
+
+def conforme(pr):
+    """O pedaço, posto num Retrato vazio, passa no conferir."""
+    retrato = contrato.vazio()
+    retrato["produto"] = pr
+    return contrato.conferir(retrato)
+
+
+def modelo_cru(nome):
+    with open(os.path.join(MODELOS, nome), encoding="utf-8") as f:
+        return f.read()
+
+
+def documento(pr, ident):
+    return next(d for d in pr["documentos"] if d["id"] == ident)
+
+
+def caso_preenchido():
+    pr, limites, vaza = lido(PREENCHIDO)
+    estado = pr["estado"]
+    conferir("a direção sai do modelo preenchido", estado["direcao"] == "Painel no computador, etapa 2, com `<comum>` e "
+             "o HTML <div> na tela. Painel · em execução", repr(estado["direcao"]))
+    conferir("a pergunta aberta sai, a fechada não", estado["perguntas"] == [
+        {"id": "Q-001", "texto": "Qual o prazo da entrega 2?", "desde": "", "aberta": True}], repr(estado["perguntas"]))
+    conferir("as regras saem com o porquê", [(r["id"], r["titulo"], r["porque"]) for r in pr["regras"]] == [
+        ("R-001", "Não apagar dado", "perde a história do projeto."),
+        ("R-002", "Não usar `<comum>` no texto", "")], repr(pr["regras"]))
+    conferir("as funcionalidades saem com o estado do contrato e o arquivo", pr["funcionalidades"] == [
+        {"id": "F-busca", "titulo": "Busca por nome", "estado": "em execução",
+         "resumo": "Acha o produto mesmo sem acento e com o nome pela metade.", "arquivo": "spec/features/F-busca.md"},
+        {"id": "F-catalogo", "titulo": "Catálogo com fotos", "estado": "aprovado",
+         "resumo": "Produtos por categoria, com foto e preço.", "arquivo": "spec/features/F-catalogo.md"}],
+        repr(pr["funcionalidades"]))
+    conferir("o glossário sai", pr["glossario"] == [{"termo": "Retrato", "significado": "A forma do que o painel lê"}])
+    conferir("a restrição de processo sai", estado["restricoes"] == "Não mexer na pasta de outro setor.")
+    conferir("a suposição em aberto sai, a confirmada não",
+             estado["suposicoes"] == [{"id": "ASM-001", "texto": "O servidor já existe"}], repr(estado["suposicoes"]))
+    conferir("o estado diz de que arquivo veio", estado["arquivo"] == "spec/estado.md")
+    conferir("o documento do produto traz o título e o arquivo, sem git",
+             (documento(pr, "produto")["titulo"], documento(pr, "produto")["arquivo"], documento(pr, "produto")["mudouEm"])
+             == ("Produto: Painel do projeto", "spec/produto.md", ""), repr(documento(pr, "produto")))
+    conferir("a spec preenchida não deixa limite", limites == [], repr(limites))
+    conferir("o produto preenchido passa no conferir", conforme(pr) == [], conforme(pr))
+    conferir("nenhum limite mostra a pasta desta máquina", not vaza)
+
+
+def caso_modelo_cru():
+    cru = {nome: modelo_cru(nome) for nome in ARQUIVOS}
+    cru["features/feature.md"] = modelo_cru("feature.md")
+    pr, limites, _ = lido(cru)
+    estado = pr["estado"]
+    conferir("o modelo cru não tem direção", estado["direcao"] == "", repr(estado["direcao"]))
+    conferir("o modelo cru não tem pergunta", estado["perguntas"] == [], repr(estado["perguntas"]))
+    conferir("o modelo cru não tem regra", pr["regras"] == [], repr(pr["regras"]))
+    conferir("o modelo cru não tem termo", pr["glossario"] == [], repr(pr["glossario"]))
+    conferir("o modelo cru não tem funcionalidade", pr["funcionalidades"] == [], repr(pr["funcionalidades"]))
+    conferir("o modelo cru não tem restrição nem suposição",
+             estado["restricoes"] == "" and estado["suposicoes"] == [])
+    conferir("o modelo cru passa no conferir", conforme(pr) == [], conforme(pr))
+    conferir("o título do modelo cru cai no nome do arquivo", documento(pr, "produto")["titulo"] == "produto",
+             repr(documento(pr, "produto")["titulo"]))
+
+
+def caso_pergunta_com_marcador():
+    """Reprova a versão que mostra `<A pergunta, como pergunta>` como pergunta: o modelo com a linha de status
+    trocada por "aberta" continua sem pergunta, porque o título ainda é o marcador."""
+    antes = "**Status:** aberta / respondida."
+    conferir("o modelo traz a linha de status a trocar", antes in modelo_cru("estado.md"))
+    cru = modelo_cru("estado.md").replace(antes, "**Status:** aberta")
+    pr, _, _ = lido({"estado.md": cru})
+    conferir("o título com marcador não vira pergunta aberta", pr["estado"]["perguntas"] == [],
+             repr(pr["estado"]["perguntas"]))
+    conferir("nenhuma pergunta mostra o marcador",
+             not any("<" in p["texto"] for p in pr["estado"]["perguntas"]))
+
+
+def caso_marcador():
+    marca = produto.MARCADOR.search
+    conferir("<...> é marcador", marca("Branch: `<...>`") is not None)
+    conferir("frase em maiúscula entre <> é marcador", marca("## R-001 — <Título curto e imperativo>") is not None)
+    conferir("palavra em maiúscula entre <> sem espaço é marcador", marca("## R-002 — <Título>") is not None)
+    conferir("texto em minúscula com espaço entre <> é marcador", marca("# Feature: <título legível>") is not None)
+    conferir("código entre crases não é marcador", marca("use `<comum>` aqui") is None)
+    conferir("tipo genérico em crase não é marcador", marca("o tipo `Array<T>` aceita") is None)
+    conferir("tag de HTML em minúscula não é marcador", marca("o <div> da tela") is None)
+    conferir("tipo genérico sem crase não é marcador", marca("a lista é List<Pedido>") is None)
+    conferir("componente citado na frase não é marcador", marca("## R-003 — Usar o <Button>") is None)
+    conferir("tag de HTML com atributo não é marcador", marca('o <div class="x"> da tela') is None)
+    conferir("frase em crase com maiúscula não é marcador", marca("o `<Nome do sistema>` do código") is None)
+
+
+def caso_estado_funcionalidade():
+    arquivos = {"features/F-%s.md" % s: "# Feature: Item %s\n\n> status: %s\n\n## Contexto\n\nTexto.\n" % (s, st)
+                for s, st in (("a", "rascunho"), ("b", "pronta"), ("c", "em-implementacao"), ("d", "implementada"),
+                              ("e", "em implementação"))}
+    pr, limites, _ = lido(arquivos)
+    estados = {f["id"]: f["estado"] for f in pr["funcionalidades"]}
+    conferir("cada status do modelo vira a palavra do contrato", estados == {
+        "F-a": "rascunho", "F-b": "aprovado", "F-c": "em execução", "F-d": "concluído", "F-e": ""}, repr(estados))
+    conferir("status fora dos quatro vai a limites",
+             {"onde": "spec/features/F-e.md", "texto": "o status não está entre os quatro valores"} in limites,
+             repr(limites))
+    conferir("as funcionalidades passam no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_spec_ausente():
+    pr, limites, _ = lido(None)
+    conferir("sem spec, o produto sai vazio", pr["documentos"] == [] and pr["regras"] == [], repr(pr))
+    conferir("sem spec, o limite diz que não há pasta spec",
+             limites == [{"onde": "spec", "texto": "não há pasta spec neste projeto"}], repr(limites))
+    conferir("sem spec, o produto passa no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_spec_parcial():
+    pr, limites, _ = lido({"estado.md": PREENCHIDO["estado.md"]})
+    faltas = sorted(x["onde"] for x in limites)
+    conferir("o que falta da spec vai a limites",
+             faltas == ["spec/glossario.md", "spec/produto.md", "spec/regras.md"], repr(faltas))
+    conferir("o que existe da spec sai mesmo assim", pr["estado"]["direcao"] != "" and pr["regras"] == [])
+    conferir("a spec parcial passa no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_nao_le_texto():
+    arquivos = dict(PREENCHIDO)
+    arquivos["regras.md"] = b"\x00\x01\x02 binario"
+    pr, limites, _ = lido(arquivos)
+    conferir("arquivo binário não derruba a leitura, e vai a limites",
+             {"onde": "spec/regras.md", "texto": "o arquivo não é texto"} in limites, repr(limites))
+    conferir("arquivo binário não sai como regra", pr["regras"] == [])
+    conferir("o resto da spec sai", pr["glossario"] != [])
+    conferir("arquivo binário passa no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_pasta_no_lugar_do_arquivo():
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = os.path.join(tmp, "spec")
+        os.makedirs(os.path.join(spec, "regras.md"))
+        pr, limites = produto.ler(contrato.Lugar(tmp))
+    conferir("pasta no lugar do arquivo vai a limites",
+             {"onde": "spec/regras.md", "texto": "o arquivo não existe"} in limites, repr(limites))
+    conferir("pasta no lugar do arquivo passa no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_arquivo_de_fora():
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as fora:
+        spec = os.path.join(tmp, "spec")
+        os.makedirs(spec)
+        alvo = os.path.join(fora, "regras.md")
+        with open(alvo, "w", encoding="utf-8") as f:
+            f.write(PREENCHIDO["regras.md"])
+        os.symlink(alvo, os.path.join(spec, "regras.md"))
+        pr, limites = produto.ler(contrato.Lugar(tmp))
+        vaza = any(fora in "%s %s" % (x["onde"], x["texto"]) for x in limites)
+    conferir("link para fora da pasta não é lido, e vai a limites",
+             {"onde": "spec/regras.md", "texto": "o arquivo fica fora da pasta do projeto, e não é lido"} in limites,
+             repr(limites))
+    conferir("link para fora não traz regra", pr["regras"] == [])
+    conferir("o limite de link não mostra a pasta de fora", not vaza)
+
+
+for caso in (caso_preenchido, caso_modelo_cru, caso_pergunta_com_marcador, caso_marcador, caso_estado_funcionalidade,
+             caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo,
+             caso_arquivo_de_fora):
+    caso()
+
+print("painel-produto: %d passaram, %d falharam" % (TOTAL - len(FALHAS), len(FALHAS)))
+sys.exit(1 if FALHAS else 0)

@@ -436,7 +436,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - executor: mecanico
 - motivo_depende: a nona coluna do `--dados` nasce na T-3500
 
-### T-3504 — Ler a spec e o estado do projeto [pendente]
+### T-3504 — Ler a spec e o estado do projeto [concluida]
 - refs: AC-3509
 - depende: T-3501
 - escreve: instalador/painel/produto.py, tests/painel-produto.test.py
@@ -656,6 +656,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3502**, pelo `pleno`. Decidido: quando a pasta principal também não tem os planos, o painel fica nesta pasta e diz que as outras não foram olhadas; escolher entre elas seria adivinhar qual branch vale. O endereço do servidor sai sem porta, e fica vazio quando não dá para separar a senha com certeza. Achar o Lugar leva 35 ms neste repositório.
 - **T-3507**, pelo `pleno`. Decidido: de dois começos da mesma tarefa sem fim no meio, vale o último, que é o que está rodando; o primeiro continua no arquivo. O último estado visto são as próprias linhas do registro, sem segundo arquivo. Nome de agente ou de plano com cara de chave ou de frase é recusado. Medido com 90 planos e 1.800 tarefas: 37 ms na primeira leitura e 9 ms na segunda.
 - **T-3503**, pelo `mecanico`, sem decisão em aberto; a sessão da etapa corrigiu na revisão o resultado das tarefas, que se perdia quando o registro abre em negrito. Lidos os 82 planos deste repositório: 38 com as tarefas do validador e 44 só com o texto, sem perder nenhum. Com dois devs ou mais, a fundação soma uma faixa às da conta quando há tarefa dela (D3).
+- **T-3504**, pelo `mecanico`, em duas voltas, com ajustes da sessão da etapa. O executor lia só a primeira linha do contexto de uma funcionalidade e escondia a linha com um tipo ou componente entre `<>`; os dois casos foram corrigidos. A funcionalidade sai do cabeçalho do arquivo dela, com o estado nas palavras do contrato.
 
 ## NÃO CONFERIDO
 

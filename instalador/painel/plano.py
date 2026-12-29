@@ -31,7 +31,7 @@ def ler(caminho, arquivo, validador):
     if texto is None:
         texto = ""
     fora, bloco, tem_bloco = _fora_e_bloco(texto)
-    secoes = _secoes(texto)
+    secoes = separar(texto)
     if texto and not tem_bloco:
         limites.append({"onde": arquivo, "texto": "sem bloco de tarefas: o plano aparece só como texto"})
     cab = _cabecalho(fora, ident, secoes)
@@ -179,7 +179,7 @@ def _fora_e_bloco(texto):
     return fora, bloco, tem
 
 
-def _secoes(texto):
+def separar(texto):
     """Corta nos `## ` fora de cerca. A primeira parte, sem título, é o preâmbulo e fica de fora."""
     secoes, titulo, linhas, cerca = [], "", [], 0
     for linha in texto.split("\n"):
