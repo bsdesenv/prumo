@@ -407,6 +407,34 @@
    "grupo": "versionamento"
   },
   {
+   "origem": "pecas/hooks/aviso-painel",
+   "destino": "spec/_fontes/hooks/aviso-painel",
+   "sinal": "spec",
+   "grupo": "pecas/hooks/aviso-painel",
+   "core": true
+  },
+  {
+   "origem": "pecas/hooks/post-commit",
+   "destino": "spec/_fontes/hooks/post-commit",
+   "sinal": "spec",
+   "grupo": "pecas/hooks/post-commit",
+   "core": true
+  },
+  {
+   "origem": "pecas/hooks/post-rewrite",
+   "destino": "spec/_fontes/hooks/post-rewrite",
+   "sinal": "spec",
+   "grupo": "pecas/hooks/post-rewrite",
+   "core": true
+  },
+  {
+   "origem": "pecas/hooks/post-checkout",
+   "destino": "spec/_fontes/hooks/post-checkout",
+   "sinal": "spec",
+   "grupo": "pecas/hooks/post-checkout",
+   "core": true
+  },
+  {
    "origem": "pecas/memory/planos-em-docs-plans.md",
    "destino": "$MEM/planos-em-docs-plans.md",
    "sinal": "claude",
@@ -486,13 +514,6 @@
    "lacunas": []
   },
   {
-   "origem": "pecas/hooks/aviso-painel",
-   "destino": "spec/_fontes/hooks/aviso-painel",
-   "sinal": "spec",
-   "executavel": true,
-   "lacunas": []
-  },
-  {
    "origem": "pecas/hooks/frente-commit",
    "destino": "spec/_fontes/hooks/frente-commit",
    "sinal": "spec",
@@ -502,27 +523,6 @@
   {
    "origem": "pecas/hooks/frente-trailer",
    "destino": "spec/_fontes/hooks/frente-trailer",
-   "sinal": "spec",
-   "executavel": true,
-   "lacunas": []
-  },
-  {
-   "origem": "pecas/hooks/post-commit",
-   "destino": "spec/_fontes/hooks/post-commit",
-   "sinal": "spec",
-   "executavel": true,
-   "lacunas": []
-  },
-  {
-   "origem": "pecas/hooks/post-rewrite",
-   "destino": "spec/_fontes/hooks/post-rewrite",
-   "sinal": "spec",
-   "executavel": true,
-   "lacunas": []
-  },
-  {
-   "origem": "pecas/hooks/post-checkout",
-   "destino": "spec/_fontes/hooks/post-checkout",
    "sinal": "spec",
    "executavel": true,
    "lacunas": []

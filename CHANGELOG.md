@@ -6,11 +6,11 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## v1.12.0 (30/12/2026)
 
-- **Veja o que está acontecendo no projeto.** O `prumo painel` mostra o que está pronto, o que anda, o que falta e quem espera por quem, no terminal e num README só seu, dentro da pasta do git: nada vai para o projeto. Ele só busca no servidor quando você o roda. (plano 281226-2-o-painel-no-computador)
+- **Veja o que está acontecendo no projeto.** Rode `npx @bsdesenv/prumo painel` na pasta do projeto. Ele mostra o que está pronto, o que anda, o que falta e quem espera por quem, no terminal e num README só seu, dentro da pasta do git: nada vai para o projeto. Ele só busca no servidor quando você o roda. (plano 281226-2-o-painel-no-computador)
 
-- **É opcional.** Ele só liga quando você roda o comando, e `prumo painel --remover` desliga. (plano 281226-2-o-painel-no-computador)
+- **É opcional.** Ele só liga quando você roda o comando, e o mesmo comando com `--remover` desliga. (plano 281226-2-o-painel-no-computador)
 
-- **Para quem já usa:** depois do `atualizar --aplicar`, três ganchos do git, um gancho do Claude Code e um plugin do OpenCode passam a chamar o painel. Com o painel desligado, eles não fazem nada. (plano 281226-2-o-painel-no-computador)
+- **Para quem já usa:** depois do `atualizar --aplicar`, três ganchos do git, um gancho do Claude Code e um plugin do OpenCode passam a chamar o painel. Com o painel desligado, eles não fazem nada. Se você editou um desses três ganchos do git, ele fica como está, e o `atualizar` diz qual. (plano 281226-2-o-painel-no-computador)
 
 ## v1.11.0 (28/12/2026)
 

@@ -88,12 +88,20 @@ conferir("passo 6: toda copia de hoje tem entrada em pecas ou instancias"
 faltam = [e["origem"] for e in entradas if not os.path.exists(os.path.join(AQUI, e["origem"]))]
 conferir("toda origem existe no kit" + (f" (faltam {faltam})" if faltam else ""), not faltam)
 
-# A devolucao do git (D7): o post-checkout e o post-merge entram como spec, executaveis, em spec/_fontes/hooks.
-# O aviso-painel, que os ganchos chamam do lado deles, entra do mesmo jeito.
-DEVOLVEM = ("post-checkout", "post-merge", "aviso-painel")
-conferir("o post-checkout, o post-merge e o aviso-painel entram como spec e executaveis em spec/_fontes/hooks",
-         all(any(e["origem"] == f"pecas/hooks/{h}" and e["destino"] == f"spec/_fontes/hooks/{h}"
-                 and e["sinal"] == "spec" and e.get("executavel") is True for e in entradas) for h in DEVOLVEM))
+# A devolucao do git (D7) e os ganchos do painel, em spec/_fontes/hooks, com o sinal spec. Os que chamam o
+# aviso-painel, e ele, sao peca core, cada um no seu grupo: a versao nova chega a quem ja usa, e a copia editada
+# de um nao prende os outros. O post-merge, que nao os chama, segue instancia.
+DO_PAINEL = ("post-commit", "post-checkout", "post-rewrite", "aviso-painel")
+ganchos = {h: [e for e in pecas if e["origem"] == f"pecas/hooks/{h}" and e["destino"] == f"spec/_fontes/hooks/{h}"]
+           for h in DO_PAINEL}
+conferir("o post-commit, o post-checkout, o post-rewrite e o aviso-painel sao core, no sinal spec, cada um no seu "
+         "grupo, e executaveis",
+         all([(e["sinal"], e.get("core"), e["grupo"], e.get("opcional")) for e in es]
+             == [("spec", True, f"pecas/hooks/{h}", None)]
+             and os.access(os.path.join(AQUI, "pecas", "hooks", h), os.X_OK) for h, es in ganchos.items()))
+conferir("o post-merge entra como spec e executavel em spec/_fontes/hooks",
+         any(e["origem"] == "pecas/hooks/post-merge" and e["destino"] == "spec/_fontes/hooks/post-merge"
+             and e["sinal"] == "spec" and e.get("executavel") is True for e in instancias))
 
 conferir("toda instancia tem sinal claude, opencode, spec ou runtime",
          all(i["sinal"] in ("claude", "opencode", "spec", "runtime") for i in instancias))

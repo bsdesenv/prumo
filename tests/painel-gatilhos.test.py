@@ -2,9 +2,9 @@
 """Prova os ganchos do git que redesenham o painel, em projetos da banca e pelo git de verdade.
 
 Com o painel ligado, commit, troca de branch, merge e amend mudam o README; quebrado, parado, sem python3 ou
-desligado, o comando da pessoa sai igual; nenhum pedido se perde nem empilha processo; o teto encerra tudo; e a
-cópia mais velha que o kit para. Os caminhos têm espaço e acento. A cópia de um projeto é mudada para contar e
-segurar os desenhos.
+desligado, o comando da pessoa sai igual; nenhum pedido se perde nem empilha processo; o teto encerra tudo; a
+cópia mais velha que o kit para; e quem vem da 1.11.0 recebe os ganchos novos no atualizar. Os caminhos têm
+espaço e acento. A cópia de um projeto é mudada para contar e segurar os desenhos.
 Uso: python3 tests/painel-gatilhos.test.py
 """
 import contextlib
@@ -26,6 +26,7 @@ sys.path[:0] = [os.path.join(RAIZ, "tests", "painel")]
 sys.dont_write_bytecode = True
 import banca  # noqa: E402
 
+ANTES = "v1.11.0"  # a última versão em que os ganchos não chamavam o painel
 FALHAS = []
 TOTAL = 0
 P = banca.PLANO
@@ -473,6 +474,53 @@ def versao():
                  and not os.path.exists(os.path.join(painel.guarda, "erro.txt")))
 
 
+def atualizado():
+    """quem vem da 1.11.0: o gancho intacto é trocado e redesenha; o editado fica"""
+    nome = "o projeto da %s, atualizado" % ANTES
+    ganchos = ("post-commit", "post-checkout", "post-rewrite")
+    rels = {h: "spec/_fontes/hooks/" + h for h in ganchos}
+
+    def da_versao(h):
+        return subprocess.run(["git", "-C", RAIZ, "show", "%s:pecas/hooks/%s" % (ANTES, h)], check=True,
+                              capture_output=True, timeout=60).stdout.decode("utf-8")
+
+    for editado in ("", "post-commit"):
+        with projeto() as p:
+            de_antes = {h: da_versao(h) + ("# do projeto\n" if h == editado else "") for h in ganchos}
+            for h in ganchos:
+                p.escrever(rels[h], de_antes[h])
+            aviso = os.path.join(p.pasta, "spec", "_fontes", "hooks", "aviso-painel")
+            os.rename(aviso, os.path.join(p.maquina.raiz, "aviso-que-a-1.11.0-nao-tinha"))
+
+            def atualizar(*args):
+                return p.rodar(sys.executable, os.path.join(p.maquina.kit, "atualizar.py"), *args)
+
+            codigo, saida = atualizar("--aplicar")
+            agora = {h: p.ler(rels[h]) for h in ganchos}
+            novo = {h: ler(os.path.join(KIT, "pecas", "hooks", h)) for h in ganchos}
+            painel = Painel(p)
+
+            def redesenha(faz):
+                painel.quieto()
+                return painel.redesenhou(faz)
+
+            checkout = redesenha(lambda: p.git("switch", "-q", "-c", "outro"))
+            if editado:
+                frase = "--trocar %s troca" % rels[editado]
+                conferir(nome + ": o gancho editado fica, e a saída diz qual e como trocar",
+                         codigo == 1 and agora[editado] == de_antes[editado] and frase in saida, (codigo, saida))
+                conferir(nome + ": o editado não prende os outros",
+                         checkout and all(agora[h] == novo[h] for h in ganchos if h != editado), (saida, checkout))
+                continue
+            segunda = atualizar()
+            conferir(nome + ": os três ganchos são os do kit, e a segunda rodada não acha o que fazer",
+                     codigo == 0 and agora == novo and segunda[0] == 0, (codigo, saida, segunda))
+            commit = redesenha(painel.commit)
+            amend = redesenha(lambda: painel.commit("", "--amend"))
+            conferir(nome + ": commit, checkout e amend redesenham o README", commit and checkout and amend,
+                     (commit, checkout, amend))
+
+
 def rodar_o_grupo(grupo):
     try:
         grupo()
@@ -485,6 +533,6 @@ if __name__ == "__main__":
         tempfile.tempdir = os.path.realpath(caixa)
         KIT = clonar_o_kit(tempfile.tempdir)
         with ThreadPoolExecutor(4) as juntos:
-            list(juntos.map(rodar_o_grupo, (redesenho, pedidos, rebase, igual, teto, falha, versao)))
+            list(juntos.map(rodar_o_grupo, (redesenho, pedidos, rebase, igual, teto, falha, versao, atualizado)))
     print("painel-gatilhos: %d de %d" % (TOTAL - len(FALHAS), TOTAL))
     sys.exit(1 if FALHAS else 0)
