@@ -1,6 +1,6 @@
 # O painel no computador, em todos os cenários
 
-> 28/12/2026 · kit `prumo` · arquivo vivo · status: aprovado em 28/12/2026 · devs: 1 ·
+> 28/12/2026 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Executa a entrega 1 do desenho [251226-2](251226-2-o-painel-no-readme.md): o porquê, as telas e as decisões P1 a P18 estão lá.
 > Lema: o plano dita, o painel lê; e o que ele não sabe, ele diz.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -682,13 +682,17 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
 - **CI** no 78f65a6: as três máquinas verdes, 198 testes em cada uma. No 3b78d69 caiu um caso do `painel-fatos.test.py`, que comparava a hora como texto e só passava no fuso de Brasília.
+- **T-3518**, reaberta em 30/12/2026: na extensão, a sessão abriu o pedido com frase própria, e nada se anotou. A D7 mudou: vale o único `T-NNN` da primeira linha do pedido ou, sem um só, o do título; agente que só lê conta apenas com a linha exata `Tarefa: T-NNN`.
+- **T-3514 e T-3519**, reabertas em 30/12/2026 pelo juiz da versão: os ganchos registrados como instância não chegavam a quem atualiza da 1.11.0. Os quatro passaram a peça do kit; o editado fica, e o `atualizar` diz qual.
 
 ## NÃO CONFERIDO
 
-| Item | Destino | Prova que fecha |
-|---|---|---|
-| A prévia do VS Code se redesenha sozinha com o README dentro de `.git/prumo` | T-3514 | o dono abre o arquivo, commita, e a prévia muda sem ele tocar nela. Se não mudar, o README vai para outra pasta: é uma linha no Lugar (D4) |
-| A extensão do VS Code do Claude Code solta o gatilho da entrega a um agente. O do fim da resposta já se provou por ela em 30/12/2026 | T-3520 | uma tarefa entregue pela extensão, com o pedido aberto pela linha `Tarefa: T-NNN`, aparece no `agora`. Na prova de 30/12, a sessão abriu o pedido com frase própria, e o painel não anota essa forma |
+Nada em aberto.
+
+Conferido:
+- A prévia do VS Code se redesenha sozinha com o README dentro de `.git/prumo`: o dono viu na tela, em 30/12/2026, com duas tarefas andando.
+- A extensão do VS Code solta os dois gatilhos: na mesma prova, a T-003 e a T-004 entregues por ela entraram no registro com o `mecanico`.
+- O macOS: as três máquinas do CI verdes no 78f65a6.
 
 ## Conferência
 
