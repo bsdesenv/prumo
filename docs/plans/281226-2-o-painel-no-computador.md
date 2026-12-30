@@ -13,7 +13,7 @@ Quem conduz agentes hoje lê o estado do trabalho em cinco lugares: o plano, a s
 
 Este plano leva o protótipo a peça do kit, com os cenários cobertos por teste. Não sobe nada a servidor nenhum: a entrega 2 tem plano próprio.
 
-O protótipo está em [281226-2-o-painel-no-computador/prototipo](281226-2-o-painel-no-computador/prototipo/), sai da pasta no fecho (T-3520) e fica no histórico do git:
+O protótipo saiu da pasta no fecho (T-3520) e fica no histórico do git, em `docs/plans/281226-2-o-painel-no-computador/prototipo/` do commit 77bc57c:
 
 - `leitor.py`: lê um projeto e devolve o objeto. Provado contra o validador em 75 de 75 planos deste repositório.
 - `gerar.py`: desenha o README, as telas e os SVG a partir do objeto. Aprovado pelo dono em 25/12/2026, no claro, no escuro e no celular.
@@ -635,7 +635,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - decidir: pergunta: onde a seção entra na DOCUMENTACAO: um capítulo próprio | dentro do capítulo dos comandos
 - motivo_depende: a documentação descreve a instalação, os gatilhos e o comando como ficaram
 
-### T-3520 — O fecho: o protótipo sai, e a trava é a mesma [pendente]
+### T-3520 — O fecho: o protótipo sai, e a trava é a mesma [concluida]
 - refs: AC-3523
 - depende: T-3516, T-3517
 - escreve: docs/plans/281226-2-o-painel-no-computador/
@@ -677,6 +677,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3517**, pelo `pleno`. Decidido: um capítulo próprio na DOCUMENTACAO, o 8B, logo depois do fluxo de trabalho; quem quer ver o andamento não o procuraria no capítulo do instalador, e nada se renumera. O teste lê as telas e as opções do código e as doze situações do desenho, e reprova a falta de cada uma. Cada limite escrito foi conferido no código ou nesta seção. A documentação não promete que a prévia do VS Code muda sozinha, porque isso segue em NÃO CONFERIDO. Pendência do lançamento: os comandos citam `@1.11.0`, que não tem o painel; o commit de versão troca o número antes de isto chegar à `main`.
 - **Python 3.8**, em 29/12/2026, no 9df9539: os 17 testes do painel e 3 vizinhos passam no 3.8.20, no Linux.
 - **Correção depois da etapa 9**, pelo `pleno`. Num projeto novo, o que a spec ainda não tem saía em "Não deu para ler", como se fosse falha; agora a tela Produto diz o que falta e como ter, e só o que existe e não abre fica lá. O redesenho encerrado pelo teto deixava uma pasta vazia no `/tmp`; a pasta agora só existe durante a leitura de um plano de outro branch.
+- **T-3520**, pela sessão, sem decisão em aberto: o protótipo saiu, e nada do produto aponta para ele.
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
 
