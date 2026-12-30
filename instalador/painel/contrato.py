@@ -174,7 +174,7 @@ FORMATO = {
     "projeto": {
         "nome": str, "branch": str, "kit": str,
         "lugar": {parte: Um(*LUGARES) for parte in PARTES},
-        "servidor": str,          # o servidor dos planos, sem usuário nem senha; "" quando não há
+        "servidor": str,          # o endereço do servidor dos planos, sem usuário nem senha, ou o nome dele; "" quando não há
         "buscadoEm": HORA,        # a última busca que deu certo
         "outraPasta": bool,       # os planos foram lidos da pasta principal do projeto
     },

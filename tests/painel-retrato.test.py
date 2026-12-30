@@ -302,9 +302,91 @@ def caso_quem_espera():
             "conferir": ("Catálogo de fotos", "A foto no celular", "Ana", True)}, espera)
 
 
+def caso_montagem():
+    """Do recado MONTAGEM, para a tarefa afetada: a primeira que ele cita e não está pronta."""
+    with projeto() as p:
+        def paradas(texto, prontas=0):
+            p.plano(P, titulo="Catálogo de fotos", tarefas=5, prontas=prontas,
+                    comunicados=RECADO % ("", "1000", "loja.1", " → todas", texto))
+            return [x["id"] for x in um(ler(p), P)["tarefas"] if x["estado"] == "parada"]
+        for texto, prontas in (("MONTAGEM nova: a T-003 pede o arquivo da T-005", 0),
+                               ("MONTAGEM nova: a T-001 não entrega o que a T-003 pede · docs/x.md:1 · T-005", 1)):
+            achadas = paradas(texto, prontas)
+            conferir("o recado “%s” para só a T-003" % texto, achadas == ["T-003"], achadas)
+
+
+ORIENTACAO = "\n## Orientação por frente\n\n" + "".join(
+    "### Frente %d\n\nobjetivo: fazer a parte\nda fundação: a T-001\ncuidado: -\n\n" % n for n in (1, 2))
+
+
+def caso_desta_maquina():
+    """A frente assumida neste computador é dele, também quando o nome no plano não é o do git."""
+    segundo, rel = "281228-segundo", "docs/plans/%s.md" % E
+    with banca.Maquina() as m:
+        p = m.projeto("loja")
+        p.plano(E, titulo="Catálogo da equipe", devs=2, tarefas=5, comunicados=ORIENTACAO)
+        p.integracao("desenv")  # o assumir não envia para a main
+        p.trabalhar(E, "T-001", enviar=True, frente=0)
+        p.git("push", "-q", "origin", "HEAD:desenv")
+        beto = m.outra("Beto").clonar(p)
+        codigo, saida = beto.rodar("sh", "spec/_fontes/frentes.sh", "assumir", E + ".2")
+        assert codigo == 0, saida[-600:]
+        p.git("fetch", "-q", "origin")
+        p.git("merge", "-q", "--ff-only", "origin/desenv")
+        p.git("config", "user.name", "Ana Souza")
+        codigo, saida = p.rodar("sh", "spec/_fontes/frentes.sh", "assumir", E + ".1", "--nome", "Ana")
+        assert codigo == 0, saida[-600:]
+        registro = os.path.join(p.pasta, p.git("rev-parse", "--git-path", "prumo-frente"))
+        # depois dos assumir: com dois planos em execução, o validador recusa o envio do nome
+        p.plano(segundo, titulo="Segundo", devs=2, tarefas=5, nomes=("Ana", "Beto"), primeira=11)
+
+        def longe():
+            return sorted((x["plano"], x["frente"], x["quem"]) for x in ler(p)["longe"])
+
+        de_beto = [(E, 2, "Beto"), (segundo, 2, "Beto")]
+        with na(m):
+            conferir("a frente assumida com --nome não está em outro computador, nem as do mesmo nome",
+                     longe() == de_beto, longe())
+
+            p.git("worktree", "add", "-q", "-b", "outra", p.pasta + "-outra")
+            outra = banca.Projeto(m, p.pasta + "-outra", "junto", p.servidor)
+            codigo, saida = outra.rodar("sh", "spec/_fontes/frentes.sh", "frente", E, "1", "--nome", "Ana")
+            assert codigo == 0, saida[-600:]
+            os.remove(registro)
+            conferir("o registro de outra pasta de trabalho deste computador também vale", longe() == de_beto, longe())
+
+            texto = p.ler(rel)
+            p.escrever(rel, texto.replace("dev_1: Ana", "dev_1: Carla"))
+            conferir("a frente que passou a outra pessoa não é desta máquina",
+                     (E, 1, "Carla") in longe() and (segundo, 1, "Ana") in longe(), longe())
+            p.escrever(rel, texto)
+
+            p.git("worktree", "remove", "--force", outra.pasta)
+            conferir("sem registro, o nome que não é o do git continua de fora",
+                     longe() == sorted(de_beto + [(E, 1, "Ana"), (segundo, 1, "Ana")]), longe())
+            fatos.anotar(achar(p.pasta), "comeca", "T-002", E, "mecanico")
+            r = ler(p)
+            conferir("a faixa com tarefa andando aqui não está em outro computador",
+                     "Ana está na T-002" in frases.agora(r)
+                     and longe() == sorted(de_beto + [(segundo, 1, "Ana")]), (frases.agora(r), longe()))
+
+
+def caso_servidor_sem_endereco():
+    """O servidor que é uma pasta ou um file:// não mostra endereço, e o painel não diz que não há servidor."""
+    with projeto() as p:
+        for url in (p.servidor, "file://" + p.servidor):
+            p.git("remote", "set-url", "origin", url)
+            r = ler(p)
+            linhas = frases.rodape(r)
+            conferir("com o servidor em %s, o rodapé não diz que não há" % url.partition(p.servidor)[0],
+                     any("busca no servidor" in x for x in linhas) and not any("Sem servidor" in x for x in linhas)
+                     and p.servidor not in json.dumps(r["projeto"]), (linhas, r["projeto"]["servidor"]))
+
+
 if __name__ == "__main__":
     for caso in (caso_cenarios, caso_sem_sinal, caso_ordem, caso_hora_das_fontes, caso_de_um_para_dois, caso_guardado,
-                 caso_nao_leu, caso_validador_lento, caso_outro_plano, caso_quem_espera):
+                 caso_nao_leu, caso_validador_lento, caso_outro_plano, caso_quem_espera, caso_montagem,
+                 caso_desta_maquina, caso_servidor_sem_endereco):
         caso()
     print("%d caso(s), %d falha(s)" % (TOTAL, len(FALHAS)))
     sys.exit(1 if FALHAS else 0)

@@ -159,6 +159,20 @@ def longe(item):
     return "O que está em andamento no computador de %s não se vê daqui%s." % (item["quem"], ultimo)
 
 
+def um_por_pessoa(itens):
+    """Para a tela Agora, que não separa por plano: um item do retrato["longe"] por pessoa, o do envio mais novo."""
+    def instante(item):
+        d = _data(item["ultimo"])
+        return d.astimezone().timestamp() if d else 0
+
+    pessoas = {}
+    for x in itens:
+        antes = pessoas.get(x["quem"].casefold())
+        if not antes or instante(x) > instante(antes):
+            pessoas[x["quem"].casefold()] = x
+    return list(pessoas.values())
+
+
 def valor(v):
     return "<0,01" if 0 < v < 0.005 else ("%.2f" % v).replace(".", ",")
 

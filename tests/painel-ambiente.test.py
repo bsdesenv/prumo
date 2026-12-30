@@ -288,8 +288,8 @@ with banca.Maquina() as m:
              "context7 está declarado e desligado" in dito and "novo está declarado, e o projeto não o liga" in dito
              and [x["ligado"] for x in de(amb, "mcp", nome="context7")] == [False]
              and [x["ligado"] for x in de(amb, "mcp", nome="novo")] == [None], dito)
-    conferir("o extra gravado diz ligado ou desligado",
-             [de(amb, "extras", chave=c)[0]["ligado"] for c in ("custo", "rodape", "release")] == [True, False, None])
+    conferir("o extra gravado diz ligado ou desligado, e o que não foi gravado se vê pelo que há no projeto",
+             [de(amb, "extras", chave=c)[0]["ligado"] for c in ("custo", "rodape", "release")] == [True, False, False])
     conferir("o plugin, a conferência e o gancho do git que o projeto somou aparecem",
              de(amb, "ganchos", nome="meu.js", doKit=False)
              and [g for g in amb["git"]["ganchos"] if g["nome"] == "pre-commit.d/10-lint"]
@@ -319,6 +319,28 @@ with banca.Maquina() as m:
     amb, limites = ler("sem git", p, git=False)
     conferir("sem git, não se sabe se estão ligados",
              amb["git"]["ligados"] is None and [x for x in limites if x["onde"] == "Ganchos do git"], limites)
+
+    # Instalado sem perguntas, o kit.json não grava os extras: o que há no projeto diz quais estão ligados
+    p = m.projeto("sem-perguntas", remoto=False)
+    conferir("a instalação sem perguntas não grava os extras",
+             "opcionais" not in json.loads(p.ler("spec/_fontes/kit.json")))
+    amb, _ = ler("sem perguntas", p)
+    ligados = {x["chave"]: x["ligado"] for x in amb["extras"]}
+    conferir("cada extra diz ligado ou desligado",
+             ligados == dict({c: False for c in CATALOGO["extras"]}, custo=True, rodape=True), ligados)
+    md, no_terminal = na_tela(p, amb, kit="1.11.0")
+    conferir("e a tela não repete que não se sabe",
+             "custo: ligado" in no_terminal and "commits: desligado" in no_terminal
+             and "custo ligado" in " ".join(md.replace("|", " ").split()), (md[:1500], no_terminal[:1500]))
+    p.escrever("spec/_fontes/verificar-entrega.sh", "#!/bin/sh\n")
+    amb, _ = ler("conferência posta depois", p)
+    conferir("a peça que o assistente põe depois conta como ligada",
+             de(amb, "extras", chave="verificar-entrega")[0]["ligado"] is True, amb["extras"])
+    for chave, rels in CATALOGO["pecas_dos_extras"].items():
+        destinos = {x["destino"] for x in MANIFESTO["pecas"] + MANIFESTO["instancias"] if x.get("opcional") == chave}
+        conferir("as peças que mostram o extra %s são as que o kit instala por ele" % chave,
+                 set(rels) <= destinos or chave == "release" and not destinos, (rels, sorted(destinos)))
+    conferir("todo extra tem peça que o mostra", set(CATALOGO["pecas_dos_extras"]) == set(CATALOGO["extras"]))
 
     # Entrada ruim
     p = m.projeto("ruim", remoto=False)

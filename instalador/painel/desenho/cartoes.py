@@ -73,9 +73,11 @@ def juntar(nomes, maximo, tam, antes="", mono=False):
 
 
 def atual(retrato):
-    """O plano que os números e os cartões mostram: o primeiro em execução ou, sem ele, o primeiro aprovado; None
-    quando não há nenhum dos dois."""
-    return next((p for estado in ("em execução", "aprovado") for p in retrato["planos"] if p["estado"] == estado), None)
+    """O plano que os números e os cartões mostram: o que tem tarefa andando agora, o primeiro em execução ou o primeiro
+    aprovado, nesta ordem; None quando não há nenhum em execução nem aprovado."""
+    andando = {a["plano"] for a in retrato["agora"]}
+    abertos = [p for p in retrato["planos"] if p["estado"] in ("em execução", "aprovado")]
+    return min(abertos, key=lambda p: (p["id"] not in andando, p["estado"] != "em execução"), default=None)
 
 
 def ao_vivo(plano, retrato):
@@ -323,7 +325,7 @@ def _fio(s, y, largura, tarefas, agora):
                 s.texto(x, y + 3.8, "!", 11, 700, "inv", mono=True, ancora="middle")
 
 
-def _cartao(s, plano, c, retrato, largura, sobe, base):
+def _cartao(s, c, largura, sobe, base):
     """Escreve um cartão. `sobe` tira a linha do rótulo quando nenhuma faixa do plano o tem; `base` é o risco que
     separa o último acontecimento, igual em todos os cartões."""
     faixa, tarefas, agora = c["faixa"], c["tarefas"], c["agora"]
@@ -396,7 +398,7 @@ def faixas(plano, retrato):
         else:
             s = traco.Svg(CARTAO, alto)
             s.rect(1, 1, CARTAO - 2, alto - 2, "moldura", 12)
-        alt = _cartao(s, plano, c, retrato, largura, sobe, base)
+        alt = _cartao(s, c, largura, sobe, base)
         if uma:
             s.p.append("</g>")
         saida.append(s.desenho("cartao" if uma else "cartao-%d" % (i + 1), alt))

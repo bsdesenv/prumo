@@ -123,6 +123,16 @@
     "verificar-entrega": "conferência da entrega",
     "navegador": "navegador"
   },
+  "pecas_dos_extras": {
+    "custo": [".claude/medir-consumo.py"],
+    "rodape": [".claude/statusline.py"],
+    "release": ["spec/_fontes/hooks/pre-push"],
+    "verificar-comentarios": ["spec/_fontes/verificar-comentarios.sh"],
+    "verificar-documentacao": ["spec/_fontes/verificar-documentacao.sh"],
+    "verificar-template": ["spec/_fontes/verificar-template.sh"],
+    "verificar-entrega": ["spec/_fontes/verificar-entrega.sh"],
+    "navegador": [".claude/agents/navegador.md", ".opencode/agents/navegador.md"]
+  },
   "protegidos": [
     "**/vendor/**", "**/node_modules/**", ".env", "**/.env*", "**/*.env", "**/storage/**", "**/bootstrap/cache/**",
     "**/database/seeders/**", "**/database/factories/**", "**/package-lock.json", "**/yarn.lock",

@@ -675,8 +675,9 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **O portão da etapa 8** saiu vermelho duas vezes, cada uma num teste vizinho (`instalar-linguagem` e `instalar-equipe`). A causa é anterior a este plano: o `instalar-perguntas.test.py` gravava por um instante no `instalador/perguntas.py` do próprio kit, a versão que o `git describe` dá virava `-dirty`, e quem estava entre um `instalar` e o seguinte deixava de estar em dia. Reproduzido no 637a636. A mutação agora é só na memória, e um caso cobra que o arquivo do kit não muda.
 - **T-3516**, pelo `pleno`, com ajustes da sessão da etapa. As doze linhas da tabela viraram 17 casos, 8 ao mesmo tempo, com um `npm pack` só: 32 s aqui, 41 s em 4 núcleos, e verde também no Python 3.8. As 24 mutações, em cópias, reprovaram. Os casos acharam três defeitos, corrigidos na origem: o cartão do recado cortava o número, que é o que se diz ao assistente, e nunca mostrava a hora; a tela Frentes dizia que a Fundação conduz o plano, como se fosse pessoa; e, no terminal, o papel sem modelo escolhido saía em branco. O texto antes da primeira seção de um plano saía como "Sem título" e passou a "O começo do arquivo".
 - **T-3517**, pelo `pleno`. Decidido: um capítulo próprio na DOCUMENTACAO, o 8B, logo depois do fluxo de trabalho; quem quer ver o andamento não o procuraria no capítulo do instalador, e nada se renumera. O teste lê as telas e as opções do código e as doze situações do desenho, e reprova a falta de cada uma. Cada limite escrito foi conferido no código ou nesta seção. A documentação não promete que a prévia do VS Code muda sozinha, porque isso segue em NÃO CONFERIDO. Pendência do lançamento: os comandos citam `@1.11.0`, que não tem o painel; o commit de versão troca o número antes de isto chegar à `main`.
-- **Python 3.8**, em 29/12/2026, no 9df9539: os 17 testes do painel e 3 vizinhos passam no 3.8.20, no Linux.
+- **Python 3.8**, em 29/12/2026, no 9df9539: os 17 testes do painel e 3 vizinhos passam no 3.8.20, no Linux; no 0822dc2, a suíte inteira do kit, 197 de 197.
 - **Correção depois da etapa 9**, pelo `pleno`. Num projeto novo, o que a spec ainda não tem saía em "Não deu para ler", como se fosse falha; agora a tela Produto diz o que falta e como ter, e só o que existe e não abre fica lá. O redesenho encerrado pelo teto deixava uma pasta vazia no `/tmp`; a pasta agora só existe durante a leitura de um plano de outro branch.
+- **Correção da revisão final**, pelo `pleno` e pela sessão. A tela Agora tem uma linha por pessoa, com o envio mais novo; a frente que esta máquina assumiu com outro nome é da própria pessoa; o servidor sem endereço para mostrar não vira "Sem servidor"; o extra que a instalação não anota se vê pela peça dele; o recado `MONTAGEM` para só a tarefa afetada; e o topo mostra o plano que está andando. Cada um tem caso que reprova no código de antes. Limite: o nome escrito à mão no plano, diferente do nome do git e sem o `assumir`, continua a parecer de outra pessoa.
 - **T-3520**, pela sessão, sem decisão em aberto: o protótipo saiu, e nada do produto aponta para ele.
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
@@ -686,7 +687,7 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 | Item | Destino | Prova que fecha |
 |---|---|---|
 | A prévia do VS Code se redesenha sozinha com o README dentro de `.git/prumo` | T-3514 | o dono abre o arquivo, commita, e a prévia muda sem ele tocar nela. Se não mudar, o README vai para outra pasta: é uma linha no Lugar (D4) |
-| O macOS, e o kit inteiro no Python 3.8 | T-3516 | as rodadas do CI |
+| O macOS | T-3516 | as rodadas do CI |
 | A extensão do VS Code do Claude Code solta os dois gatilhos, como o terminal já soltou na T-3518 | T-3520 | o dono entrega uma tarefa pela extensão num projeto com o painel ligado, e ela aparece no `agora` |
 
 ## Conferência
@@ -709,6 +710,12 @@ Depois da etapa 7, em 29/12/2026, sobre o código da T-3500, da T-3514 e da T-35
 
 Aceitos: os 2 CORRIGE, com caso de teste, e a frase larga demais no `git.py`.
 Fora do plano, para o kit: o `python3 -` do `post-commit`, anterior ao painel, roda sem `-I` e importa módulo da pasta do projeto quando o `PYTHONPATH` da pessoa aponta para ela.
+
+Revisão final, em 29/12/2026, sobre a entrega inteira, no 0822dc2:
+
+- coerência e execução · juiz-forte · 0 BLOQUEIA, 2 CORRIGE, 4 NOTA. As verificações dos 25 AC passam.
+
+Aceitos: os 6, corrigidos com caso de teste, fora o parâmetro sem uso, que só saiu.
 
 ## Aprovação
 

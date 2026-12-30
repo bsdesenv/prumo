@@ -200,7 +200,7 @@ def _nome_da_tarefa(f, plano, t, recuo=2):
 def _agora(f, plano):
     r = f.r
     f.par(frases.agora(r), cor="destaque")
-    for item in r["longe"]:
+    for item in frases.um_por_pessoa(r["longe"]):
         f.par(frases.longe(item), cor="fraco")
     andando = {a["plano"] for a in r["agora"]}
     mostrados = [p for p in frases.abertos(r) if p["estado"] == "em execução" or p["id"] in andando]

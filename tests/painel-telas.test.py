@@ -16,7 +16,7 @@ from urllib.parse import unquote
 RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, RAIZ)
 sys.dont_write_bytecode = True
-from instalador.painel import contrato, frases  # noqa: E402
+from instalador.painel import contrato, frases, terminal  # noqa: E402
 from instalador.painel.desenho import cartoes, letras, telas, tempo  # noqa: E402
 
 FALHAS = []
@@ -232,6 +232,17 @@ conferir("a tela Agora diz quem faz o quê e quem espera por quem",
          any(primeira in a for a in alternativos(agora)) and "Ana está na T-104" in primeira
          and "esperam por Ana" in primeira and frases.longe(r["longe"][0]) in lido
          and all(frases.espera(e) in lido and e["dizer"] in lido for e in r["espera"]))
+
+# Com dois planos abertos divididos com a mesma pessoa, a tela Agora fala dela uma vez, com o envio mais novo
+dois = exemplo()
+beto = dois["longe"][0]
+horas = ("2026-12-10T09:00:00-03:00", "2026-12-17T18:00:00-03:00", "")
+dois["longe"] = [dict(beto, plano="p%d" % i, ultimo=hora) for i, hora in enumerate(horas)]
+for tela in (visivel(telas.desenhar(dois)["README.md"]), terminal.tela("agora", dois, 120)):
+    junto = " ".join(tela.split())
+    conferir("a tela Agora diz uma vez que o computador de cada pessoa não se vê daqui, com o envio mais novo",
+             junto.count("no computador de %s não se vê daqui" % beto["quem"]) == 1
+             and "o último envio é de 17 dez, " in junto, junto)
 
 # As mensagens
 mensagens = visivel(saida["telas/mensagens.md"])

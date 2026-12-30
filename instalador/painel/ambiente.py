@@ -218,11 +218,13 @@ class _Leitura:
                                      for a in contrato.ASSISTENTES]
 
     def extras(self):
+        """O que o kit.json diz; do extra que ele não grava, como o da instalação sem perguntas, vale a peça que o
+        kit instala por ele estar ou não no projeto."""
         gravados = _dic(self.kit.get("opcionais"))
-        conhecidos = self.catalogo["extras"]
+        conhecidos, pecas = self.catalogo["extras"], self.catalogo["pecas_dos_extras"]
         if self.kit:
-            self.saida["extras"] = [{"chave": c, "nome": n,
-                                     "ligado": gravados[c] if isinstance(gravados.get(c), bool) else None}
+            self.saida["extras"] = [{"chave": c, "nome": n, "ligado": gravados[c] if isinstance(gravados.get(c), bool)
+                                     else any(self.existe(rel) for rel in pecas[c])}
                                     for c, n in conhecidos.items()]
         if set(gravados) - set(conhecidos):
             self.limite("spec/_fontes/kit.json", "há um extra que este painel não conhece")

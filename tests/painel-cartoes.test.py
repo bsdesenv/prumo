@@ -253,6 +253,19 @@ def mutante(tmp, nome, arquivo, trecho, troca):
     return tuple(importlib.import_module("%s.desenho.%s" % (nome, m)) for m in ("cartoes", "grafo"))
 
 
+# O plano do topo
+def do_topo(*planos, agora=""):
+    achado = cartoes.atual({"planos": [{"id": i, "estado": e} for i, e in planos],
+                            "agora": [{"plano": agora}] if agora else []})
+    return achado and achado["id"]
+
+
+um, dois, espera = ("um", "em execução"), ("dois", "em execução"), ("espera", "aprovado")
+conferir("o topo mostra o plano que tem tarefa andando", do_topo(um, dois, agora="dois") == "dois")
+conferir("sem tarefa andando, o primeiro em execução, e depois o aprovado",
+         (do_topo(espera, um, dois), do_topo(espera), do_topo(("x", "concluído"), agora="x")) == ("um", "espera", None))
+
+
 # As versões erradas são reprovadas
 tmp = tempfile.mkdtemp(prefix="cartoes-mutante-")
 sys.path.append(tmp)

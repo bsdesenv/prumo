@@ -267,7 +267,7 @@ def _agora(pag):
     plano = cartoes.atual(r)
     pag.poe(pag.imagens([cartoes.cabecalho(r)], _pagina_do_plano(plano) if plano else "planos"))
     pag.poe(pag.imagens(cartoes.numeros(r)))
-    pag.poe(*[texto.m(frases.longe(x)) for x in r["longe"]])
+    pag.poe(*[texto.m(frases.longe(x)) for x in frases.um_por_pessoa(r["longe"])])
     _quem_espera(pag)
     if plano:
         pag.poe("## %s agora" % texto.m(contrato.nome_da_faixa(plano["frentes"][0]))

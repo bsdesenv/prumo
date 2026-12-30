@@ -4,6 +4,7 @@ Um fato é "comeca" (a tarefa foi entregue a um agente) ou "muda" (a leitura viu
 cresce. O "muda" sem `quando` é o estado visto pela primeira vez: serve para comparar, e não diz hora nenhuma.
 Nenhum campo aceita texto livre, e nada aqui lança: o que não se pôde gravar ou ler fica de fora.
 """
+import glob
 import json
 import os
 import re
@@ -82,6 +83,26 @@ def ler(lugar):
         if _vale(fato):
             fatos.append(fato)
     return fatos
+
+
+def assumidas(lugar):
+    """{(plano, frente, nome sem caixa)} das frentes que as pastas de trabalho deste computador têm registradas pelo
+    frentes.sh; a frente é None no plano de um dev. O registro que não se lê fica de fora."""
+    achadas = set()
+    if not lugar.comum:
+        return achadas
+    comum = glob.escape(lugar.comum)
+    for padrao in (("prumo-frente",), ("worktrees", "*", "prumo-frente")):
+        for arquivo in glob.glob(os.path.join(comum, *padrao)):
+            try:
+                with open(arquivo, encoding="utf-8") as f:
+                    campos = dict(re.findall(r"(?m)^(\w+):[ \t]*(.*?)[ \t\r]*$", f.read()))
+            except (OSError, ValueError):
+                continue
+            plano = os.path.splitext(os.path.basename(campos.get("plano", "")))[0]
+            n = campos.get("frente", "")[len(plano) + 1:]
+            achadas.add((plano, int(n) if n.isdigit() else None, campos.get("dev", "").casefold()))
+    return achadas
 
 
 def _salvo(lugar, arquivo):

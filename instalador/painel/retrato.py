@@ -370,15 +370,16 @@ def _recados(valem, planos, autores, limites):
 
 
 def _parar(planos, mensagens):
-    """O recado MONTAGEM em aberto para as tarefas do plano que ele cita. Devolve {(plano, tarefa): recado}."""
+    """O recado MONTAGEM em aberto para a tarefa afetada: a primeira do plano que ele cita e não está pronta. As
+    outras que ele cita são o motivo. Devolve {(plano, tarefa): recado}."""
     paradas = {}
     for m in reversed(mensagens):
         if m["estado"] != "fechada" and RE_MONTAGEM.match(m["texto"]):
-            citadas = set(fatos.TAREFA.findall(m["texto"]))
-            for t in planos[m["plano"]]["tarefas"]:
-                if t["id"] in citadas and t["estado"] != "concluida":
-                    t.update(estado="parada", motivoParada=m["texto"])
-                    paradas.setdefault((m["plano"], t["id"]), m)
+            abertas = {t["id"]: t for t in planos[m["plano"]]["tarefas"] if t["estado"] != "concluida"}
+            afetada = next((abertas[i] for i in fatos.TAREFA.findall(m["texto"]) if i in abertas), None)
+            if afetada:
+                afetada.update(estado="parada", motivoParada=m["texto"])
+                paradas.setdefault((m["plano"], afetada["id"]), m)
     return paradas
 
 
@@ -398,16 +399,23 @@ def _fechar_planos(planos, git, horas):
 
 # ---------------- quem espera, quem está longe e o que aconteceu ----------------
 
-def _longe(planos, git, mensagens, eu):
-    """As faixas abertas de outra pessoa: o que ela faz agora não se vê daqui, só o que ela enviou."""
+def _longe(planos, git, mensagens, eu, assumidas, agora):
+    """As faixas abertas de outra pessoa: o que ela faz agora não se vê daqui, só o que ela enviou.
+
+    Desta máquina são o nome do git e o que o plano dá a uma frente registrada aqui com ele. A faixa com tarefa
+    andando aqui também não está longe."""
+    nomes = [eu] + [f["pessoa"] for p in planos for f in p["frentes"]
+                    if (p["id"], f["n"], f["pessoa"].casefold()) in assumidas]
+    meus = {n.casefold() for n in nomes if n}
+    aqui = {(a["plano"], a["frente"]) for a in agora}
     faixas = []
     for p in planos:
-        if p["estado"] not in contrato.ABERTOS or not eu:
+        if p["estado"] not in contrato.ABERTOS or not meus:
             continue
         for faixa in p["frentes"]:
             nome = faixa["pessoa"]
             falta = any(t["frente"] == faixa["n"] and t["estado"] != "concluida" for t in p["tarefas"])
-            if not nome or nome.casefold() == eu.casefold() or not falta:
+            if not nome or nome.casefold() in meus or (p["id"], faixa["n"]) in aqui or not falta:
                 continue
             sinais = [x["quando"] for x in git["commits"] + git["mudancas"]
                       if x["plano"] == p["id"] and x["pessoa"] == nome]
@@ -553,16 +561,17 @@ def ler(lugar, quando=None):
     do_ambiente, faltas_do_ambiente = ambiente.ler(lugar)
     do_ambiente["consumo"], faltas_do_consumo = consumo.guardado(lugar)
     repo = lugar.repo_de("planos")
+    agora = fatos.agora(lista, registro, _mudados(lugar.projeto, limites), retrato["lidoEm"])
     retrato["pessoa"] = eu
     retrato["projeto"] = {
         "nome": lugar.nome, "kit": lugar.kit, "lugar": dict(lugar.onde),
         "branch": (lugar.projeto and lugar.projeto.rodar("symbolic-ref", "--short", "-q", "HEAD")) or "",
-        "servidor": repo.servidor if repo else "", "buscadoEm": git["buscado"],
+        # o nome do remoto quando o endereço não se mostra (uma pasta, um file://): vazio é não haver servidor
+        "servidor": (repo.servidor or repo.remoto) if repo else "", "buscadoEm": git["buscado"],
         "outraPasta": lugar.principal != lugar.raiz}
     retrato.update(
-        planos=lista, mensagens=mensagens, produto=do_produto, ambiente=do_ambiente,
-        agora=fatos.agora(lista, registro, _mudados(lugar.projeto, limites), retrato["lidoEm"]),
-        longe=_longe(lista, git, mensagens, eu),
+        planos=lista, mensagens=mensagens, produto=do_produto, ambiente=do_ambiente, agora=agora,
+        longe=_longe(lista, git, mensagens, eu, fatos.assumidas(lugar), agora),
         espera=_espera(lista, mensagens, paradas, do_produto["estado"]["perguntas"], criadores, eu),
         acontecimentos=_acontecimentos(lista, git, mensagens, eu))
     # por último: o fatos.ler também soma limites ao Lugar
