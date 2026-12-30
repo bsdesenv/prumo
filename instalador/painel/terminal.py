@@ -306,7 +306,7 @@ def _frentes(f, plano):
         f.par("Nenhum plano aberto: ninguém tem tarefa a conduzir.", cor="destaque")
         return
     faixas = [faixa for p in abertos for faixa in p["frentes"]]
-    nomes = list(dict.fromkeys(contrato.nome_da_faixa(x) for x in faixas if x["pessoa"] or x["n"] is not None))
+    nomes = list(dict.fromkeys(contrato.nome_da_faixa(x) for x in faixas if x["pessoa"] or x["n"]))  # sem a fundação
     onde = "o plano aberto" if len(abertos) == 1 else "os planos abertos"
     if nomes:
         f.par("%s %s %s." % (frases.lista(nomes), "conduz" if len(nomes) == 1 else "conduzem", onde), cor="destaque")
@@ -434,7 +434,7 @@ def _ambiente(f, plano):
 
     blocos = [
         ("Assistentes", ["%s: %s" % (x["nome"], _ligado(x["ligado"])) for x in frases.assistentes(f.r)]),
-        ("Modelos", ["%s, papel %s: %s" % (de(x), x["papel"], x["modelo"]) for x in a["modelos"]]),
+        ("Modelos", ["%s, papel %s: %s" % (de(x), x["papel"], x["modelo"] or "—") for x in a["modelos"]]),
         ("Agentes", ["%s (%s): %s" % (x["nome"], dono(x, x["modelo"]), x["para"] or "sem descrição")
                      for x in a["agentes"]]),
         ("Travas e avisos", ["%s (%s): %s" % (x["nome"], dono(x, x["tipo"], "" if x["ligado"] else

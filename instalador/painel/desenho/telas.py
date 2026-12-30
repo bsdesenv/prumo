@@ -367,7 +367,7 @@ def _um_plano(pag, p):
                   ["**%s** %s\n\n%s\n" % (texto.m(d["id"]), texto.m(d["titulo"]), pag.longo(d["texto"], p["arquivo"]))
                    for d in p["decisoes"]])
     for secao in p["secoes"]:
-        pag.poe(texto.dobra(secao["titulo"] or "Sem título", pag.longo(secao["md"], p["arquivo"])))
+        pag.poe(texto.dobra(secao["titulo"] or "O começo do arquivo", pag.longo(secao["md"], p["arquivo"])))
 
 
 def _perguntas(pag, perguntas):
@@ -383,7 +383,7 @@ def _frentes(pag):
     if not abertos:
         pag.poe("Nenhum plano aberto: ninguém tem tarefa a conduzir.")
         return
-    nomes = list(dict.fromkeys(contrato.nome_da_faixa(f) for f in faixas if f["pessoa"] or f["n"] is not None))
+    nomes = list(dict.fromkeys(contrato.nome_da_faixa(f) for f in faixas if f["pessoa"] or f["n"]))  # sem a fundação
     onde = "o plano aberto" if len(abertos) == 1 else "os planos abertos"
     pag.poe(texto.m("%s %s %s." % (frases.lista(nomes), "conduz" if len(nomes) == 1 else "conduzem", onde)) if nomes
             else "Não se sabe o nome de quem conduz %s." % onde)

@@ -443,27 +443,29 @@ def espera(item):
 
 
 def mensagem(recado):
-    """Devolve um Desenho: o cartão de um item de retrato["mensagens"], com a última resposta. Meia largura."""
+    """Devolve um Desenho: o cartão de um item de retrato["mensagens"], com a última resposta. Meia largura. O número
+    tem a linha dele, no pé: é o que se diz ao assistente, e junto da hora ele a empurrava para fora."""
     s = traco.Svg(CARTAO, 176)
     s.rect(1, 1, CARTAO - 2, 174, "moldura", 12)
     estado = recado["estado"]
     marca = {"sem resposta": "parada", "fechada": "concluida"}.get(estado, "pendente")
     s.etiqueta(16, 14, "! " + estado if marca == "parada" else estado, marca)
-    quando = " · ".join(v for v in (recado["id"], frases.quando(recado["quando"])) if v)
-    s.texto(CARTAO - 16, 26, curto(quando, 200, 11, mono=True), 11, cls="suave", mono=True, ancora="end")
+    quando = frases.quando(recado["quando"])
+    s.texto(CARTAO - 16, 26, quando, 11, cls="suave", mono=True, ancora="end")
+    s.texto(16, 168, curto(recado["id"], CARTAO - 32, 10.5, mono=True), 10.5, cls="suave", mono=True)
     de, para = curto(recado["de"], 140, 13.5, 700), curto(recado["para"], 140, 13)
     w = s.texto(16, 54, de, 13.5, 700)
     s.texto(16 + w + 6, 54, "para " + para if para else "", 13, cls="suave")
     resposta = recado["respostas"][-1] if recado["respostas"] else None
-    for i, linha in enumerate(linhas(recado["texto"], CARTAO - 32, 13.5, 400, 2 if resposta else 5)):
+    for i, linha in enumerate(linhas(recado["texto"], CARTAO - 32, 13.5, 400, 2 if resposta else 4)):
         s.texto(16, 80 + i * 19, linha, 13.5)
     quem = recado["de"] + (" para " + recado["para"] if recado["para"] else "")
-    alt = "Mensagem %s de %s, %s: %s" % (recado["id"], quem, estado, recado["texto"])
+    alt = "Mensagem %s de %s, %s%s: %s" % (recado["id"], quem, estado, ", " + quando if quando else "", recado["texto"])
     if resposta:
-        s.rect(16, 118, 3, 42, "ink")
+        s.rect(16, 116, 3, 38, "ink")
         dita = "%s: %s" % (curto(resposta["de"], 120, 12.5), resposta["texto"])
         for i, linha in enumerate(linhas(dita, CARTAO - 46, 12.5, 400, 2)):
-            s.texto(28, 134 + i * 18, linha, 12.5, cls="suave")
+            s.texto(28, 130 + i * 18, linha, 12.5, cls="suave")
         alt += " Resposta de %s: %s" % (resposta["de"], resposta["texto"])
     return s.desenho("mensagem", alt)
 

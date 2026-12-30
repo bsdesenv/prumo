@@ -182,7 +182,7 @@ def _fora_e_bloco(texto):
 
 
 def separar(texto):
-    """Corta nos `## ` fora de cerca. A primeira parte, sem título, é o preâmbulo e fica de fora."""
+    """Corta nos `## ` fora de cerca. A parte antes do primeiro sai com o título vazio."""
     secoes, titulo, linhas, cerca = [], "", [], 0
     for linha in texto.split("\n"):
         m = re.match(r"^(`{3,})", linha)
