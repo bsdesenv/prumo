@@ -181,10 +181,10 @@ def so_a_linha():
         p = banca.montar(m, "junto")
         painel = g.Painel(p)
 
-        def entrega(texto, assistente="claude", agente="mecanico"):
+        def entrega(texto, assistente="claude", agente="mecanico", titulo="a tarefa"):
             antes = len(anotadas(painel))
             painel.quieto()
-            desenhou = painel.redesenhou(lambda: p.entregar("T-002", assistente, agente, texto))
+            desenhou = painel.redesenhou(lambda: p.entregar("T-002", assistente, agente, texto, titulo))
             painel.quieto()
             return desenhou, anotadas(painel)[antes:]
 
@@ -192,11 +192,43 @@ def so_a_linha():
             g.conferir("%s: só a tarefa da linha que abre o pedido (%s)" % (nome, assistente),
                        entrega("Tarefa: T-002\ndepende: T-003\nTarefa: T-004\n", assistente)
                        == (True, [("T-002", "mecanico")]), anotadas(painel))
-            g.conferir("%s: sem a linha na abertura, só redesenha (%s)" % (nome, assistente),
+            g.conferir("%s: sem número na abertura nem no título, só redesenha (%s)" % (nome, assistente),
                        entrega("Faça a parte dela.\nTarefa: T-003", assistente) == (True, []), anotadas(painel))
-        for texto in (" Tarefa: T-003", "Tarefa: T-003 e a T-004", "tarefa: T-003", "Tarefa: X-3", "Tarefa: T-", ""):
-            g.conferir("%s: %r não abre com a linha" % (nome, texto), entrega(texto or "nada") == (True, []),
+            g.conferir("%s: o pedido real, com a tarefa na linha e no título (%s)" % (nome, assistente),
+                       entrega('Tarefa T-003 "O carrinho", do plano docs/plans/loja.md, no repositório', assistente,
+                               titulo="T-003: O carrinho") == (True, [("T-003", "mecanico")]), anotadas(painel))
+            g.conferir("%s: o número no meio da linha que abre o pedido (%s)" % (nome, assistente),
+                       entrega("Implemente a T-003 do plano loja", assistente) == (True, [("T-003", "mecanico")]),
                        anotadas(painel))
+            g.conferir("%s: duas na linha e uma no título, anota a do título (%s)" % (nome, assistente),
+                       entrega("Tarefa T-002 e T-004, do plano loja", assistente, titulo="T-004: o frete")
+                       == (True, [("T-004", "mecanico")]), anotadas(painel))
+            g.conferir("%s: duas na linha e título sem número, não anota (%s)" % (nome, assistente),
+                       entrega("Faça a T-002 e a T-004", assistente, titulo="o frete") == (True, []), anotadas(painel))
+            g.conferir("%s: número só da 2ª linha em diante, não anota (%s)" % (nome, assistente),
+                       entrega("Faça a parte dela.\nAgora a T-003", assistente) == (True, []), anotadas(painel))
+            g.conferir("%s: XT-003 não é T-003 (%s)" % (nome, assistente),
+                       entrega("Implemente a XT-003 do plano loja", assistente) == (True, []), anotadas(painel))
+            g.conferir("%s: T-0031x não é T-003 (%s)" % (nome, assistente),
+                       entrega("Implemente a T-0031x do plano loja", assistente)
+                       == (True, [("T-0031x", "mecanico")]), anotadas(painel))
+            g.conferir("%s: levantamento que só lê não anota (%s)" % (nome, assistente),
+                       entrega("Levante onde se usa a T-003", assistente, agente="levantamento")
+                       == (True, []), anotadas(painel))
+            g.conferir("%s: plan em outra caixa que só lê não anota (%s)" % (nome, assistente),
+                       entrega("Compare a T-003 com o código", assistente, agente="Plan") == (True, []), anotadas(painel))
+            g.conferir("%s: a linha exata vale para levantamento (%s)" % (nome, assistente),
+                       entrega("Tarefa: T-003", assistente, agente="levantamento")
+                       == (True, [("T-003", "levantamento")]), anotadas(painel))
+            g.conferir("%s: título que não é texto não derruba nem anota (%s)" % (nome, assistente),
+                       entrega("Faça a parte dela.", assistente, titulo=["T-003"]) == (True, []), anotadas(painel))
+            g.conferir("%s: espaço antes da linha conta (%s)" % (nome, assistente),
+                       entrega(" Tarefa: T-003", assistente) == (True, [("T-003", "mecanico")]), anotadas(painel))
+            g.conferir("%s: tarefa em minúscula conta (%s)" % (nome, assistente),
+                       entrega("tarefa: T-003", assistente) == (True, [("T-003", "mecanico")]), anotadas(painel))
+        for texto in ("Tarefa: T-003 e a T-004", "Tarefa: X-3", "Tarefa: T-", ""):
+            g.conferir("%s: %r sem tarefa reconhecível só redesenha" % (nome, texto),
+                       entrega(texto or "nada") == (True, []), anotadas(painel))
         g.conferir("%s: a linha com fim de linha do Windows" % nome,
                    entrega("Tarefa: T-003\r\nverifica: true") == (True, [("T-003", "mecanico")]), anotadas(painel))
         g.conferir("%s: nome de agente fora do formato não apaga a entrega" % nome,
@@ -249,15 +281,17 @@ def chaves():
     with banca.Maquina(kit=g.KIT) as m:
         p = banca.montar(m, "junto")
         painel = g.Painel(p)
-        plantadas = [banca.chave() for _ in range(6)]
+        plantadas = [banca.chave() for _ in range(7)]
         dentro = "Tarefa: %s\nuse a chave " + plantadas[0]
 
         def entregas():
             for assistente in ("claude", "opencode"):
-                for texto, agente in ((dentro % "T-002", "mecanico"), ("Tarefa: T-002 " + plantadas[1], plantadas[2]),
-                                      ("Tarefa: T-003", plantadas[3])):
+                for texto, agente, titulo in ((dentro % "T-002", "mecanico", "a tarefa"),
+                                              ("Tarefa: T-002 " + plantadas[1], plantadas[2], "a tarefa"),
+                                              ("Tarefa: T-003", plantadas[3], "a tarefa"),
+                                              ("Faça a parte dela.", "mecanico", "T-003: " + plantadas[6])):
                     painel.quieto()
-                    p.entregar("T-002", assistente, agente, texto)
+                    p.entregar("T-002", assistente, agente, texto, titulo)
             gancho(p, "Stop", recado(p, "Stop", last_assistant_message=plantadas[4], cwd="/" + plantadas[5]))
             painel.quieto()
 

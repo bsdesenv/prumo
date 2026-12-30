@@ -1284,7 +1284,7 @@ Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/
 
 Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 
-**O `aviso-painel` (os dois assistentes).** O `.claude/hooks/aviso-painel.sh` e o `.opencode/plugins/aviso-painel.js` mandam à cópia do painel, sem esperar por ela, a entrega de uma tarefa a um subagente e o fim de cada resposta. Do pedido ao subagente, só se lê a linha que o abre, `Tarefa: T-NNN`, que o roteiro do kit manda pôr: com ela, o painel anota a tarefa, o agente pedido e a hora, e mostra a tarefa como andando; sem ela, só se redesenha. Nenhum outro texto do pedido é guardado. Com o painel desligado, eles saem sem fazer nada. O que o painel é, como se desliga e os limites estão na [seção 8B](#8b-o-painel-o-que-está-acontecendo-no-projeto).
+**O `aviso-painel` (os dois assistentes).** O `.claude/hooks/aviso-painel.sh` e o `.opencode/plugins/aviso-painel.js` mandam à cópia do painel, sem esperar por ela, a entrega de uma tarefa a um subagente e o fim de cada resposta. Do pedido ao subagente, só se leem a primeira linha e o título. Com um único `T-NNN` na primeira linha (ou, sem ele, no título), o painel anota a tarefa, o agente pedido e a hora, e mostra a tarefa como andando. A linha `Tarefa: T-NNN`, que o roteiro do kit manda pôr, vale para qualquer agente; quem só lê (levantamento, juízes, explore, plan) conta só com ela. Sem tarefa reconhecível, só se redesenha. Nenhum outro texto do pedido é guardado. Com o painel desligado, eles saem sem fazer nada. O que o painel é, como se desliga e os limites estão na [seção 8B](#8b-o-painel-o-que-está-acontecendo-no-projeto).
 
 ### 10.1. A trava de comandos
 

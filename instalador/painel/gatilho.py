@@ -4,7 +4,8 @@ assistente` os do Claude Code e do OpenCode, com o JSON do gancho na entrada.
 Redesenha o README da pasta de trabalho do acontecimento e o da principal, sem ir à rede. Um processo desenha por
 vez em cada projeto: quem chega anota o pedido, com a pasta de onde veio, e só então tenta a trava; quem a tem a
 solta e só então olha se há pedido. Nada se imprime: a falha vai ao erro.txt. Do que o assistente manda, só fica
-anotada a tarefa entregue a um agente, quando o pedido abre com a linha `Tarefa: T-NNN`.
+anotada a tarefa entregue a um agente: a linha `Tarefa: T-NNN` (qualquer agente), ou o único T-NNN da linha que abre o
+pedido ou, sem ele, do título. Agente que só lê não conta por isso.
 """
 import contextlib
 import fcntl
@@ -25,9 +26,12 @@ COPIA = os.path.realpath(os.path.dirname(gravar.PACOTE))
 # O teto de um redesenho, em segundos, e quanto se espera pelo gancho que chamou ou pela entrada dele.
 PRAZO = 20
 ESPERA = 5
-# O maior JSON de gancho que se lê, em bytes, e a linha com que o pedido de uma tarefa abre.
+# O maior JSON de gancho que se lê, em bytes. A linha exata `Tarefa: T-NNN` vale para qualquer agente; sem ela, o
+# T-NNN é o único da linha que abre o pedido ou, sem um só, o único do título. Ler sobre a tarefa não é fazê-la.
 ENTRADA = 1 << 20
-ENTREGA = "Tarefa: "
+ENTREGA = re.compile("Tarefa: (%s)" % fatos.TAREFA.pattern)
+NUMERO = re.compile(r"(?<![0-9A-Za-z_])%s(?![0-9A-Za-z_])" % fatos.TAREFA.pattern)
+LEITURA = ("levantamento", "juiz-medio", "juiz-forte", "explore", "plan")
 PAROU = ("O painel parou de se atualizar: este projeto passou a usar uma versão mais nova do prumo. Para trazê-lo de "
          "volta, rode `%s` numa pasta do projeto.")
 _ABERTOS = []
@@ -206,17 +210,33 @@ def _recado():
     return recado if isinstance(recado, dict) else {}
 
 
+def _tarefa_entregue(pedido, agente):
+    """A tarefa que o pedido entrega, ou None. A linha exata `Tarefa: T-NNN` vale para qualquer agente. Fora dela,
+    vale o único T-NNN da linha que abre o pedido ou, sem um só, o do título (`description`); agente que só lê não
+    conta. O número vale só com fronteira: não o de `XT-003`, nem o `T-003` de dentro de `T-0031x`."""
+    texto, titulo = pedido.get("prompt"), pedido.get("description")
+    linha = texto.split("\n", 1)[0].rstrip() if isinstance(texto, str) else ""
+    exata = ENTREGA.fullmatch(linha)
+    if exata:
+        return exata.group(1)
+    if agente.lower() in LEITURA:
+        return None
+    for fonte in (linha, titulo if isinstance(titulo, str) else ""):
+        achados = set(NUMERO.findall(fonte))
+        if len(achados) == 1:
+            return achados.pop()
+    return None
+
+
 def _anotar_entrega(lugar, recado):
-    """Anota a tarefa entregue a um agente. Do pedido, só se lê a linha que o abre, e nada mais dele se guarda."""
+    """Anota a tarefa entregue a um agente. Do pedido, só se leem a linha que o abre e o título; nada mais se guarda."""
     pedido = recado.get("tool_input")
     if recado.get("hook_event_name") != "PreToolUse" or not isinstance(pedido, dict):
         return
-    texto, agente = pedido.get("prompt"), pedido.get("subagent_type")
-    linha = texto.split("\n", 1)[0].rstrip() if isinstance(texto, str) else ""
-    tarefa = linha[len(ENTREGA):]
-    if not linha.startswith(ENTREGA) or not fatos.TAREFA.fullmatch(tarefa):
-        return
-    if not fatos.anotar(lugar, "comeca", tarefa, agente=agente if isinstance(agente, str) else ""):
+    agente = pedido.get("subagent_type")
+    agente = agente if isinstance(agente, str) else ""
+    tarefa = _tarefa_entregue(pedido, agente)
+    if tarefa and not fatos.anotar(lugar, "comeca", tarefa, agente=agente):
         fatos.anotar(lugar, "comeca", tarefa)  # o nome do agente fora do formato não apaga a entrega
 
 

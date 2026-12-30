@@ -48,8 +48,10 @@ const avisar = (pasta, recado) => {
 export const AvisoPainel = async ({ directory }) => ({
   "tool.execute.before": async (input, output) => {
     if (input?.tool !== "task") return
-    const { subagent_type, prompt } = output?.args ?? {}
-    avisar(directory, { hook_event_name: "PreToolUse", tool_name: "Task", tool_input: { subagent_type, prompt } })
+    const { subagent_type, prompt, description } = output?.args ?? {}
+    avisar(directory, {
+      hook_event_name: "PreToolUse", tool_name: "Task", tool_input: { subagent_type, prompt, description },
+    })
   },
   event: async ({ event }) => {
     if (event?.type === "session.idle") avisar(directory, { hook_event_name: "Stop" })

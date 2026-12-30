@@ -186,14 +186,15 @@ class Projeto:
                                    *([] if frente is None else [str(frente)]))
         assert codigo == 0, saida[-600:]
 
-    def entregar(self, tarefa, assistente="claude", agente="mecanico", pedido=""):
+    def entregar(self, tarefa, assistente="claude", agente="mecanico", pedido="", titulo="a tarefa"):
         """A tarefa entregue a um agente, como o assistente faz: roda os ganchos que o projeto tem para isso.
-        Devolve [(código, o que o gancho imprimiu)]; no OpenCode, código 1 é o plugin que lançou erro."""
+        `titulo` é o `description` do pedido. Devolve [(código, o que o gancho imprimiu)]; no OpenCode, código 1 é o
+        plugin que lançou erro."""
         pedido = pedido or "Tarefa: %s\ncontexto: src/%s.py\nescreve: src/%s.py\nverifica: true" % ((tarefa,) * 3)
         if assistente == "claude":
             return self._ganchos_do_claude("PreToolUse", "Agent", {
-                "tool_name": "Agent", "tool_input": {"subagent_type": agente, "description": "a tarefa", "prompt": pedido}})
-        return self._plugins_do_opencode("task", {"subagent_type": agente, "description": "a tarefa", "prompt": pedido})
+                "tool_name": "Agent", "tool_input": {"subagent_type": agente, "description": titulo, "prompt": pedido}})
+        return self._plugins_do_opencode("task", {"subagent_type": agente, "description": titulo, "prompt": pedido})
 
     def fim_da_resposta(self, assistente="claude"):
         """O assistente terminou de responder: os ganchos do projeto para esse momento, com o retorno do entregar()."""
