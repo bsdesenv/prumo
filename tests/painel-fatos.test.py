@@ -252,8 +252,8 @@ with tempfile.TemporaryDirectory(prefix="painel-fatos-") as raiz:
     salvar(outra, falta, "2026-12-28T11:00:00-03:00")
     fatos.notar_mudancas(uma, [feita])
     fatos.notar_mudancas(outra, [falta])
-    conferir("a mudança de verdade continua a entrar", len(linhas(uma)) == 4 and fatos.ler(uma)[-1]["quando"]
-             == "2026-12-28T11:00:00-03:00", linhas(uma)[-2:])
+    conferir("a mudança de verdade continua a entrar", len(linhas(uma)) == 4 and datetime.fromisoformat(
+             fatos.ler(uma)[-1]["quando"]) == datetime.fromisoformat("2026-12-28T11:00:00-03:00"), linhas(uma)[-2:])
 
     # Sem git, e com o registro que não se lê
     sem = contrato.Lugar(os.path.join(raiz, "sem-git"))
