@@ -111,10 +111,10 @@ def guarda(p):
 
 
 def estado(p):
-    """O que o git vê da pasta do projeto."""
+    """O que o git vê da pasta do projeto. Na tag o kit está sem branch, e o symbolic-ref recusaria."""
     codigo, saida = p.rodar("git", "status", "--porcelain", "-uall")
     assert codigo == 0, saida
-    return saida, p.git("rev-parse", "HEAD"), p.git("symbolic-ref", "--short", "-q", "HEAD")
+    return saida, p.git("rev-parse", "HEAD"), p.git("rev-parse", "--symbolic-full-name", "HEAD")
 
 
 def ler(caminho):
