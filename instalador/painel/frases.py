@@ -24,6 +24,9 @@ CONTADOS = (("andamento", "em andamento", "em andamento"), ("parada", "parada", 
             ("", "sem estado que se leia", "sem estado que se leia"))
 NIVEIS = (("leve", "Leve"), ("medio", "Médio"), ("forte", "Forte"))
 DE_OUTRA = "gancho de outra ferramenta"  # o que se diz do gancho do git que não é do prumo
+# Os arquivos da spec que o painel espera, e como a pessoa os chama.
+DA_SPEC = (("spec/produto.md", "a descrição do produto"), ("spec/regras.md", "as regras"),
+           ("spec/estado.md", "o estado do projeto"), ("spec/glossario.md", "o glossário"))
 
 
 def plural(n, um, varios):
@@ -206,6 +209,23 @@ def contagem(tarefas):
     estados = [t["estado"] for t in tarefas]
     return [prontas(tarefas)] + [plural(estados.count(e), um, varios) for e, um, varios in CONTADOS
                                  if e in estados and any(estados)]
+
+
+def falta_na_spec(retrato):
+    """O que a spec ainda não tem e o que fazer para ter, numa frase; "" quando nada falta ou não se sabe. O arquivo
+    que existe e não se lê não falta: está nos limites."""
+    nao_lidos = {x["onde"] for x in retrato["limites"]}
+    ha = nao_lidos | {d["arquivo"] for d in retrato["produto"]["documentos"]}
+    faltam = [nome for arquivo, nome in DA_SPEC if arquivo not in ha]
+    if not faltam or "spec" in nao_lidos:
+        return ""
+    if not retrato["projeto"]["kit"]:
+        fazer = "rode " + INSTALAR
+    elif "spec/produto.md" not in ha:  # é o que a instalação escreve por último
+        fazer = "escreva ao assistente “continue a instalação do prumo”"
+    else:
+        fazer = "peça ao assistente que escreva"
+    return "Este projeto ainda não tem %s: para ter, %s." % (lista(faltam), fazer)
 
 
 def nao_leu(limites):

@@ -189,28 +189,31 @@ def _ler_planos(lugar, limites):
     """(os planos desta pasta, os dos outros branches), cada um como o plano.ler devolve."""
     lidos = _Lidos(lugar)
     repo = lugar.repo_de("planos")
-    with tempfile.TemporaryDirectory(prefix="painel-") as copia:
-        def um(pedido):
-            rel, caminho, selo, chave = pedido
-            guardado = lidos.achar(chave, selo)
-            if guardado:
-                return guardado
-            if not caminho:  # de outro branch: o validador pede um arquivo
-                texto = repo.rodar("cat-file", "blob", selo)
-                if texto is None:
-                    return None
-                caminho = os.path.join(copia, "%s-%s" % (selo, os.path.basename(rel)))
-                with open(caminho, "w", encoding="utf-8") as f:
-                    f.write(texto + "\n")
+    def um(pedido):
+        rel, caminho, selo, chave = pedido
+        guardado = lidos.achar(chave, selo)
+        if guardado:
+            return guardado
+        if caminho:
             lido, serve = _ler_um(caminho, rel, lugar.validador)
-            if serve:
-                lidos.guardar(chave, selo, lido)
-            return lido
+        else:  # de outro branch: o validador pede um arquivo
+            texto = repo.rodar("cat-file", "blob", selo)
+            if texto is None:
+                return None
+            # a pasta só existe durante esta leitura: o teto do redesenho encerra o processo sem passar pela limpeza
+            with tempfile.TemporaryDirectory(prefix="painel-") as copia:
+                copiado = os.path.join(copia, os.path.basename(rel))
+                with open(copiado, "w", encoding="utf-8") as f:
+                    f.write(texto + "\n")
+                lido, serve = _ler_um(copiado, rel, lugar.validador)
+        if serve:
+            lidos.guardar(chave, selo, lido)
+        return lido
 
-        daqui = [(rel, caminho, selo, rel) for rel, caminho, selo in _arquivos(lugar, limites)]
-        fora = [(rel, "", blob, "%s:%s" % (blob, rel)) for rel, blob in _de_outros_branches(repo, limites)]
-        with ThreadPoolExecutor(JUNTOS) as juntos:
-            resultados = list(juntos.map(um, daqui + fora))
+    daqui = [(rel, caminho, selo, rel) for rel, caminho, selo in _arquivos(lugar, limites)]
+    fora = [(rel, "", blob, "%s:%s" % (blob, rel)) for rel, blob in _de_outros_branches(repo, limites)]
+    with ThreadPoolExecutor(JUNTOS) as juntos:
+        resultados = list(juntos.map(um, daqui + fora))
     lidos.gravar()
     return resultados[:len(daqui)], [x for x in resultados[len(daqui):] if x]
 

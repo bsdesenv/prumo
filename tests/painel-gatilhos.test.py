@@ -374,12 +374,15 @@ def teto():
             return subprocess.run(["ps", "-A", "-ww", "-o", "args="], capture_output=True, timeout=30,
                                   universal_newlines=True, errors="replace").stdout.count(sono)
 
+        temporarios = os.path.join(p.maquina.raiz, "temporarios")
+        os.makedirs(temporarios)
+
         def rodar(env):
             for sobra in (lidos, erro):
                 if os.path.exists(sobra):
                     os.remove(sobra)
             antes = time.time()
-            codigo, _ = p.rodar(sys.executable, "-I", painel.codigo, "git", "0", mais=env)
+            codigo, _ = p.rodar(sys.executable, "-I", painel.codigo, "git", "0", mais=dict(env, TMPDIR=temporarios))
             return codigo, time.time() - antes
 
         for quem, texto, env in (("o validador", "%s &\n%s\n" % (sono, sono), {}),
@@ -397,6 +400,8 @@ def teto():
         codigo, durou = rodar({})
         conferir("sem a outra linha de execução, o sistema encerra", codigo == -signal.SIGALRM and durou < 8.5,
                  (codigo, durou))
+        conferir("o redesenho encerrado pelo teto não deixa pasta temporária", os.listdir(temporarios) == [],
+                 os.listdir(temporarios))
 
 
 def falha():

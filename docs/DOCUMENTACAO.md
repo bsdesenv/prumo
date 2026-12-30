@@ -1054,6 +1054,7 @@ Saem o README, as telas e a cópia do código, de todas as pastas de trabalho. F
 | Outra pasta de trabalho do mesmo projeto (worktree) | Se os planos não vieram com ela, o painel lê os da pasta principal e diz isso |
 | Sem servidor, ou sem rede | Mostra o que há na máquina. Sem servidor, diz isso; sem rede, diz a hora da última busca |
 | Sem git, sem o prumo, ou ainda sem plano | Diz o que falta e o primeiro passo. Sem git ou sem o prumo, só mostra no terminal: não grava o README |
+| Sem a spec, ou sem um dos arquivos dela | A tela Produto diz o que ainda não há e como ter. “Não deu para ler” fica para o que existe e não abre: sem permissão, link quebrado, arquivo que não é texto |
 | Plano antigo, fora do formato de hoje | Aparece como texto, com o link para o arquivo. Nunca some |
 | Claude Code, OpenCode, ou os dois | A tela Ambiente mostra o que cada um tem |
 

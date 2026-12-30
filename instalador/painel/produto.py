@@ -9,7 +9,6 @@ from . import contrato
 from .plano import separar
 
 LIMITE_ARQUIVO = 4 * 1024 * 1024
-ESPERADOS = ("produto.md", "regras.md", "estado.md", "glossario.md")
 # O marcador do modelo: `<...>`; uma frase entre `<>` ("<A pergunta, como pergunta>"); ou uma palavra só com maiúscula, se
 # é tudo o que há depois do travessão ("R-002 — <Título>"). O que a pessoa escreveu fica: o que vem entre crases, o tipo
 # (List<Pedido>), o componente no meio da frase (Usar <Button>) e a tag de HTML.
@@ -30,11 +29,10 @@ def ler(lugar):
     produto = contrato.vazio()["produto"]
     pasta = os.path.join(lugar.principal, "spec")
     if not os.path.isdir(pasta):
-        limites.append({"onde": "spec", "texto": "não há pasta spec neste projeto"})
+        # O que não existe não é falha de leitura: quem diz que ainda não há é a frases.falta_na_spec().
+        if os.path.lexists(pasta):
+            limites.append({"onde": "spec", "texto": "não deu para abrir a pasta"})
         return produto, limites
-    for nome in ESPERADOS:
-        if not os.path.isfile(os.path.join(pasta, nome)):
-            limites.append({"onde": "spec/" + nome, "texto": "o arquivo não existe"})
     try:
         nomes = sorted(n for n in os.listdir(pasta) if n.endswith(".md"))
     except OSError:
@@ -66,9 +64,9 @@ def ler(lugar):
 def _arquivo(lugar, rel, limites):
     """O texto de um arquivo da spec, ou None; o motivo de não ler vai a limites, sem o caminho desta máquina."""
     caminho = os.path.join(lugar.principal, rel)
-    if not os.path.isfile(caminho):
-        return None
     try:
+        if not os.path.isfile(caminho):  # veio da lista da pasta: é um link quebrado, ou outra coisa no lugar
+            raise OSError
         real = os.path.realpath(caminho)
         if not real.startswith(os.path.realpath(lugar.principal) + os.sep):
             limites.append({"onde": rel, "texto": "o arquivo fica fora da pasta do projeto, e não é lido"})

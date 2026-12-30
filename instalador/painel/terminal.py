@@ -378,8 +378,9 @@ def _tempo(f, plano):
 def _produto(f, plano):
     produto, estado = f.r["produto"], f.r["produto"]["estado"]
     abertas = sum(q["aberta"] for q in estado["perguntas"])
+    falta = frases.falta_na_spec(f.r)
     if not (estado["arquivo"] or any(produto[k] for k in ("documentos", "regras", "funcionalidades", "glossario"))):
-        f.par("Não há spec que se leia neste projeto.", cor="destaque")
+        f.par(falta or "Não há spec que se leia neste projeto.", cor="destaque")
         return
     n = len(produto["funcionalidades"])
     frase = (frases.plural(n, "funcionalidade descrita", "funcionalidades descritas") if n
@@ -388,6 +389,8 @@ def _produto(f, plano):
     if abertas:
         perguntas = frases.plural(abertas, "pergunta em aberto", "perguntas em aberto")
     f.par("%s e %s." % (frase, perguntas), cor="destaque")
+    if falta:
+        f.par(falta)
     for titulo, valor in (("Para onde vai", estado["direcao"]), ("Restrições", estado["restricoes"])):
         if valor:
             f.secao(titulo)

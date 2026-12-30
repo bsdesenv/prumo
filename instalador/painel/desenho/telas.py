@@ -477,8 +477,9 @@ def _produto(pag):
     produto = pag.r["produto"]
     estado = produto["estado"]
     pag.poe("# Produto")
+    falta = texto.m(frases.falta_na_spec(pag.r))
     if not (estado["arquivo"] or any(produto[k] for k in ("documentos", "regras", "funcionalidades", "glossario"))):
-        pag.poe("Não há spec que se leia neste projeto.")
+        pag.poe(falta or "Não há spec que se leia neste projeto.")
         return
     documentos = {d["id"]: d["arquivo"] for d in produto["documentos"]}
     abertas = [q for q in estado["perguntas"] if q["aberta"]]
@@ -488,7 +489,7 @@ def _produto(pag):
     perguntas = "nenhuma pergunta em aberto" if estado["arquivo"] else "não se sabe se há pergunta em aberto"
     if abertas:
         perguntas = frases.plural(len(abertas), "pergunta em aberto", "perguntas em aberto")
-    pag.poe("%s e %s." % (descritas, perguntas))
+    pag.poe("%s e %s." % (descritas, perguntas), falta)
     for titulo, valor in (("Para onde vai", estado["direcao"]), ("Restrições", estado["restricoes"])):
         if valor:
             pag.poe("## " + titulo, pag.longo(valor, estado["arquivo"]))

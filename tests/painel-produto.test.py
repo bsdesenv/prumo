@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Prova o produto que o painel lê da spec: a direção, as perguntas abertas, as regras, o glossário, as suposições em
 aberto e as funcionalidades. Com a spec preenchida, sai o conteúdo; com os modelos crus de pecas/spec/templates, nada
-disso aparece como conteúdo; o que falta, ou não deu para ler, vai a limites. Uso: python3 tests/painel-produto.test.py
+disso aparece como conteúdo; o que não deu para ler vai a limites, e o que ainda não existe a tela diz que não há, com o
+que fazer. Uso: python3 tests/painel-produto.test.py
 """
 import os
 import sys
@@ -10,7 +11,8 @@ import tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [RAIZ, os.path.join(RAIZ, "tests", "painel")]
 import banca  # noqa: E402
-from instalador.painel import contrato, produto  # noqa: E402
+from instalador.painel import contrato, frases, produto, terminal  # noqa: E402
+from instalador.painel.desenho import telas  # noqa: E402
 from instalador.painel.git import Repo  # noqa: E402
 
 MODELOS = os.path.join(RAIZ, "pecas", "spec", "templates")
@@ -68,6 +70,15 @@ def conforme(pr):
     retrato = contrato.vazio()
     retrato["produto"] = pr
     return contrato.conferir(retrato)
+
+
+def nas_telas(pr, limites, kit="1.0.0"):
+    """(a frase do que falta, a tela Produto do README, a do terminal), com o texto corrido."""
+    retrato = contrato.vazio()
+    retrato.update(produto=pr, limites=limites)
+    retrato["projeto"]["kit"] = kit
+    paginas = [telas.desenhar(retrato)["telas/produto.md"].replace("\u2060", ""), terminal.tela("produto", retrato)]
+    return [frases.falta_na_spec(retrato)] + [" ".join(p.replace("\xa0", " ").split()) for p in paginas]
 
 
 def modelo_cru(nome):
@@ -170,16 +181,31 @@ def caso_estado_funcionalidade():
 def caso_spec_ausente():
     pr, limites, _ = lido(None)
     conferir("sem spec, o produto sai vazio", pr["documentos"] == [] and pr["regras"] == [], repr(pr))
-    conferir("sem spec, o limite diz que não há pasta spec",
-             limites == [{"onde": "spec", "texto": "não há pasta spec neste projeto"}], repr(limites))
+    conferir("sem spec, nada vai a limites: o que não existe não é falha de leitura", limites == [], repr(limites))
     conferir("sem spec, o produto passa no conferir", conforme(pr) == [], conforme(pr))
+    frase, readme, tela = nas_telas(pr, limites, kit="")
+    esperada = ("Este projeto ainda não tem a descrição do produto, as regras, o estado do projeto e o glossário: para "
+                "ter, rode npx @bsdesenv/prumo instalar.")
+    conferir("sem spec, o README e o terminal dizem o que ainda não há e o que fazer",
+             frase == esperada and esperada in readme and esperada in tela
+             and "Não deu para ler" not in readme + tela and "Não há spec que se leia" not in readme + tela,
+             (frase, readme, tela))
 
 
 def caso_spec_parcial():
     pr, limites, _ = lido({"estado.md": PREENCHIDO["estado.md"]})
-    faltas = sorted(x["onde"] for x in limites)
-    conferir("o que falta da spec vai a limites",
-             faltas == ["spec/glossario.md", "spec/produto.md", "spec/regras.md"], repr(faltas))
+    conferir("o que falta da spec não vai a limites", limites == [], repr(limites))
+    frase, readme, tela = nas_telas(pr, limites)
+    esperada = ("Este projeto ainda não tem a descrição do produto, as regras e o glossário: para ter, escreva ao "
+                "assistente “continue a instalação do prumo”.")
+    conferir("sem a descrição do produto, a instalação não terminou, e é o que as duas telas pedem",
+             frase == esperada and esperada in readme and esperada in tela, (frase, readme, tela))
+    pr_so, limites_so, _ = lido({n: PREENCHIDO[n] for n in ("produto.md", "regras.md", "estado.md")})
+    frase, readme, tela = nas_telas(pr_so, limites_so)
+    esperada = "Este projeto ainda não tem o glossário: para ter, peça ao assistente que escreva."
+    conferir("com a instalação feita, o que falta se pede ao assistente",
+             frase == esperada and esperada in readme and esperada in tela, (frase, readme, tela))
+    conferir("com a spec inteira, nada falta", nas_telas(*lido(PREENCHIDO)[:2])[0] == "")
     conferir("o que existe da spec sai mesmo assim", pr["estado"]["direcao"] != "" and pr["regras"] == [])
     conferir("a spec parcial passa no conferir", conforme(pr) == [], conforme(pr))
 
@@ -199,10 +225,47 @@ def caso_pasta_no_lugar_do_arquivo():
     with tempfile.TemporaryDirectory() as tmp:
         spec = os.path.join(tmp, "spec")
         os.makedirs(os.path.join(spec, "regras.md"))
+        os.symlink(os.path.join(tmp, "sumiu"), os.path.join(spec, "glossario.md"))
         pr, limites = produto.ler(contrato.Lugar(tmp))
-    conferir("pasta no lugar do arquivo vai a limites",
-             {"onde": "spec/regras.md", "texto": "o arquivo não existe"} in limites, repr(limites))
+    for nome, o_que in (("regras.md", "pasta no lugar do arquivo"), ("glossario.md", "link quebrado")):
+        conferir(o_que + " vai a limites",
+                 {"onde": "spec/" + nome, "texto": "não deu para abrir o arquivo"} in limites, repr(limites))
+    conferir("o que não se lê não conta como o que falta", "regras" not in nas_telas(pr, limites)[0]
+             and "glossário" not in nas_telas(pr, limites)[0], nas_telas(pr, limites)[0])
     conferir("pasta no lugar do arquivo passa no conferir", conforme(pr) == [], conforme(pr))
+
+
+def caso_sem_permissao():
+    """Reprova a versão que diz "ainda não tem" do que existe e não se deixa ler. Quem roda como root lê tudo: aí o
+    arquivo sai como os outros, e também não falta."""
+    for alvo, modo in (("regras.md", 0), ("", 0o000), ("", 0o444)):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = os.path.join(tmp, "spec")
+            os.makedirs(spec)
+            for nome in ARQUIVOS:
+                with open(os.path.join(spec, nome), "w", encoding="utf-8") as f:
+                    f.write(PREENCHIDO[nome])
+            fechado = os.path.join(spec, alvo) if alvo else spec
+            os.chmod(fechado, modo)
+            try:
+                pr, limites = produto.ler(contrato.Lugar(tmp))
+            finally:
+                os.chmod(fechado, 0o755)
+        frase, readme, tela = nas_telas(pr, limites)
+        lidos = os.geteuid() == 0
+        conferir("sem permissão (%s %o) vai a Não deu para ler, e não ao que falta" % (alvo or "a pasta", modo),
+                 frase == "" and (lidos or bool(limites) and "Não deu para ler" in readme
+                                  and "Não deu para ler" in tela), (frase, limites))
+
+
+def caso_spec_que_nao_e_pasta():
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "spec"), "w", encoding="utf-8") as f:
+            f.write("outra coisa\n")
+        pr, limites = produto.ler(contrato.Lugar(tmp))
+    conferir("outra coisa no lugar da pasta spec vai a limites, e não ao que falta",
+             limites == [{"onde": "spec", "texto": "não deu para abrir a pasta"}] and nas_telas(pr, limites)[0] == "",
+             (limites, nas_telas(pr, limites)[0]))
 
 
 def caso_arquivo_de_fora():
@@ -262,8 +325,8 @@ def caso_quem_mudou():
 
 
 for caso in (caso_quem_mudou, caso_preenchido, caso_modelo_cru, caso_pergunta_com_marcador, caso_marcador, caso_estado_funcionalidade,
-             caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo,
-             caso_arquivo_de_fora):
+             caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo, caso_sem_permissao,
+             caso_spec_que_nao_e_pasta, caso_arquivo_de_fora):
     caso()
 
 print("painel-produto: %d passaram, %d falharam" % (TOTAL - len(FALHAS), len(FALHAS)))
