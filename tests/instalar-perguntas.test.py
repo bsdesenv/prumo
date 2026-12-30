@@ -5,6 +5,7 @@ Nenhuma linha impressa passa da largura; o consentimento mostra "Enter decide de
 resposta inválida repete com as opções; o fim da entrada interrompe. O fluxo pelo resolver numera
 as perguntas (n/total). A mutação (voltar à linha gigante) deixa o teste vermelho.
 """
+import importlib
 import io
 import json
 import os
@@ -553,21 +554,20 @@ def main():
         '            saida.write(ui.fraco("      " + continua, saida, saida) + "\\n")\n',
         '    saida.write(ui.destaque(passo + item["titulo"] + " [" + _dica(item) + "]: ",\n'
         '                           saida, saida))\n')
+    # só na memória: o arquivo do kit mudado por um instante muda a versão que os outros testes leem dele
+    antes = os.stat(caminho).st_mtime_ns
     try:
-        open(caminho, "w", encoding="utf-8").write(mutado)
-        import importlib
-        importlib.reload(perguntas)
+        exec(compile(mutado, caminho, "exec"), vars(perguntas))
         _, linhas = rodar([IGNORAR], "maquina\n")
         conferir("mutação: a linha única deixa o teste vermelho",
                  not any(l.startswith("      São as pastas") for l in linhas)
                  and any("configuração da IA fora do git" in l and "[" in l for l in linhas))
     finally:
-        open(caminho, "w", encoding="utf-8").write(original)
-        import importlib
         importlib.reload(perguntas)
         _, linhas = rodar([IGNORAR], "maquina\n")
         conferir("mutação desfeita: o bloco volta ao verde",
                  all(len(l) <= 80 for l in linhas))
+    conferir("a mutação não escreve no arquivo do kit", os.stat(caminho).st_mtime_ns == antes)
 
     print("perguntas: %d falha(s)   (%d ok)" % (len(FALHAS), len(RESULTADOS) - len(FALHAS)))
     return 1 if FALHAS else 0
