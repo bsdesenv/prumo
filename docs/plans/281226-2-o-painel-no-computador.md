@@ -5,7 +5,7 @@
 > Lema: o plano dita, o painel lê; e o que ele não sabe, ele diz.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — vai na versão seguinte à 1.11.0, com o aval do dono.
+pode sair: sim — é a 1.12.0, com o aval do dono de 30/12/2026.
 
 ## Contexto
 
@@ -681,14 +681,14 @@ parada: etapa vermelha para a fila; mudança num contrato da T-3501 volta à ses
 - **T-3520**, pela sessão, sem decisão em aberto: o protótipo saiu, e nada do produto aponta para ele.
 - **Condução**: neste Claude Code (2.1.35x) o `condutor` não consegue esperar a `etapa` que mandou: o harness lhe cobra o relatório assim que ela para com um comando em segundo plano. A sessão manda cada etapa direto. Vai ao kit como pendência, porque a skill `spec` diz que a cadeia fecha.
 - **Pendência do kit**: a `trava-pleno` trata como vazia a linha `Decidir:` que tem `<`.
+- **CI** no 78f65a6: as três máquinas verdes, 198 testes em cada uma. No 3b78d69 caiu um caso do `painel-fatos.test.py`, que comparava a hora como texto e só passava no fuso de Brasília.
 
 ## NÃO CONFERIDO
 
 | Item | Destino | Prova que fecha |
 |---|---|---|
 | A prévia do VS Code se redesenha sozinha com o README dentro de `.git/prumo` | T-3514 | o dono abre o arquivo, commita, e a prévia muda sem ele tocar nela. Se não mudar, o README vai para outra pasta: é uma linha no Lugar (D4) |
-| O macOS | T-3516 | as rodadas do CI |
-| A extensão do VS Code do Claude Code solta os dois gatilhos, como o terminal já soltou na T-3518 | T-3520 | o dono entrega uma tarefa pela extensão num projeto com o painel ligado, e ela aparece no `agora` |
+| A extensão do VS Code do Claude Code solta o gatilho da entrega a um agente. O do fim da resposta já se provou por ela em 30/12/2026 | T-3520 | uma tarefa entregue pela extensão, com o pedido aberto pela linha `Tarefa: T-NNN`, aparece no `agora`. Na prova de 30/12, a sessão abriu o pedido com frase própria, e o painel não anota essa forma |
 
 ## Conferência
 

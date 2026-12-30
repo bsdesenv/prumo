@@ -4,7 +4,7 @@
 > Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia (ver Aprovação); o status muda quando o [281226-2](281226-2-o-painel-no-computador.md) fechar, porque só há um plano ativo por vez.
 > Lema: a chave para antes de entrar na história, e o jeito certo de escrevê-la nunca é barrado.
 
-pode sair: não — vai na versão seguinte à 1.11.0, com o aval do dono.
+pode sair: não — não começou; vai numa versão depois da 1.12.0, com o aval do dono.
 
 ## Contexto
 
