@@ -333,7 +333,7 @@ class Maquina:
         pid, fd = pty.fork()
         if pid == 0:
             os.chdir(pasta)
-            os.execve(args[0], list(args), dict(self.env, TERM="xterm-256color", **(mais or {})))
+            os.execve(args[0], list(args), dict(self.env, **dict({"TERM": "xterm-256color"}, **(mais or {}))))
         tela, respondeu, fim = b"", not resposta, time.time() + prazo
         while time.time() < fim:
             if not select.select([fd], [], [], 0.2)[0]:
