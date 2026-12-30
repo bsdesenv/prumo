@@ -4,6 +4,14 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Veja o que está acontecendo no projeto.** O `prumo painel` mostra o que está pronto, o que anda, o que falta e quem espera por quem, no terminal e num README só seu, dentro da pasta do git: nada vai para o projeto. Ele só busca no servidor quando você o roda. (plano 281226-2-o-painel-no-computador)
+
+- **É opcional.** Ele só liga quando você roda o comando, e `prumo painel --remover` desliga. (plano 281226-2-o-painel-no-computador)
+
+- **Para quem já usa:** depois do `atualizar --aplicar`, três ganchos do git, um gancho do Claude Code e um plugin do OpenCode passam a chamar o painel. Com o painel desligado, eles não fazem nada. (plano 281226-2-o-painel-no-computador)
+
 ## v1.11.0 (28/12/2026)
 
 - **Uma trava só.** Antes, cada comando passava por duas travas. A antiga saiu inteira, e a nova faz o que as duas faziam. (plano 271226-uma-trava-so)

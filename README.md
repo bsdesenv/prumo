@@ -159,6 +159,7 @@ Os comandos com barra são do Claude Code. No OpenCode, peça pelo nome.
 | `npx @bsdesenv/prumo@1.11.0 instalar` | Instala no projeto, com perguntas |
 | `npx @bsdesenv/prumo@1.11.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
 | `npx @bsdesenv/prumo@1.11.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
+| `npx @bsdesenv/prumo@1.11.0 painel` | Mostra o que está pronto, o que anda e o que falta, no terminal e num README só seu |
 | `npx @bsdesenv/prumo@1.11.0 remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
 | `npx @bsdesenv/prumo@1.11.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
 
@@ -213,7 +214,7 @@ commit, o prumo não mexe nelas e avisa. Quem altera o código é o agente, quan
 Pelo prumo, não. Ele não tem servidor nem telemetria, e seu código continua indo só para onde o
 agente já manda, o provedor do modelo. O prumo usa a internet para quatro coisas: ver se há versão
 nova, uma vez por dia; consultar documentação de bibliotecas pelo context7, que vem configurado e você pode tirar;
-nas frentes de dev, falar com o repositório remoto (git fetch e git push) e ler o resultado do CI
+nas frentes de dev e no comando do painel, falar com o repositório remoto (git fetch e, nas frentes, git push) e ler o resultado do CI
 pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num repositório à parte,
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`, que o
 instalar também usa), só com o servidor que você escolheu.
@@ -236,6 +237,16 @@ O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.11.0 instalar`, escolhe
 Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
 
 Os dois também podem dividir um mesmo plano. A Ana pede o plano ao assistente, diz que são duas pessoas e aprova; o assistente envia o plano ao servidor do ambiente, e ele chega ao Beto. Quando a parte que vem antes das duas está pronta e o código dela enviado, a Ana diz ao assistente "sou a frente 1" e o Beto, "sou a frente 2" (frente é a parte de cada um). O código de cada um vai pelo git do projeto; o plano, o que já está pronto e os recados entre os dois vão pelo ambiente. A mensagem do commit não leva nada do plano.
+</details>
+
+<details>
+<summary>Como vejo o que está acontecendo no projeto?</summary>
+<br>
+Na pasta do projeto, rode <code>npx @bsdesenv/prumo@1.11.0 painel</code>. Ele mostra o que está pronto, o
+que anda, o que falta e quem espera por quem: a Ana vê ali que o Beto aguarda uma resposta dela. Grava
+também um README só seu, dentro da pasta do git, que se atualiza enquanto você trabalha. É opcional, não
+entra no commit, e <code>npx @bsdesenv/prumo@1.11.0 painel --remover</code> desliga. Os detalhes estão na
+<a href="docs/DOCUMENTACAO.md#8b-o-painel-o-que-está-acontecendo-no-projeto">documentação técnica</a>.
 </details>
 
 <details>

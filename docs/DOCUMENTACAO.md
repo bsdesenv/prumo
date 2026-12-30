@@ -19,6 +19,7 @@ cada peça.
 6. [O que aparece no projeto depois da instalação](#6-o-que-aparece-no-projeto-depois-da-instalação)
 7. [A pasta `spec/`, arquivo por arquivo](#7-a-pasta-spec-arquivo-por-arquivo)
 8. [O fluxo de trabalho: SPECIFY, PLAN, TASKS, IMPLEMENT](#8-o-fluxo-de-trabalho-specify-plan-tasks-implement)
+8B. [O painel: o que está acontecendo no projeto](#8b-o-painel-o-que-está-acontecendo-no-projeto)
 9. [Quem executa cada tarefa (e por que isso é dinheiro)](#9-quem-executa-cada-tarefa-e-por-que-isso-é-dinheiro)
 - [Se um termo chegar ao GitHub](#se-um-termo-chegar-ao-github)
 10. [As travas: o que o kit bloqueia sozinho](#10-as-travas-o-que-o-kit-bloqueia-sozinho)
@@ -922,6 +923,177 @@ absorver o que passou a existir — o módulo novo entra no `produto.md`.
 
 ---
 
+## 8B. O painel: o que está acontecendo no projeto
+
+O painel responde, num lugar só: o que está pronto, o que anda, o que falta e quem espera por quem.
+Ele lê os planos, a spec e o git, mostra no terminal e grava um README só seu, dentro da pasta do git.
+É opcional: nada dele liga antes de você rodar o comando.
+
+```bash
+npx @bsdesenv/prumo@1.11.0 painel
+```
+
+Rode numa pasta do projeto. Sem dizer a tela, sai a tela `agora`. Num projeto em que a Ana e o Beto
+dividem um plano, ela começa assim no computador da Ana:
+
+```
+loja-ana · Agora
+
+Nenhuma tarefa em andamento. A próxima é a T-002, “Parte 2”. 1 coisa espera por
+Ana.
+O que está em andamento no computador de Beto não se vê daqui; o último envio é
+de 29 dez, 21:22.
+```
+
+### O que cada tela responde
+
+O menu do README é o mesmo no topo de cada tela, e cada tela abre com a resposta em uma frase.
+
+| Tela | Nome no comando | A pergunta que ela responde |
+|---|---|---|
+| Agora | `agora` | O que está acontecendo, e quem espera por quem? |
+| Planos | `planos` | O que está pronto em cada plano, o que está aberto e o que já fechou? |
+| Um plano | `plano` | Em que fase está, o que falta, o que depende do quê e que prova cada tarefa tem? Escolha com `--plano ID`; sem ele, sai o plano mais adiantado |
+| Frentes | `frentes` | O que é de cada pessoa, e o que ela está fazendo? |
+| Mensagens | `mensagens` | Que recados as frentes trocaram, e o que está sem resposta? |
+| Linha do tempo | `tempo` | O que aconteceu, por dia: tarefas, recados, entregas e commits? |
+| Produto | `produto` | Para onde o projeto vai, o que está em aberto, as regras e as funcionalidades |
+| Ambiente | `ambiente` | O que o assistente tem ligado neste projeto, e há algo a acertar? Onde cada parte mora, modelos, agentes, travas, avisos, permissões, servidores MCP, skills, extras, ganchos do git e o último consumo medido. Só nomes e contagens, nunca o valor de uma chave ou de uma variável |
+| Consumo | `consumo` | Quanto se gastou nos últimos 7 dias, por dia e nível de modelo? |
+
+A tela `consumo` só existe no terminal. Ela lê as conversas guardadas na sua máquina, leva alguns
+segundos e guarda só número, dia e nível. O resultado aparece depois na tela Ambiente, com o dia da
+medida. Com o extra de custo desligado, ela diz como ligar.
+
+### As opções do comando
+
+| Opção | O que faz |
+|---|---|
+| `--plano ID` | Diz qual plano a tela `plano` mostra |
+| `--sem-rede` | Não busca no servidor antes de ler |
+| `--json` | Imprime os dados em JSON. Não grava o README nem liga o painel |
+| `--remover` | Tira o painel deste computador. Vai sozinho, sem tela e sem outra opção |
+| `--help` (ou `-h`) | Mostra a ajuda |
+
+É uma tela por vez.
+
+### Onde se lê
+
+**No terminal.** A tela que você pediu. Antes de ler, o comando busca no servidor o que os outros
+enviaram, sem mexer na sua pasta. Sem rede, mostra o que tem e diz a hora da última busca.
+
+**No computador.** As mesmas telas, menos a de consumo, em `.git/prumo/painel/README.md`, com desenhos.
+O explorador de arquivos do VS Code costuma esconder a pasta `.git`. Por isso o comando mostra o caminho
+e o que fazer:
+
+1. Cole no terminal do VS Code a linha que começa com `code`.
+2. Aperte `Ctrl+Shift+V` (no Mac, `Cmd+Shift+V`) para ver a prévia.
+
+O arquivo é regravado sozinho. Se a prévia aberta não mostrar a mudança, feche e abra de novo.
+
+### O que o painel grava
+
+Tudo fica dentro da pasta do git:
+
+| Onde | O que é |
+|---|---|
+| `.git/prumo/painel/README.md`, `telas/` e `img/` | O README, as telas e os desenhos |
+| `.git/prumo/painel/codigo/` | A cópia do painel que os avisos rodam. Com ela ali, o painel está ligado |
+| `.git/prumo/painel/lidos.json` | O que já se leu dos planos, para a próxima vez ser mais rápida |
+| `.git/prumo/painel/consumo.json` | A última medida de consumo |
+| `.git/prumo/painel/erro.txt` | A falha da última atualização, se houve: o tipo do erro e o lugar no código |
+| `.git/prumo/painel/trava` e `pedido` | Deixam um desenho por vez |
+| `.git/prumo/fatos` | O registro de quando cada tarefa andou: plano, tarefa, estado, agente e hora. Nenhum texto de conversa. Fica depois do `--remover` |
+
+Numa outra pasta de trabalho do mesmo projeto (worktree), o README dela fica na pasta do git dela. O
+comando mostra o caminho certo.
+
+### O que redesenha o README
+
+Depois da primeira vez, o README se redesenha:
+
+- no commit, na troca de branch, no merge, no pull e no commit reescrito (`amend` e `rebase`), pelos
+  ganchos do git. Eles só rodam com a trava do commit do prumo ligada;
+- quando o assistente passa uma tarefa a um ajudante e quando termina de responder, no Claude Code e no
+  OpenCode ([o `aviso-painel`](#o-que-roda-em-cada-momento)). A tarefa entregue aparece como andando;
+- quando você roda o comando.
+
+Ele faz isso ao lado, sem segurar o commit nem a resposta, e sem ir à rede. Numa outra pasta de trabalho,
+redesenha a dela e a principal, cada uma só se já tem README. Quando o projeto passa a uma versão do prumo
+mais nova que a da cópia, ele para e põe no topo do README o comando que o traz de volta. O
+`atualizar --aplicar` troca a cópia ([seção 16](#o-mecanismo-manifesto-histórico-e-versão)).
+
+### Como desligar o painel
+
+```bash
+npx @bsdesenv/prumo@1.11.0 painel --remover
+```
+
+Saem o README, as telas e a cópia do código, de todas as pastas de trabalho. Fica só o registro
+`.git/prumo/fatos`, que você pode apagar. Com o painel desligado, os avisos não fazem nada. O
+`prumo remover` também o tira ([seção 16B.10](#16b10-o-remover)).
+
+### O que o painel não faz
+
+- Não vai à rede sozinho: só o comando busca no servidor, e `--sem-rede` pula a busca.
+- Não manda nada para fora do seu computador.
+- Não entra no commit: mora dentro da pasta do git.
+- Não muda plano, spec, código nem outro arquivo do projeto.
+
+### O painel em cada situação
+
+| Situação | O que você vê |
+|---|---|
+| Um dev só | Você e as suas tarefas, sem falar em frente |
+| Dois devs ou mais | Um bloco por frente, quantas o plano tiver. O que a outra pessoa já enviou aparece. O que ela está fazendo agora não se vê daqui: a tela diz isso, com a hora do último envio |
+| O plano passa de um dev para dois, ou há um plano de cada jeito | Cada plano é lido por si, toda vez. O que já foi registrado continua, porque o registro é por plano e tarefa |
+| O ambiente vai com o projeto | A hora, o autor e o commit de cada tarefa saem da história do git |
+| O ambiente fica só na máquina, que é o Recomendado do instalador | Saem dos commits ligados à tarefa e do registro desta máquina |
+| O ambiente num repositório à parte | Saem da história dele, e o servidor é o remoto dele, que se chama `ambiente` |
+| Uma parte em cada lugar | Cada tela segue o lugar do que ela mostra |
+| Outra pasta de trabalho do mesmo projeto (worktree) | Se os planos não vieram com ela, o painel lê os da pasta principal e diz isso |
+| Sem servidor, ou sem rede | Mostra o que há na máquina. Sem servidor, diz isso; sem rede, diz a hora da última busca |
+| Sem git, sem o prumo, ou ainda sem plano | Diz o que falta e o primeiro passo. Sem git ou sem o prumo, só mostra no terminal: não grava o README |
+| Plano antigo, fora do formato de hoje | Aparece como texto, com o link para o arquivo. Nunca some |
+| Claude Code, OpenCode, ou os dois | A tela Ambiente mostra o que cada um tem |
+
+### Limites do painel
+
+**Quando ele não se atualiza:**
+
+- Quem trabalha à mão, sem a trava do commit ligada e sem assistente, só vê o README mudar com o comando.
+  A tela diz a hora da leitura.
+- O OpenCode 2 não carrega os plugins do kit: nele, só os ganchos do git e o comando atualizam o painel.
+
+**O que pode aparecer diferente do que você espera:**
+
+- Se outra trava recusa uma tarefa logo depois de ela ser entregue, o painel a mostra como andando. Depois
+  de 2 horas sem notícia, a tela diz “sem notícia desde”.
+- No Claude Code, um pedido a um agente com mais de cem mil caracteres pode não anotar a tarefa. O painel
+  só se redesenha.
+- O plano que só existe em outro branch não aparece. As exceções são o branch em que o trabalho se junta,
+  o `main` do servidor, os das frentes (`frente/...`) e o do servidor que o seu branch acompanha.
+- Num conflito de junção do plano em que você fica com um lado inteiro, a tarefa vale pelo estado mais
+  adiantado.
+- Ctrl+C no meio da busca no servidor pode perder a hora da última busca.
+- Um projeto baixado com clone parcial mostra só o que já foi baixado.
+
+**O que fica de fora:**
+
+- A conversa feita em outra pasta de trabalho não entra no consumo: ele soma as da pasta principal.
+- Do OpenCode, só o `opencode.json` é lido. O `opencode.jsonc` não.
+
+**Segurança:**
+
+- A descrição de um agente ou de uma skill aparece como está escrita. Se houver uma chave ali, ela aparece
+  junto.
+- Quem altera de propósito a cópia em `.git/prumo/painel/codigo` faz o painel rodar outra coisa. A trava de
+  comandos não vigia essa pasta, como já não vigia a `.git/hooks`.
+- O painel não grava através de um link dentro da pasta do git. Mas quem já pode escrever no seu `.git` é um
+  risco antes dele.
+
+---
+
 ## 9. Quem executa cada tarefa (e por que isso é dinheiro)
 
 Modelos de IA têm tamanhos e preços diferentes. Um modelo leve resolve uma edição mecânica tão
@@ -1111,7 +1283,7 @@ Com a instalação pela metade (há `spec/_fontes/kit.json` e ainda falta `spec/
 
 Teste: `node .opencode/plugins/aviso-cache.test.mjs`.
 
-**O `aviso-painel` (os dois assistentes).** O `.claude/hooks/aviso-painel.sh` e o `.opencode/plugins/aviso-painel.js` mandam à cópia do painel, sem esperar por ela, a entrega de uma tarefa a um subagente e o fim de cada resposta. Do pedido ao subagente, só se lê a linha que o abre, `Tarefa: T-NNN`, que o roteiro do kit manda pôr: com ela, o painel anota a tarefa, o agente pedido e a hora, e mostra a tarefa como andando; sem ela, só se redesenha. Nenhum outro texto do pedido é guardado. Com o painel desligado, eles saem sem fazer nada. No Claude Code, um pedido com mais de cem mil caracteres pode chegar cortado à cópia, e então o painel só se redesenha. O OpenCode 2 não carrega os plugins do kit: nele, o painel só se redesenha pelos ganchos do git e pelo comando.
+**O `aviso-painel` (os dois assistentes).** O `.claude/hooks/aviso-painel.sh` e o `.opencode/plugins/aviso-painel.js` mandam à cópia do painel, sem esperar por ela, a entrega de uma tarefa a um subagente e o fim de cada resposta. Do pedido ao subagente, só se lê a linha que o abre, `Tarefa: T-NNN`, que o roteiro do kit manda pôr: com ela, o painel anota a tarefa, o agente pedido e a hora, e mostra a tarefa como andando; sem ela, só se redesenha. Nenhum outro texto do pedido é guardado. Com o painel desligado, eles saem sem fazer nada. O que o painel é, como se desliga e os limites estão na [seção 8B](#8b-o-painel-o-que-está-acontecendo-no-projeto).
 
 ### 10.1. A trava de comandos
 
@@ -1975,7 +2147,7 @@ peça mantida fica desatualizada, a versão gravada não avança, e o grupo dela
 ainda tem marcador faz o fim mandar dizer ao agente "continue a atualização do prumo". O registro `adaptadas` de versões
 antigas é ignorado e sai no `--aplicar`.
 
-**O painel acompanha a atualização.** Com o painel ligado, o `--aplicar` troca a cópia dele, em
+**O painel acompanha a atualização.** Com o [painel](#8b-o-painel-o-que-está-acontecendo-no-projeto) ligado, o `--aplicar` troca a cópia dele, em
 `.git/prumo/painel`, antes de anotar a versão nova, e pede o redesenho; a falha ao trocar não para a
 atualização: sai numa linha no fim, com o comando, e a cópia antiga, que fica, avisa no próprio painel que
 parou.
@@ -2076,6 +2248,7 @@ prumo instalar [--projeto DIR] [--etapa ignorar|maquina|modelos|trava]...
                   [--simular] [--sem-perguntas] [--recomendado]
 prumo atualizar [--aplicar] [--escolhas] [--projeto DIR] [--trocar CAMINHO] [--aceitar]
 prumo remover [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
+prumo painel [tela] [--plano ID] [--sem-rede] [--json] [--remover]   # seção 8B
 prumo caminho
 prumo --help | --version
 ```
@@ -2327,7 +2500,7 @@ Abra o Claude Code nesta pasta e cole:
 continue a instalação do prumo
 ```
 
-Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor. A linha do painel sai uma vez, no fim de quem instalou, e não sai para quem já ligou o painel, na subpasta de um repositório, no `--simular` nem no `instalar` que o `atualizar` chama.
+Embaixo vem o rodapé, numa linha: o endereço do pacote, a licença e o autor. A linha do painel sai uma vez, no fim de quem instalou, e não sai para quem já ligou o painel, na subpasta de um repositório, no `--simular` nem no `instalar` que o `atualizar` chama. O comando está na [seção 8B](#8b-o-painel-o-que-está-acontecendo-no-projeto).
 
 Com o servidor já ligado, o item do ambiente só aparece quando há o que enviar, com o título "Enviar ao servidor o que você mudou". Quando só a versão é anotada no `kit.json`, a primeira linha do fim diz isso e conta o arquivo, no lugar de "nada foi escrito".
 
@@ -2813,6 +2986,7 @@ package.json                # o pacote npm: versão, bin, files e o prepack
 instalar.py                 # a linha de comando da instalação: respostas, perguntas e etapas
 atualizar.py                # a parte mecânica das duas portas: diagnostica e traz as cópias diretas
 remover.py                  # a remoção: tira o que o kit pôs, e só isso
+painel.py                   # a entrada do `prumo painel`; o miolo é o instalador/painel/
 conferir-maquina.sh         # o primeiro comando dos roteiros: git, bash, python3 e o runtime
 testar.sh                   # todos os harnesses do kit, o mesmo que o CI roda a cada push
 backup.sh                   # empacota a camada de IA fora do repositório
@@ -2820,6 +2994,7 @@ verificar-generico.permitidos  # as exceções da trava de genérico, lidas na r
 
 bin/prumo.mjs            # o shim do npx: caminho, --version, --help e o repasse ao Python
 instalador/                 # as etapas do instalador: respostas, perguntas, ações, cópias, git e pendências
+instalador/painel/          # o painel: a leitura do projeto, as telas e os avisos (seção 8B)
 skills/ambiente-ia/SKILL.md # o roteador: acha o kit, confere se o projeto tem o ambiente e escolhe o roteiro
 historico/                  # o histórico gerado para o modo pacote (fora do git)
 tests/                      # os harnesses do kit, um por módulo; o testar.sh acha todos pelo nome

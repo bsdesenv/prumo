@@ -564,6 +564,8 @@ Depois, para cada item que ainda aparece, um de cada vez:
 
 No OpenCode, ofereça também um modelo mais barato para as tarefas simples: o papel `leve`, com `--modelo opencode:leve=<id>` (o id tem de constar em `opencode models` desta máquina). Diga que, sem escolha, o OpenCode segue com o modelo que a pessoa já usa.
 
+**Por último, conte do painel**, em duas ou três frases: ele mostra o que está pronto, o que anda e o que falta; o comando é `npx @bsdesenv/prumo@1.11.0 painel`, numa pasta do projeto; é opcional. Não o rode por ela: rodar o comando é o que liga o painel.
+
 ---
 
 ## Como saber se deu certo
