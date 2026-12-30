@@ -4,7 +4,7 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.12.0 (30/12/2026)
 
 - **Veja o que está acontecendo no projeto.** O `prumo painel` mostra o que está pronto, o que anda, o que falta e quem espera por quem, no terminal e num README só seu, dentro da pasta do git: nada vai para o projeto. Ele só busca no servidor quando você o roda. (plano 281226-2-o-painel-no-computador)
 
