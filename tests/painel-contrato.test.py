@@ -140,7 +140,8 @@ conferir("a lista de nomes", [frases.lista(x) for x in ([], ["Ana"], ["Ana", "Be
          == ["", "Ana", "Ana e Beto", "Ana, Beto e Caio"])
 conferir("a data sai sempre inteira", frases.quando("2026-12-28T17:40:00-03:00") == "28 dez, 17:40")
 conferir("no terminal, a hora sai pelo tempo que passou",
-         frases.ha("2026-12-28T17:40:00-03:00", "2026-12-28T17:52:10-03:00") == "há 12 min")
+         frases.ha("2026-12-28T17:40:00-03:00", "2026-12-28T17:52:10-03:00") == "há 12 min"
+         and frases.ha("2026-12-28T17:52:00-03:00", "2026-12-28T17:52:10-03:00") == "há 1 min")
 
 # O pacote: a cópia que os gatilhos rodam não tem o resto do kit do lado (D1)
 DO_KIT = {os.path.splitext(n)[0] for n in os.listdir(RAIZ)}

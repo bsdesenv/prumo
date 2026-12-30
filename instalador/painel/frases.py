@@ -63,11 +63,11 @@ def quando(hora):
 
 
 def ha(hora, agora):
-    """há 12 min, há 3 h, há 2 dias: para o terminal, que se lê na hora."""
+    """há 12 min, há 3 h, há 2 dias: para o terminal, que se lê na hora. O que foi neste minuto sai "há 1 min"."""
     a, b = _data(hora), _data(agora)
     if not a or not b or len(hora) == 10:
         return quando(hora)
-    minutos = max(0, int((b - a).total_seconds() // 60))
+    minutos = max(1, int((b - a).total_seconds() // 60))
     if minutos < 60:
         return "há %d min" % minutos
     return "há %d h" % (minutos // 60) if minutos < 48 * 60 else "há %d dias" % (minutos // 1440)
