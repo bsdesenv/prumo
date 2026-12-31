@@ -3,8 +3,9 @@ O enviar --so, que manda só alguns caminhos, mora no publicar.py e usa o que es
 
 Só a biblioteca padrão, o contrato, a varredura e o sobreposto. O receber nunca
 envia. O enviar confere o host confirmado e os caminhos, busca o main do servidor, varre a faixa que o servidor
-não tem, avisa e só então dá o push, com o gancho pre-push por cima. Ele manda só o que já está salvo: o salvar
-não entra aqui. Quando os dois lados andaram, os dois comandos juntam antes (junta.py).
+não tem, passa os planos pelo portão do projeto, avisa e só então dá o push, com o gancho pre-push por cima. Ele
+manda só o que já está salvo: o salvar não entra aqui. Quando os dois lados andaram, os dois comandos juntam antes
+(junta.py).
 
 Todo git do sobreposto passa por ContratoAmbiente.git_sobreposto, rodado na pasta do projeto (o ls-files lista a
 partir dela). O servidor é sempre buscado pela URL de envio efetiva, para o que se confere ser o que recebe o push.
@@ -12,6 +13,7 @@ partir dela). O servidor é sempre buscado pela URL de envio efetiva, para o que
 
 import os
 import re
+import subprocess
 import sys
 
 from instalador import destinos as D
@@ -24,7 +26,7 @@ from instalador.ambiente import clonar as K
 from instalador.ambiente import sobreposto as S
 from instalador.passos_ambiente import como_criar_o_repositorio
 from instalador.ambiente import varredura as V
-from instalador.ambiente.contrato import ContratoAmbiente as C
+from instalador.ambiente.contrato import ContratoAmbiente as C, _ambiente_limpo
 from instalador.ambiente.ponte import Ponte
 from instalador.ambiente.vez import vez
 
@@ -33,6 +35,7 @@ REF_RASTREIO = f"refs/remotes/{C.REMOTO}/{C.RAMO}"
 LIMITE_LISTA = 20  # os arquivos do aviso e os commits de cada lado, até este número
 CONVITE_PENDENTE = os.path.join("prumo", "convite-pendente")  # no git-dir: a mensagem da equipe ainda não saiu
 TENTATIVAS = 3  # quantas vezes o enviar junta de novo quando o servidor anda no meio do envio
+PRAZO_DO_PORTAO = 60  # segundos: conferir 80 planos, antes e depois, leva uns 16
 
 
 class _ServidorFora(Exception):
@@ -528,9 +531,30 @@ def _tentar_envio(gitdir, projeto, url, host, aceitar):
     return _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar)
 
 
+def _barrado_pelo_portao(projeto, base, head):
+    """O portão dos planos do projeto (frentes.sh planos), de `base` a `head`. True quando ele recusa, com a recusa na
+    tela. Sem nada no servidor (`base`) ou sem o portão instalado, não há o que conferir; o que ele não consegue
+    responder não prende o envio."""
+    fontes = os.path.join(projeto, "spec", "_fontes")
+    if not base or not os.path.isfile(os.path.join(fontes, "frentes", "planos.sh")):
+        return False
+    try:
+        r = subprocess.run(["sh", os.path.join(fontes, "frentes.sh"), "planos", "--ambiente", base, head], cwd=projeto,
+                           env=_ambiente_limpo(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=PRAZO_DO_PORTAO, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        r = None
+    if r and r.returncode == 1:
+        print("recusado: " + r.stderr.strip())
+        return True
+    if not r or r.returncode:
+        print("os planos não foram conferidos: o portão do projeto não respondeu. O envio segue.")
+    return False
+
+
 def _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar=False, so=False):
-    """O trecho comum do enviar e do enviar --so: os caminhos, a varredura, o aviso e o push de `head` em linha reta
-    sobre `base`. None: o servidor andou entre a busca e o push."""
+    """O trecho comum do enviar e do enviar --so: os caminhos, a varredura, o portão dos planos, o aviso e o push de
+    `head` em linha reta sobre `base`. None: o servidor andou entre a busca e o push."""
     commits = V.commits_da_faixa(gitdir, base, head)
     fora = V.caminhos_fora_da_faixa(gitdir, base, head)
     for commit, caminho in fora:
@@ -549,6 +573,8 @@ def _conferir_e_enviar(gitdir, projeto, host, base, head, aceitar=False, so=Fals
         return C.SAIDA_RECUSADO
     if V.achados_da_faixa(gitdir, base, head):
         print("recusado: ainda há achados depois do aceite; nada foi enviado")
+        return C.SAIDA_RECUSADO
+    if _barrado_pelo_portao(projeto, base, head):
         return C.SAIDA_RECUSADO
     _aviso(gitdir, projeto, host, base, head, commits, so)
     with V.dizendo("Conferindo de novo e enviando ao servidor..."):

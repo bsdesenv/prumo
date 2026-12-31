@@ -431,7 +431,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/scripts/frentes/indice.test.sh pecas/scripts/frentes/frentes.test.sh tests/frentes-aparte.test.py tests/frentes-aparte-ataques.test.py tests/frentes-cenario.test.sh
 - executor: mecanico
 
-### T-3705 — O envio do ambiente à parte [pendente]
+### T-3705 — O envio do ambiente à parte [concluida]
 - refs: AC-3706
 - depende: T-3702
 - escreve: instalador/ambiente/troca.py, tests/ambiente-troca.test.py

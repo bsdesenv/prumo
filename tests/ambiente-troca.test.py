@@ -24,6 +24,7 @@ import driver  # noqa: E402
 from instalador import problemas as PB
 from instalador import destinos as D  # noqa: E402
 from instalador.ambiente import local as L  # noqa: E402
+from instalador.ambiente import publicar as P  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
 from instalador.ambiente import troca as T  # noqa: E402
 from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
@@ -425,6 +426,83 @@ def provas_do_enviar_avanco(tmp):
              ref_do(b["srv"], "refs/heads/main") == head(b["gitdir"], b["projeto"]))
 
 
+def plano_em_execucao(*extra):
+    """Um plano em execução que o validador aprova; cada linha de `extra` no cabeçalho do bloco é uma FALHA."""
+    tarefa = ("### T-001 — Contrato [pendente]\n- refs: AC-001\n- depende: -\n- escreve: src/a.ts\n- possui: -\n- le: -\n"
+              "- contexto: -\n- prova: o contrato existe\n- verifica: npm test\n- executor: mecanico\n")
+    bloco = ["limite: 2", "devs: 1", "justificativa: prova do portão", "parada: etapa vermelha para a fila", *extra]
+    return ("# Feature: Pedido\n\n> status: em-implementacao\n\n## Histórias\n\n#### AC-001 — Contrato\n\n"
+            "## Grafo de execução\n\n```plano\n" + "\n".join(bloco) + "\n\n" + tarefa + "```\n").encode("utf-8")
+
+
+def com_portao(tmp, nome):
+    """O ambiente de prova com o frentes.sh, o portão e o validador instalados em spec/_fontes/."""
+    a = ambiente(tmp, nome)
+    fontes = os.path.join(a["projeto"], "spec", "_fontes")
+    scripts = os.path.join(AQUI, "pecas", "scripts")
+    shutil.copytree(os.path.join(scripts, "frentes"), os.path.join(fontes, "frentes"))
+    for peca in ("frentes.sh", "verificar-plano.sh"):
+        shutil.copy(os.path.join(scripts, peca), fontes)
+    return a
+
+
+def provas_do_portao(tmp):
+    a = com_portao(tmp, "portao")
+    publicar(a, PLANO, plano_em_execucao())
+    salvar(a, PLANO, plano_em_execucao("erro_x: 1"))
+    antes = ref_do(a["srv"], "refs/heads/main")
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    conferir("plano em execução com erro novo não é enviado",
+             rc == 1 and ref_do(a["srv"], "refs/heads/main") == antes and "Vai para" not in texto
+             and texto.startswith("recusado: o plano " + PLANO) and "\nFALHA" in texto and "erro_x" in texto)
+    os.environ["GIT_DIR"] = os.path.join(a["raiz"], "de-um-gancho")
+    rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+    del os.environ["GIT_DIR"]
+    conferir("com o GIT_DIR de um gancho no ambiente, o portão ainda confere o projeto",
+             rc == 1 and "erro_x" in texto and ref_do(a["srv"], "refs/heads/main") == antes)
+
+    fora = os.path.join(a["raiz"], "fora")
+    escrever(os.path.join(fora, PLANO), plano_em_execucao("erro_y: 1"))
+    mensagem = os.path.join(a["raiz"], "mensagem")
+    escrever(mensagem, "plano de prova\n")
+    rc, texto = chamar(P.enviar_so, a["projeto"], fora, [PLANO], antes, mensagem)
+    conferir("o enviar --so passa pelo mesmo portão",
+             rc == 1 and "recusado: " in texto and "erro_y" in texto and ref_do(a["srv"], "refs/heads/main") == antes)
+
+    # o portão que não responde: o código que não é 0 nem 1, e o prazo vencido
+    portao = os.path.join(a["projeto"], "spec", "_fontes", "frentes", "planos.sh")
+    for nome, corpo, prazo in (("com o código 2", "exit 2\n", None), ("com o prazo vencido", "sleep 5\n", 1)):
+        escrever(portao, corpo)
+        salvar(a, "docs/plans/151226-%s.md" % len(corpo), b"nota\n")
+        guardado = getattr(T, "PRAZO_DO_PORTAO", None)
+        if prazo:
+            T.PRAZO_DO_PORTAO = prazo
+        rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
+        T.PRAZO_DO_PORTAO = guardado
+        conferir("o portão que não responde, %s, não prende o envio e a tela diz" % nome,
+                 rc == 0 and "os planos não foram conferidos" in texto
+                 and ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
+
+    # o erro que já estava no servidor: o primeiro envio não tem com que comparar, e o segundo é um conserto parcial
+    b = com_portao(tmp, "erro_velho")
+    publicar(b, PLANO, plano_em_execucao("erro_x: 1", "erro_y: 1"))
+    salvar(b, PLANO, plano_em_execucao("erro_x: 1"))
+    rc, texto = chamar(T.AmbienteTroca.enviar, b["projeto"])
+    conferir("o erro que o servidor já tinha não prende o envio",
+             rc == 0 and "FALHA" not in texto and "conferidos" not in texto
+             and ref_do(b["srv"], "refs/heads/main") == head(b["gitdir"], b["projeto"]))
+
+    # as peças antigas: a casca do frentes.sh está lá, e o portão não
+    c = com_portao(tmp, "sem_portao")
+    os.remove(os.path.join(c["projeto"], "spec", "_fontes", "frentes", "planos.sh"))
+    publicar(c, PLANO, plano_em_execucao())
+    salvar(c, PLANO, plano_em_execucao("erro_x: 1"))
+    rc, texto = chamar(T.AmbienteTroca.enviar, c["projeto"])
+    conferir("projeto sem o portão envia como antes",
+             rc == 0 and texto.startswith("Vai para local") and "conferidos" not in texto
+             and ref_do(c["srv"], "refs/heads/main") == head(c["gitdir"], c["projeto"]))
+
+
 def provas_da_credencial():
     conferir("a URL com usuário e senha sai sem credencial",
              T._sem_credencial("https://usuario:senha" + "@ambiente.exemplo/org/x.git") == "https://***@ambiente.exemplo/org/x.git")
@@ -438,6 +516,7 @@ def provas(tmp, home):
     provas_do_host(tmp)
     provas_do_rastreio(tmp)
     provas_do_enviar_avanco(tmp)
+    provas_do_portao(tmp)
 
 
 CONF_BASE = "[url \"x\"]\n\tinsteadOf = nada\n"
