@@ -19,7 +19,7 @@ index b29926c..d59ef27 100755
      notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
      resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
 diff --git a/instalador/ambiente/clonar.py b/instalador/ambiente/clonar.py
-index ed50459..c34102b 100644
+index ed50459..070e2a9 100644
 --- a/instalador/ambiente/clonar.py
 +++ b/instalador/ambiente/clonar.py
 @@ -182,7 +182,7 @@ def aplicar_no_projeto(real, destinos, trava, grupos, avisar):
@@ -31,6 +31,15 @@ index ed50459..c34102b 100644
      feito = acoes_mod.executar(acoes, real)
      if feito["falhou"]:
          raise _Recusa(C.SAIDA_RECUSADO, "não deu para aplicar o exclude e a trava no projeto: "
+@@ -288,7 +288,7 @@ class _Clonagem:
+             igual = r.stdout == f.read()
+         if r.returncode == 0 and not igual:
+             raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o prumo instalado aqui. Rode `{P.NPX} remover`, "
+-                          f'depois `{P.NPX} instalar`, e escolha "Usar o ambiente da equipe"')
++                          f'depois `{P.PACOTE} instalar`, e escolha "Usar o ambiente da equipe"')
+ 
+     def trailer(self, chave):
+         r = self.sob("log", "-1", REF_LOCAL, f"--format=%(trailers:key={chave},valueonly)")
 diff --git a/instalador/atalho.py b/instalador/atalho.py
 new file mode 100644
 index 0000000..fdef454
@@ -174,6 +183,24 @@ index e1d9a14..b0710b3 100644
      pend = []
      for c in desejadas:
          code, lista = _git(proj, "ls-files", "--", c)
+diff --git a/instalador/problemas.py b/instalador/problemas.py
+index 5f67c1e..7ed4cb5 100644
+--- a/instalador/problemas.py
++++ b/instalador/problemas.py
+@@ -23,8 +23,11 @@ def _versao():
+         return "latest"
+ 
+ 
+-NPX = "npx @bsdesenv/prumo@" + _versao()
+-NPX_YES = "npx --yes @bsdesenv/prumo@" + _versao()
++PACOTE = "npx @bsdesenv/prumo@" + _versao()
++# O começo do comando nas telas: o atalho do projeto (pecas/scripts/prumo), quando foi ele que chamou.
++PELO_ATALHO = bool(os.environ.get("PRUMO_ATALHO"))
++NPX = "./prumo" if PELO_ATALHO else PACOTE
++NPX_YES = "./prumo" if PELO_ATALHO else "npx --yes @bsdesenv/prumo@" + _versao()
+ # O kit rodando de um clone (o .git é pasta, ou arquivo num worktree). Ali o npx da versão pode nem
+ # estar publicado ainda: o comando que a pessoa consegue rodar é o python3 do próprio clone.
+ CLONE = os.path.exists(os.path.join(AQUI, ".git"))
 diff --git a/instalador/remocao.py b/instalador/remocao.py
 index 3168aa8..4ecfdc1 100644
 --- a/instalador/remocao.py
@@ -205,84 +232,76 @@ index 3168aa8..4ecfdc1 100644
              for c in do_exclude:
                  if c in linhas_de(rel):
                      acoes.append({"tipo": "linha-fora", "arquivo": rel, "texto": c})
+diff --git a/instalador/tela/abrir.py b/instalador/tela/abrir.py
+index 64a239d..e634f49 100644
+--- a/instalador/tela/abrir.py
++++ b/instalador/tela/abrir.py
+@@ -180,7 +180,8 @@ def _o_que_houve(nome, codigo, interrompido):
+ def _ambiente(proj):
+     """O ambiente sem o que o npx pôs para o próprio pacote (o npm_* em minúsculas: o NPM_TOKEN é da pessoa), e
+     com o PWD do projeto: é ele, e não a pasta do processo, que o OpenCode abre."""
+-    limpo = {k: v for k, v in os.environ.items() if not k.startswith("npm_") and k != "INIT_CWD"}
++    limpo = {k: v for k, v in os.environ.items()
++             if not k.startswith("npm_") and k not in ("INIT_CWD", "PRUMO_ATALHO")}
+     return dict(limpo, PWD=proj)
+ 
+ 
+diff --git a/instalar.py b/instalar.py
+index 4b57717..5959f2a 100644
+--- a/instalar.py
++++ b/instalar.py
+@@ -864,7 +864,7 @@ def _dica_da_equipe(ctx, proj, registro_antes, resultado):
+     print()
+     for linha in ("Recebeu da equipe o endereço do ambiente?",
+                   "Rode " + problemas.comando(problemas.NPX + " remover") + " (ele guarda uma cópia)",
+-                  "e depois " + problemas.comando(problemas.NPX + " instalar")):
++                  "e depois " + problemas.comando(problemas.PACOTE + " instalar")):
+         print(" " * ui.RECUO + ui.fraco(linha))
+ 
+ 
 diff --git a/maquina.json b/maquina.json
-index b65108f..0415fe5 100644
+index b65108f..995c3be 100644
 --- a/maquina.json
 +++ b/maquina.json
 @@ -40,6 +40,7 @@
     "grupo": "pecas/spec/prumo/SKILL.md",
     "core": true
    },
-+  {"origem": "pecas/scripts/prumo", "destino": "prumo", "sinal": "spec", "grupo": "frentes", "executavel": true, "core": true},
++  {"origem": "pecas/scripts/prumo", "destino": "prumo", "sinal": "spec", "grupo": "pecas/scripts/prumo", "executavel": true, "core": true},
    {
     "origem": "pecas/scripts/instalar-review.sh",
     "destino": "spec/_fontes/instalar-review.sh",
-diff --git a/pecas/scripts/frentes/comum.sh b/pecas/scripts/frentes/comum.sh
-index dd90668..15174be 100644
---- a/pecas/scripts/frentes/comum.sh
-+++ b/pecas/scripts/frentes/comum.sh
-@@ -121,15 +121,16 @@ planos_servidor() {
- # tem o `salvar --apagar` (1.9.1): sem ele, o prompt órfão não sai do ambiente à parte. O `enviar --so --de`, que a
- # atualização com cópia pendente pede, já vem nela (1.9.0).
- # shellcheck disable=SC2154
-+versao_do_pacote() {
-+  [ -f "$RAIZ/spec/_fontes/kit.json" ] || return 0
-+  sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
-+    "$RAIZ/spec/_fontes/kit.json" | sed -n '1p'
-+}
-+
- amb() {
-   _c_min=1.9.1
--  _c_v=""
--  if [ -f "$RAIZ/spec/_fontes/kit.json" ]; then
--    _c_v=$(sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
--      "$RAIZ/spec/_fontes/kit.json" | sed -n '1p')
--  fi
--  # shellcheck disable=SC2086
--  _c_v=$(printf '%s\n' "$_c_min" $_c_v | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n '$p')
-+  # shellcheck disable=SC2046
-+  _c_v=$(printf '%s\n' "$_c_min" $(versao_do_pacote) | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n '$p')
-   (cd "$RAIZ" && npx --yes "@bsdesenv/prumo@$_c_v" ambiente "$@" < /dev/null)
- }
- 
 diff --git a/pecas/scripts/prumo b/pecas/scripts/prumo
 new file mode 100755
-index 0000000..4a10b3e
+index 0000000..6c2694b
 --- /dev/null
 +++ b/pecas/scripts/prumo
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,32 @@
 +#!/bin/sh
 +# prumo:atalho-do-kit
 +# O prumo dentro do projeto: ./prumo <comando>. As frentes rodam dos arquivos do projeto, sem rede; o resto, no pacote
-+# do npm, na versão que o projeto usa.
++# do npm, na versão que o projeto usa. O `atualizar` busca a mais nova.
 +raiz=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 +fontes=$raiz/spec/_fontes
-+PRUMO_ATALHO=$raiz/prumo
-+export PRUMO_ATALHO
++# As telas dizem ./prumo a quem chamou por aqui. As do remover, não: este arquivo sai com ele.
++[ "${1:-}" = remover ] || export PRUMO_ATALHO=1
 +
-+precisa() {
-+  [ -f "$1" ] && return 0
++frentes() {
++  [ -f "$fontes/frentes.sh" ] && exec sh "$fontes/frentes.sh" "$@"
 +  echo "prumo: faltam arquivos do prumo neste projeto (spec/_fontes). Rode: ./prumo atualizar --aplicar" >&2
 +  exit 2
 +}
 +
 +case "${1:-} ${2:-}" in
-+  "frentes "*)
-+    precisa "$fontes/frentes.sh"
-+    shift
-+    exec sh "$fontes/frentes.sh" "$@" ;;
-+  "ajuda frentes" | "help frentes")
-+    precisa "$fontes/frentes.sh"
-+    exec sh "$fontes/frentes.sh" --help ;;
++  "frentes "*) shift; frentes "$@" ;;
++  "ajuda frentes" | "help frentes") frentes --help ;;
 +esac
 +
++# Do kit.json vale o começo vX.Y.Z: o de um clone, vX.Y.Z-3-g..., não está no npm.
 +versao=""
-+if [ "${1:-}" != atualizar ]; then
-+  precisa "$fontes/frentes/comum.sh"
-+  RAIZ=$raiz
-+  # shellcheck source=/dev/null
-+  . "$fontes/frentes/comum.sh"
-+  versao=$(versao_do_pacote)
++if [ "${1:-}" != atualizar ] && [ -f "$fontes/kit.json" ]; then
++  versao=$(sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
++    "$fontes/kit.json" | sed -n '1p')
 +fi
 +command -v npx > /dev/null 2>&1 || {
 +  echo "prumo: falta o npx, que vem com o Node 22 ou mais novo (https://nodejs.org)." >&2
