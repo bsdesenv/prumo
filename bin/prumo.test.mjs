@@ -30,9 +30,20 @@ function lerJson(caminho) {
   return JSON.parse(fs.readFileSync(caminho, "utf8"))
 }
 
-// Roda um script com o node, sem shell, e devolve a saída como texto.
+// A casa e a configuração do git são de mentira: a sonda não lê o que é da máquina de quem roda o teste.
+const CASA = join(TMP, "casa")
+fs.mkdirSync(CASA)
+const ISOLADO = { HOME: CASA, GIT_CONFIG_GLOBAL: join(CASA, "gitconfig"), GIT_CONFIG_NOSYSTEM: "1" }
+
+// Roda um script com o node, sem shell, e devolve a saída como texto. Sem pasta, roda na vazia.
 function rodar(script, args, opcoes = {}) {
-  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8", ...opcoes })
+  const { env = {}, ...resto } = opcoes
+  return spawnSync(process.execPath, [script, ...args], {
+    encoding: "utf8",
+    cwd: VAZIO,
+    ...resto,
+    env: { ...process.env, ...ISOLADO, ...env },
+  })
 }
 
 // Kit falso: o shim copiado, o package.json real e um motor falso por comando. O motor imprime os
@@ -54,6 +65,77 @@ const motorFalso = (codigo) =>
 fs.writeFileSync(join(FALSO, "instalar.py"), motorFalso(7))
 fs.writeFileSync(join(FALSO, "atualizar.py"), motorFalso(3))
 const SHIM_FALSO = join(FALSO, "bin", "prumo.mjs")
+
+// Projetos de prova: com o atalho do kit na raiz, sem ele, e com o nome prumo ocupado por outra coisa.
+const VERSAO = lerJson(join(KIT, "package.json")).version
+function projetoDeProva(nome) {
+  const raiz = join(TMP, nome)
+  fs.mkdirSync(join(raiz, "spec", "_fontes"), { recursive: true })
+  fs.writeFileSync(join(raiz, "spec", "_fontes", "kit.json"), '{"versao": "v1.12.0"}\n')
+  return raiz
+}
+const COM_ATALHO = projetoDeProva("com-atalho")
+fs.writeFileSync(join(COM_ATALHO, "prumo"), "#!/bin/sh\n# prumo:atalho-do-kit\n")
+const SEM_ATALHO = projetoDeProva("sem-atalho")
+const OCUPADO_ARQUIVO = projetoDeProva("ocupado-arquivo")
+fs.writeFileSync(join(OCUPADO_ARQUIVO, "prumo"), "#!/bin/sh\necho meu\n")
+const OCUPADO_PASTA = projetoDeProva("ocupado-pasta")
+fs.mkdirSync(join(OCUPADO_PASTA, "prumo"))
+const OCUPADO_LINK = projetoDeProva("ocupado-link")
+fs.symlinkSync(join(COM_ATALHO, "prumo"), join(OCUPADO_LINK, "prumo"))
+
+// As telas de C3, linha por linha, como o plano as traz (a versão entra por função).
+const TELA_DO_PROJETO = [
+  "  Uso       ./prumo <comando> [opções]",
+  "",
+  "  Frentes: dois ou mais devs no mesmo plano",
+  "    frentes assumir <frente>   pega a sua frente e prepara o branch",
+  "    frentes frente             diz em que frente esta pasta está",
+  "    frentes dono <arquivo>     diz de quem é um arquivo",
+  "    frentes faixa              antes do push: há arquivo de outra frente?",
+  "    frentes comunicar          manda um recado a outra frente",
+  "    frentes comunicados        mostra os recados que chegaram",
+  "",
+  "  Equipe: o ambiente de IA guardado à parte",
+  "    ambiente iniciar           começa a guardar à parte, uma vez por projeto",
+  "    ambiente remoto <url>      escolhe o servidor da equipe, uma vez",
+  "    ambiente receber           traz o que os outros enviaram",
+  "    ambiente salvar            guarda o que você mudou",
+  "    ambiente enviar            manda aos outros o que foi salvo",
+  "    ambiente estado            diz o que falta salvar ou enviar",
+  "",
+  "  Projeto",
+  "    painel                     planos, tarefas e quem fez o quê",
+  "    problemas                  o que costuma dar errado e como resolver",
+  "    atualizar                  mostra o que há de novo; --aplicar traz",
+  "    instalar                   termina ou muda a instalação",
+  "    remover                    tira o prumo, com cópia de segurança antes",
+  "",
+  "  Detalhe de um comando: ./prumo <comando> --help",
+].join("\n")
+const telaFora = () =>
+  [
+    `  Uso       npx @bsdesenv/prumo@${VERSAO} <comando> [opções]`,
+    "",
+    "  Esta pasta ainda não tem o prumo.",
+    "",
+    "  Começar",
+    "    instalar                   instala no projeto desta pasta, com perguntas",
+    "    instalar --recomendado     o recomendado, sem perguntas",
+    "    instalar --simular         mostra o que faria, sem escrever nada",
+    "",
+    "  A equipe já usa o prumo neste projeto?",
+    '    instalar                   e escolha "Usar o ambiente da equipe"',
+    "    ambiente clonar <url>      o mesmo, num comando só",
+    "",
+    "  Antes de instalar",
+    "    problemas                  o que costuma dar errado e como resolver",
+    "    caminho                    mostra onde está a pasta do kit",
+    "    --version                  mostra a versão do pacote",
+    "",
+    `  Detalhe de um comando: npx @bsdesenv/prumo@${VERSAO} <comando> --help`,
+  ].join("\n")
+const FRENTES_SEM_ATALHO = "    sh spec/_fontes/frentes.sh --help    os comandos das frentes"
 
 let passou = 0
 const falhas = []
@@ -81,6 +163,91 @@ caso("--help, -h e sem argumento mostram o uso sem as chaves; o instalar --help 
   }
   const ajuda = rodar(SHIM, ["instalar", "--help"])
   for (const chave of chaves) assert.ok(ajuda.stdout.includes(chave), `falta a chave ${chave} no instalar --help`)
+})
+
+caso("no projeto, a ajuda sai por seção, com as frentes", () => {
+  const r = rodar(SHIM, ["--help"], { cwd: COM_ATALHO })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(r.stdout.startsWith(` [o] prumo ${VERSAO} `), r.stdout)
+  assert.ok(r.stdout.includes(TELA_DO_PROJETO), r.stdout)
+})
+
+caso("fora do projeto, a ajuda diz como começar", () => {
+  const r = rodar(SHIM, ["--help"], { cwd: VAZIO })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(r.stdout.includes(telaFora()), r.stdout)
+  assert.doesNotMatch(r.stdout, /Frentes/)
+})
+
+caso("as seis formas de pedir ajuda dão a mesma tela", () => {
+  const formas = [["--help"], ["-h"], ["-help"], ["help"], ["ajuda"], []]
+  for (const pasta of [VAZIO, COM_ATALHO]) {
+    const telas = formas.map((args) => {
+      const r = rodar(SHIM, args, { cwd: pasta })
+      assert.equal(r.status, 0, `${args.join(" ") || "(sem argumento)"} saiu ${r.status}`)
+      assert.equal(r.stderr, "")
+      return r.stdout
+    })
+    assert.match(telas[0], /Uso/)
+    for (const tela of telas) assert.equal(tela, telas[0])
+  }
+})
+
+caso("ajuda de um comando", () => {
+  // ajuda e help com um comando saem iguais ao <comando> --help.
+  for (const [pedido, direto] of [[["ajuda", "instalar"], ["instalar", "--help"]], [["help", "atualizar"], ["atualizar", "--help"]]]) {
+    const r = rodar(SHIM, pedido, { cwd: VAZIO })
+    const d = rodar(SHIM, direto, { cwd: VAZIO })
+    assert.equal(d.status, 0, d.stderr)
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout, d.stdout)
+  }
+})
+
+caso("frentes pelo npx diz o caminho que existe ali", () => {
+  const com = "As frentes rodam do projeto: ./prumo frentes\n"
+  for (const args of [["frentes"], ["frentes", "assumir", "x"], ["ajuda", "frentes"]]) {
+    const r = rodar(SHIM, args, { cwd: COM_ATALHO })
+    assert.equal(r.status, 2, args.join(" "))
+    assert.equal(r.stdout, "")
+    assert.equal(r.stderr, com, args.join(" "))
+  }
+  const sem = rodar(SHIM, ["frentes"], { cwd: SEM_ATALHO })
+  assert.equal(sem.status, 2)
+  assert.equal(sem.stderr, "As frentes rodam do projeto: sh spec/_fontes/frentes.sh\n")
+  const fora = rodar(SHIM, ["frentes"], { cwd: VAZIO })
+  assert.equal(fora.status, 2)
+  assert.match(fora.stderr, /^Esta pasta ainda não tem o prumo\.\n/)
+  assert.ok(fora.stderr.includes(`npx @bsdesenv/prumo@${VERSAO} instalar`), fora.stderr)
+})
+
+caso("subpasta de projeto dá a tela do projeto", () => {
+  const sub = join(COM_ATALHO, "src", "modulo")
+  fs.mkdirSync(sub, { recursive: true })
+  const r = rodar(SHIM, ["--help"], { cwd: sub })
+  assert.equal(r.status, 0, r.stderr)
+  assert.ok(r.stdout.includes(TELA_DO_PROJETO), r.stdout)
+})
+
+caso("nome prumo ocupado dá a tela sem o atalho, e o frentes pelo spec/_fontes", () => {
+  // Arquivo sem a marca, pasta e link: nenhum é o atalho do kit, e o link não é seguido.
+  for (const pasta of [OCUPADO_ARQUIVO, OCUPADO_PASTA, OCUPADO_LINK]) {
+    const r = rodar(SHIM, ["--help"], { cwd: pasta })
+    assert.equal(r.status, 0, r.stderr)
+    assert.ok(r.stdout.includes(`  Uso       npx @bsdesenv/prumo@${VERSAO} <comando> [opções]`), pasta)
+    assert.ok(r.stdout.includes(FRENTES_SEM_ATALHO), pasta)
+    assert.ok(!r.stdout.includes("./prumo"), pasta)
+    const f = rodar(SHIM, ["frentes"], { cwd: pasta })
+    assert.equal(f.status, 2, pasta)
+    assert.equal(f.stderr, "As frentes rodam do projeto: sh spec/_fontes/frentes.sh\n", pasta)
+  }
+})
+
+caso("nenhuma linha da ajuda passa de 80 colunas", () => {
+  for (const pasta of [VAZIO, COM_ATALHO, SEM_ATALHO]) {
+    const r = rodar(SHIM, ["--help"], { cwd: pasta })
+    for (const linha of r.stdout.split("\n")) assert.ok([...linha].length <= 80, `${[...linha].length} colunas: ${linha}`)
+  }
 })
 
 caso("--version imprime a versão do package.json", () => {
@@ -143,7 +310,7 @@ caso("remover real: --help sai 0 e o --help do shim lista os três verbos", () =
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /Uso: .*remover \[opções\]/)
   assert.ok(!/usage:|options:|show this help/.test(r.stdout))
-  const uso = rodar(SHIM, ["--help"]).stdout
+  const uso = rodar(SHIM, ["--help"], { cwd: COM_ATALHO }).stdout
   assert.match(uso, /instalar/)
   assert.match(uso, /atualizar/)
   assert.match(uso, /remover/)
@@ -259,14 +426,15 @@ caso("files tem as pastas da 4.11 e as origens da raiz do manifesto", () => {
 })
 
 caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errado sai 2", () => {
-  const ajuda = rodar(SHIM, ["--help"]).stdout
-  assert.match(ajuda, /ambiente\s+guarda o ambiente de IA num repositório à parte/)
+  const ajuda = rodar(SHIM, ["--help"], { cwd: COM_ATALHO }).stdout
+  assert.match(ajuda, /Equipe: o ambiente de IA guardado à parte/)
+  assert.match(ajuda, /ambiente iniciar\s+começa a guardar à parte/)
   assert.ok(!/sobreposto/.test(ajuda))
   const proj = join(TMP, "projeto-sem-ambiente")
   const casa = join(TMP, "casa-do-ambiente")
   fs.mkdirSync(proj)
   fs.mkdirSync(casa)
-  const opcoes = { cwd: proj, env: { ...process.env, HOME: casa } }
+  const opcoes = { cwd: proj, env: { HOME: casa } }
   const estado = rodar(SHIM, ["ambiente", "estado"], opcoes)
   assert.equal(estado.status, 0, estado.stderr)
   assert.match(estado.stdout, /ligação: este projeto não tem ambiente/)
@@ -276,7 +444,7 @@ caso("ambiente: a ajuda lista o comando; ele chega ao ambiente.py, e o uso errad
 })
 
 caso("painel: a ajuda lista o comando; ele chega ao painel.py, e a tela errada sai 2", () => {
-  assert.match(rodar(SHIM, ["--help"]).stdout, /painel\s+mostra o estado do projeto/)
+  assert.match(rodar(SHIM, ["--help"], { cwd: COM_ATALHO }).stdout, /painel\s+planos, tarefas e quem fez o quê/)
   assert.equal(sugerir("painell"), "painel")
   const ajuda = rodar(SHIM, ["painel", "-h"], { cwd: VAZIO })
   assert.equal(ajuda.status, 0, ajuda.stderr)

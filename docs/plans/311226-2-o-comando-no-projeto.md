@@ -334,7 +334,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - executor: mecanico
 - motivo_depende: a prova roda a ajuda das frentes pelo atalho, e os testes que instalam do kit recusam peça mudada e não commitada, que é o que as duas deixam enquanto andam
 
-### T-3801 — A ajuda por seção, no pacote [pendente]
+### T-3801 — A ajuda por seção, no pacote [concluida]
 - refs: AC-3804
 - depende: -
 - escreve: bin/prumo.mjs, bin/prumo.test.mjs, tests/doc-comandos.test.py

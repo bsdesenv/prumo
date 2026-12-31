@@ -100,7 +100,7 @@ conferir(f"há citações de `problemas <nome>` (o teste não é vazio): {len(ac
 for rel, n, nome in sorted(achados):
     conferir(f"{rel}:{n} `problemas {nome}` existe no catálogo", problemas.por_id(nome) is not None)
 
-for rel in ("PROBLEMAS.md", "bin/prumo.mjs"):
+for rel in ("PROBLEMAS.md",):
     conferir(f"{rel} manda rodar `problemas editada`", bool(re.search(
         r"@bsdesenv/prumo(?:@[\d.]+)? problemas editada\b", lidos.get(rel, ""))))
 

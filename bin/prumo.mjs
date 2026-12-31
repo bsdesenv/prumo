@@ -67,41 +67,115 @@ function autor() {
   }
 }
 
-export function uso(stream = process.stdout) {
-  let versao = ""
-  try {
-    versao = lerJson("package.json").version
-  } catch {
-    // Sem package.json, a primeira linha sai sem a versão.
+// Uma pasta de projeto: a atual, ou a primeira acima com spec/_fontes/kit.json. Null fora dele.
+function projetoDe(pasta) {
+  for (let atual = resolve(pasta); ; atual = dirname(atual)) {
+    if (arquivoComum(join(atual, "spec", "_fontes", "kit.json"))) return atual
+    if (dirname(atual) === atual) return null
   }
+}
+
+function arquivoComum(caminho) {
+  try {
+    return fs.statSync(caminho).isFile()
+  } catch {
+    return false
+  }
+}
+
+// Só leitura: o atalho é arquivo comum na raiz (não link nem pasta) com a marca nos primeiros 512 bytes.
+function atalhoDoKit(raiz) {
+  try {
+    const alvo = join(raiz, "prumo")
+    if (!fs.lstatSync(alvo).isFile()) return false
+    return fs.readFileSync(alvo).subarray(0, 512).includes("# prumo:atalho-do-kit")
+  } catch {
+    return false
+  }
+}
+
+// O começo dos comandos nas telas, decidido num lugar só: ./prumo quando o atalho está na raiz do projeto.
+function comeco(versao) {
+  const projeto = projetoDe(process.cwd())
+  const atalho = projeto !== null && atalhoDoKit(projeto)
+  return { projeto, atalho, inicio: atalho ? "./prumo" : `npx @bsdesenv/prumo@${versao}` }
+}
+
+export function uso(stream = process.stdout) {
+  const versao = lerJson("package.json").version
+  const { projeto, atalho, inicio } = comeco(versao)
   const fraco = (t) => pintar(stream, "38;5;245", t)
   const negrito = (t) => pintar(stream, "1", t)
+  // O nome em negrito; a coluna da descrição conta só o texto, sem as cores.
+  const item = (cmd, desc) => `    ${negrito(cmd)}${" ".repeat(27 - cmd.length)}${desc}`
   const placa = comCor(stream) ? pintar(stream, "1;38;5;16;48;5;220", " o ") : "[o]"
-  return ` ${placa} ${negrito("prumo")} ${versao} ${fraco("· regras, processo e travas para Claude Code e OpenCode")}
+  const cabeca = ` ${placa} ${negrito("prumo")} ${versao} ${fraco("· regras, processo e travas para Claude Code e OpenCode")}`
+  const rodape = `  ${fraco("MIT · " + autor() + " · github.com/bsdesenv/prumo")}`
+  const corpo = projeto
+    ? [
+        `  ${fraco("Uso")}       ${inicio} <comando> [opções]`,
+        "",
+        `  ${fraco("Frentes: dois ou mais devs no mesmo plano")}`,
+        ...(atalho
+          ? [
+              item("frentes assumir <frente>", "pega a sua frente e prepara o branch"),
+              item("frentes frente", "diz em que frente esta pasta está"),
+              item("frentes dono <arquivo>", "diz de quem é um arquivo"),
+              item("frentes faixa", "antes do push: há arquivo de outra frente?"),
+              item("frentes comunicar", "manda um recado a outra frente"),
+              item("frentes comunicados", "mostra os recados que chegaram"),
+            ]
+          : ["    sh spec/_fontes/frentes.sh --help    os comandos das frentes"]),
+        "",
+        `  ${fraco("Equipe: o ambiente de IA guardado à parte")}`,
+        item("ambiente iniciar", "começa a guardar à parte, uma vez por projeto"),
+        item("ambiente remoto <url>", "escolhe o servidor da equipe, uma vez"),
+        item("ambiente receber", "traz o que os outros enviaram"),
+        item("ambiente salvar", "guarda o que você mudou"),
+        item("ambiente enviar", "manda aos outros o que foi salvo"),
+        item("ambiente estado", "diz o que falta salvar ou enviar"),
+        "",
+        `  ${fraco("Projeto")}`,
+        item("painel", "planos, tarefas e quem fez o quê"),
+        item("problemas", "o que costuma dar errado e como resolver"),
+        item("atualizar", "mostra o que há de novo; --aplicar traz"),
+        item("instalar", "termina ou muda a instalação"),
+        item("remover", "tira o prumo, com cópia de segurança antes"),
+        "",
+        `  ${fraco("Detalhe de um comando:")} ${inicio} <comando> --help`,
+      ]
+    : [
+        `  ${fraco("Uso")}       ${inicio} <comando> [opções]`,
+        "",
+        "  Esta pasta ainda não tem o prumo.",
+        "",
+        `  ${fraco("Começar")}`,
+        item("instalar", "instala no projeto desta pasta, com perguntas"),
+        item("instalar --recomendado", "o recomendado, sem perguntas"),
+        item("instalar --simular", "mostra o que faria, sem escrever nada"),
+        "",
+        `  ${fraco("A equipe já usa o prumo neste projeto?")}`,
+        item("instalar", 'e escolha "Usar o ambiente da equipe"'),
+        item("ambiente clonar <url>", "o mesmo, num comando só"),
+        "",
+        `  ${fraco("Antes de instalar")}`,
+        item("problemas", "o que costuma dar errado e como resolver"),
+        item("caminho", "mostra onde está a pasta do kit"),
+        item("--version", "mostra a versão do pacote"),
+        "",
+        `  ${fraco("Detalhe de um comando:")} ${inicio} <comando> --help`,
+      ]
+  return [cabeca, "", ...corpo, "", rodape, ""].join("\n")
+}
 
-  ${fraco("Uso")}       npx @bsdesenv/prumo@1.12.0 <comando> [opções]
-
-  ${fraco("Comandos")}
-    ${negrito("instalar")}     instala no projeto da pasta atual, com perguntas
-    ${negrito("atualizar")}    mostra o que mudou; --aplicar traz o que é novo
-    ${negrito("remover")}      tira o que é do prumo, com backup antes
-    ${negrito("problemas")}    problemas conhecidos e como resolver cada um
-    ${negrito("ambiente")}     guarda o ambiente de IA num repositório à parte: iniciar, clonar, estado, salvar, enviar, receber, remoto
-    ${negrito("painel")}       mostra o estado do projeto no terminal e num README local
-    ${negrito("caminho")}      mostra onde está a pasta do kit
-    ${negrito("--version")}    mostra a versão do pacote
-
-  ${fraco("Exemplos")}
-    npx @bsdesenv/prumo@1.12.0 instalar                  ${fraco("pergunta o que precisa")}
-    npx @bsdesenv/prumo@1.12.0 instalar --recomendado    ${fraco("o recomendado, sem perguntas")}
-    npx @bsdesenv/prumo@1.12.0 instalar --simular        ${fraco("mostra o plano sem escrever nada")}
-    npx @bsdesenv/prumo@1.12.0 atualizar --aplicar       ${fraco("traz a versão nova")}
-    npx @bsdesenv/prumo@1.12.0 problemas editada         ${fraco("um problema, com a saída")}
-
-  ${fraco("Ajuda de um comando:")} npx @bsdesenv/prumo@1.12.0 instalar --help
-
-  ${fraco("MIT · " + autor() + " · github.com/bsdesenv/prumo")}
-`
+// O que o npx diz a quem digita frentes: o caminho que vale na pasta, ou como começar.
+function ajudaDasFrentes() {
+  const versao = lerJson("package.json").version
+  const { projeto, atalho } = comeco(versao)
+  if (projeto === null) {
+    return `Esta pasta ainda não tem o prumo.\n  Para instalar: npx @bsdesenv/prumo@${versao} instalar\n`
+  }
+  return `As frentes rodam do projeto: ${atalho ? "./prumo frentes" : "sh spec/_fontes/frentes.sh"}\n`
 }
 
 const COMANDOS = ["instalar", "atualizar", "remover", "problemas", "ambiente", "painel", "caminho"]
@@ -151,9 +225,18 @@ function lerLinha() {
 
 function principal(argv) {
   const [comando, ...resto] = argv
-  if (comando === undefined || comando === "--help" || comando === "-h") {
+  // ajuda e help com um comando pedem a ajuda dele; sem um, são a tela da ajuda.
+  if (comando === "ajuda" || comando === "help") {
+    return principal(resto.length === 0 ? [] : [resto[0], "--help"])
+  }
+  if (comando === undefined || comando === "--help" || comando === "-h" || comando === "-help") {
     process.stdout.write(uso(process.stdout))
     return 0
+  }
+  // As frentes rodam do projeto, pelo atalho ou pelo spec/_fontes: o npx só diz onde.
+  if (comando === "frentes") {
+    process.stderr.write(ajudaDasFrentes())
+    return 2
   }
   if (comando === "--version") {
     process.stdout.write(`${lerJson("package.json").version}\n`)
