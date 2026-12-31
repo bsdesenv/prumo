@@ -4,6 +4,20 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Um erro no plano não solta o arquivo de ninguém.** Antes, uma linha errada no plano deixava um dev editar o arquivo do outro. O plano de dois devs ou mais, o único em andamento, segue dono mesmo com erro. O arquivo que o plano dá a duas frentes fica recusado para as duas até o acerto. (plano 311226-nenhuma-frente-solta)
+
+- **Plano em andamento com erro novo não sai do computador.** O commit, a conferência antes do envio (`faixa`) e o `ambiente enviar` recusam e mostram o erro. Só o erro novo barra: o que o plano já tinha passa. Vale também com um dev só. O plano em andamento também não perde o status por engano. (plano 311226-nenhuma-frente-solta)
+
+- **Quem fica sabe como assumir a frente de quem saiu.** A frente é inteira de uma pessoa: você termina a sua e assume a outra. A tela diz o comando, que ali só está o que a pessoa enviou e como ver o que ficou pelo meio. O passo a passo está na documentação, em "Quando alguém sai no meio do plano". (plano 311226-nenhuma-frente-solta)
+
+- **Quem volta lê com quem a frente está.** Antes, quem tinha perdido a frente podia trabalhar nela sem saber. A edição, o commit e a `faixa` recusam os arquivos dela e dizem o nome de quem ficou. (plano 311226-nenhuma-frente-solta)
+
+- **O que o outro concluiu conta no seu computador.** Com os planos no ambiente à parte, o aviso do commit deixa de pedir a tarefa que o outro já fez, e o painel mostra os commits dele. Uma falha no meio da publicação não corta o mapa de tarefas. (plano 311226-nenhuma-frente-solta)
+
+- **Para quem já usa:** vale depois do `atualizar --aplicar`, sem gancho novo e sem passo seu. O plano que já estava em andamento com erro segue passando no commit. (plano 311226-nenhuma-frente-solta)
+
 ## v1.12.0 (30/12/2026)
 
 - **Veja o que está acontecendo no projeto.** Rode `npx @bsdesenv/prumo painel` na pasta do projeto. Ele mostra o que está pronto, o que anda, o que falta e quem espera por quem, no terminal e num README só seu, dentro da pasta do git: nada vai para o projeto. Ele só busca no servidor quando você o roda. (plano 281226-2-o-painel-no-computador)

@@ -417,7 +417,7 @@ Com `git.destinos`, ele manda: gravar `destinos` apaga o `ignorar` e o `versiona
 
 **Os vínculos e os escapes** vão pelo ambiente, e não pela mensagem:
 
-- `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` não grava nada, e só avisa quando um plano em execução tem tarefa aberta, ou tarefa `[concluida]` que ainda não está no mapa. A variável escrita errada (`T-12a`) avisa sempre.
+- `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` não grava nada, e só avisa quando um plano em execução tem tarefa aberta, ou tarefa `[concluida]` que não está no mapa deste computador nem no que vem com o ambiente à parte (`docs/plans/mapa-tarefas.tsv`). A variável escrita errada (`T-12a`) avisa sempre.
 - `SPEC_OK="<motivo>"` dispensa a spec no `commit-msg`, com um motivo de verdade.
 - `MENSAGEM_OK="<motivo>"` deixa a marca passar na mensagem neutra, com motivo de 10 caracteres ou mais.
 
@@ -504,7 +504,7 @@ Os códigos de saída: `0` feito, ou nada a fazer; `1` recusado, com o motivo; `
 
 **De onde vem a lista do que vai à parte.** Do `spec/_fontes/kit.json`: entre o que o git do código pôs na pasta e o salvo no ambiente, vale o mais novo. Sem o arquivo na pasta, ou com a cópia velha de um branch antigo, vale o salvo: ali o `instalar` e o `atualizar` não encurtam a lista, e o `salvar` diz o que ficou de fora. O `kit.json` do projeto que devolveu a spec ao projeto, mais novo que o salvo, vale, e a spec sai do ambiente desta cópia. Se a equipe mudou o que vai à parte e o seu computador não acompanhou, rode `prumo instalar --destino <grupo>=<destino>`. A escolha de destino que você faz no `instalar` fica gravada no ambiente na hora. Com a spec no projeto, o `kit.json` não é do ambiente, e vale o do branch.
 
-**Dois devs no mesmo ambiente.** Cada um salva e envia, como faria se o ambiente estivesse no repositório do projeto. O que só um mudou entra sozinho, e o mesmo arquivo mudado em trechos diferentes também: a junção é a do próprio git, num commit de dois pais, sem reescrever o histórico nem forçar o envio. O `docs/plans/mapa-tarefas.tsv`, em que cada um só acrescenta linha, fica com as linhas dos dois. Quando os dois mudaram o mesmo trecho de um texto para gente (`.md` ou `.txt` que não seja agente, comando, skill, gancho nem fixture), o arquivo fica com as duas versões marcadas como "a sua versão" e "a versão do servidor". Deixe o que vale, apague as marcas (o assistente faz isso, se você pedir), rode `prumo ambiente salvar` e depois `prumo ambiente enviar`. Enquanto há marca, o `salvar` recusa e diz a linha, o `enviar` e o `receber` dizem o que falta, e o `estado` mostra o alerta. Para apagar de vez um arquivo marcado, rode `prumo ambiente salvar --apagar <arquivo>`: apagá-lo da pasta não resolve, porque ele volta. Se um apagou o arquivo e o outro mudou, fica a versão mudada, e a tela diz o `salvar --apagar` para quem queria a exclusão, com a junção terminada. Renomear conta como apagar um arquivo e criar outro: se um renomeou e o outro mudou, ficam os dois. O que um programa lê (`settings.json`, `kit.json`, `opencode.json`, ganchos, scripts, agentes, comandos, skills) e o que não é texto nunca leva marca: fica a sua versão, inteira, e a do servidor é copiada para `prumo/do-servidor` na pasta do repositório do ambiente, no caminho que a mensagem diz. A junção também espera o `salvar`: se quiser algo da versão do servidor, traga para o arquivo antes. O `estado` lista esses arquivos.
+**Dois devs no mesmo ambiente.** Cada um salva e envia, como faria se o ambiente estivesse no repositório do projeto. O que só um mudou entra sozinho, e o mesmo arquivo mudado em trechos diferentes também: a junção é a do próprio git, num commit de dois pais, sem reescrever o histórico nem forçar o envio. O `docs/plans/mapa-tarefas.tsv`, em que cada um só acrescenta linha, fica com as linhas dos dois. O que um concluiu e publicou ali conta para o outro: o aviso do commit não pede a tarefa já feita, e o painel liga os commits dele às tarefas. O arquivo é gravado inteiro de uma vez, e uma falha no meio não o corta. O aviso do commit e o painel só o leem quando é arquivo comum; o `assumir`, o `ambiente estado` e o medidor de consumo o leem sem essa conferência. Quando os dois mudaram o mesmo trecho de um texto para gente (`.md` ou `.txt` que não seja agente, comando, skill, gancho nem fixture), o arquivo fica com as duas versões marcadas como "a sua versão" e "a versão do servidor". Deixe o que vale, apague as marcas (o assistente faz isso, se você pedir), rode `prumo ambiente salvar` e depois `prumo ambiente enviar`. Enquanto há marca, o `salvar` recusa e diz a linha, o `enviar` e o `receber` dizem o que falta, e o `estado` mostra o alerta. Para apagar de vez um arquivo marcado, rode `prumo ambiente salvar --apagar <arquivo>`: apagá-lo da pasta não resolve, porque ele volta. Se um apagou o arquivo e o outro mudou, fica a versão mudada, e a tela diz o `salvar --apagar` para quem queria a exclusão, com a junção terminada. Renomear conta como apagar um arquivo e criar outro: se um renomeou e o outro mudou, ficam os dois. O que um programa lê (`settings.json`, `kit.json`, `opencode.json`, ganchos, scripts, agentes, comandos, skills) e o que não é texto nunca leva marca: fica a sua versão, inteira, e a do servidor é copiada para `prumo/do-servidor` na pasta do repositório do ambiente, no caminho que a mensagem diz. A junção também espera o `salvar`: se quiser algo da versão do servidor, traga para o arquivo antes. O `estado` lista esses arquivos.
 
 **Dois devs no mesmo plano.** O plano pode morar no ambiente: o que muda nas frentes está em [Frentes](#frentes-uma-feature-um-ou-mais-devs), em "Com o plano no ambiente à parte".
 
@@ -754,15 +754,21 @@ só o plano e o README, não os prompts regerados, para os dois devs não disput
 sem gravar nada, quando:
 
 - o nome é vazio ou genérico (`root`, `ubuntu`): pede `--nome`;
-- a frente já tem outro dono (`frente <frente> está com <nome>`): a troca, com `--de`, só depois de a pessoa confirmar;
+- a frente já tem outro dono (`frente <frente> está com <nome>. A frente é inteira de uma pessoa só: se ela passou para você, repita com --de "<nome>".`): a troca, com `--de`, só depois de a pessoa confirmar;
+- a pasta está em outra frente, que ainda tem tarefa aberta: termine essa primeiro. Para tocar as duas ao mesmo tempo, use outra pasta (`git worktree add`) ou, com o plano no ambiente à parte, outra cópia do projeto;
 - a árvore está suja;
 - o plano não está no git, não está em execução, ou a frente 0 ainda tem tarefa aberta;
 - falta no plano a orientação de uma das frentes, e o prompt não pode ser gerado;
 - a integração é `main` ou `master`: o nome entra por PR.
 
+Na troca de dono, antes do texto de partida, a tela diz de quem a frente veio, que ali só está o que essa pessoa
+enviou e como ver o que ficou no branch dela. O passo a passo está em
+[Quando alguém sai no meio do plano](#quando-alguém-sai-no-meio-do-plano).
+
 Cada frente tem o seu worktree (com o plano no ambiente à parte, a sua cópia do projeto). Quem grava a frente da
 sessão é a própria sessão do dev: no Claude Code, a trava barra `frentes.sh frente <plano>` e `assumir` vindos de
-subagente. `sh spec/_fontes/frentes.sh frente`, sem argumento, mostra a frente que vale.
+subagente. `sh spec/_fontes/frentes.sh frente`, sem argumento, mostra a frente que vale. Numa frente ocupada,
+`frentes.sh frente <plano> <n>` recusa, diz com quem ela está e qual `assumir` rodar.
 
 **Com o plano no ambiente à parte.** Dois devs dividem um plano também quando os planos moram no [repositório à
 parte](#o-repositório-à-parte-o-comando-prumo-ambiente), com um servidor ligado. O que muda:
@@ -773,7 +779,7 @@ parte](#o-repositório-à-parte-o-comando-prumo-ambiente), com um servidor ligad
   Plano com mudança por salvar no ambiente é recusado, como a árvore suja: salve antes. Com mudança salva e não
   enviada, também: envie antes, para a frente nascer do plano inteiro. As recusas do plano fora do git e da
   integração `main` ou `master` não valem;
-- quem está com uma frente aberta e vai pegar outra faz uma segunda cópia do projeto (`git clone` e, nela,
+- para tocar duas frentes ao mesmo tempo, faça uma segunda cópia do projeto (`git clone` e, nela,
   `npx @bsdesenv/prumo`, "Usar o ambiente da equipe"): o worktree não traz o ambiente. Não copie a pasta pronta: as duas
   dividiriam o mesmo repositório do ambiente, e uma desfaria o que a outra salvou;
 - ele avisa, sem recusar, quando a fundação (a parte comum) consta concluída e não acha em `origin/<integração>` o
@@ -800,21 +806,29 @@ Nos dois casos, com dois devs ou mais, o achado menor da revisão vai à `### Fr
 marca `[concluida]`.
 
 **Commit que recusa arquivo de outra frente.** O `pre-commit` chama a peça `frente-commit` antes do filtro de
-arquivos, e ela roda `sh spec/_fontes/frentes.sh indice`. O commit cujo índice tem arquivo dono de outra frente
-aberta sai com erro e uma linha por arquivo, com o plano, a tarefa e a frente donos. Sem frente gravada e com
-duas ou mais frentes abertas, o arquivo que tem dono é recusado e a mensagem manda gravar a frente. A garantia
-é o commit, e vale para toda escrita, venha de que ferramenta vier. Nos runtimes, a `trava-frente` barra antes
-ainda as ferramentas de arquivo (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`). Arquivo compartilhado e arquivo
-sem dono passam. Durante merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra
-frente commitou; o `merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`. A lista dos donos (`verificar-plano.sh --donos`) deixa de fora o plano
-que reprova sozinho, como o que a conferência conjunta reprova, e os dois dizem a causa no stderr. O plano que
-reprova só pelo uso entre frentes segue na lista: essa regra lê o código, que muda enquanto a frente trabalha, e
-tirar o plano dali soltaria a trava.
+arquivos, e ela roda `sh spec/_fontes/frentes.sh indice`. Ele confere os planos que o commit muda (veja
+[O plano com erro não sai do computador](#o-plano-com-erro-não-sai-do-computador)) e os arquivos. O commit cujo
+índice tem arquivo dono de outra frente aberta sai com erro e uma linha por arquivo, com o plano, a tarefa e a
+frente donos. Sem frente gravada e com duas ou mais frentes abertas, o arquivo que tem dono é recusado e a
+mensagem manda gravar a frente. O arquivo escrito por duas frentes do mesmo plano é recusado para as duas, até o
+plano ser acertado. Quem perdeu a frente para outra pessoa tem os arquivos dela recusados, com o nome de quem
+está com ela, também quando é a única aberta. A garantia é o commit, e vale para toda escrita, venha de que
+ferramenta vier. Nos runtimes, a `trava-frente` barra antes ainda as ferramentas de arquivo (`Edit`, `Write`,
+`MultiEdit`, `NotebookEdit`), com as mesmas frases. Arquivo compartilhado e arquivo sem dono passam. Durante
+merge, rebase ou cherry-pick não há conferência, porque o índice já traz o que a outra frente commitou; o
+`merge --squash` é conferido como commit, e a recusa manda integrar com `git merge`.
 
-**Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere os commits que ainda não
-subiram (`HEAD --not origin/<integração>`, depois de `git fetch`) contra o dono das outras frentes, e sai 1 com
-uma linha por arquivo. O kit não instala `pre-push`: a faixa é conferida na condução e no `pode-sair`, não por
-um hook de push.
+**Erro no plano não solta arquivo.** O plano com dois devs ou mais que é o único em execução na pasta continua
+dono dos arquivos mesmo reprovado. Na lista dos donos (`verificar-plano.sh --donos`), as linhas dele têm uma
+quinta coluna, `erro`, porque ali pode faltar um dono. Saem da lista, com a causa no stderr, o plano reprovado de
+um dev só, o reprovado que não é o único em execução e o que tem ciclo entre as tarefas. O plano que reprova só
+pelo uso entre frentes segue na lista: essa regra lê o código, que muda enquanto a frente trabalha.
+
+**Faixa não enviada.** Antes de cada push, `sh spec/_fontes/frentes.sh faixa` confere duas coisas. A primeira são
+os planos: o envio não pode levar plano em execução com erro novo. A segunda são os commits que ainda não subiram
+(`HEAD --not origin/<integração>`) contra o dono das outras frentes: ela sai 1 com uma linha por arquivo. Numa
+frente numerada, ela busca a integração antes, e por isso diz com quem a frente está mesmo sem um `git fetch` seu.
+O kit não instala `pre-push`: a faixa é conferida na condução e no `pode-sair`, não por um hook de push.
 
 **Comunicados por comando.** `sh spec/_fontes/frentes.sh dono <arquivo>` diz quem é o dono de um arquivo.
 `sh spec/_fontes/frentes.sh comunicar <frente|todas> "<texto>"` grava a entrada com o id e a hora, e o modelo
@@ -866,6 +880,247 @@ gravada e um `T-NNN` de outra frente, o commit sai com `T-NNN é da frente X; es
 um dev só, o commit ganha só o `Plano:`. Para ver os commits de uma frente, use `git log --grep '^Frente: <id>$'`.
 Commits feitos antes de o rodapé chegar ao remoto ficam sem `Frente:`, e nenhum commit antigo se reescreve.
 Com a mensagem neutra o rodapé não é gravado.
+
+### O plano com erro não sai do computador
+
+Você commita ou roda a `faixa`, e a tela recusa assim:
+
+```text
+o plano docs/plans/meu-plano.md traz erro novo, e plano em execução não sai assim:
+FALHA  meu-plano.md: <o erro>
+Conserte o plano e repita.
+```
+
+Leia as linhas `FALHA`, conserte o plano e repita. Para ver o erro inteiro, rode
+`sh spec/_fontes/verificar-plano.sh docs/plans/meu-plano.md`. Com o plano no ambiente à parte, a recusa aparece no
+envio, com `recusado:` na frente, e a ordem é consertar, salvar e enviar:
+
+```sh
+npx @bsdesenv/prumo ambiente salvar
+npx @bsdesenv/prumo ambiente enviar
+```
+
+A conferência é feita no commit, na `faixa` (antes de enviar o código) e no `ambiente enviar`. O `ambiente salvar`
+não recusa: ele fica só no seu computador, e recusar ali faria perder trabalho.
+
+Só o erro novo barra. O que o plano em execução já tinha passa, e o conserto de uma parte também. Vale também com
+um dev só. São erros novos, por exemplo:
+
+- aprovar um plano que reprova;
+- deixar dois planos em execução na mesma pasta;
+- anotar à mão, como item (`- ...`), em `## Comunicados`: recado se grava com `comunicar`;
+- passar de dois devs para um sem tirar o `frente:` das tarefas.
+
+**O status.** Plano em execução não perde o status. Se o cabeçalho deixa de dizer uma palavra que o prumo conhece,
+a tela responde `o plano <caminho> estava em execução, e o cabeçalho não diz mais um status que o prumo conhece`.
+Apagar o plano passa. As palavras são:
+
+| Situação | Palavras no `status:` |
+|---|---|
+| proposto | `proposto`, `pronta` |
+| em execução | `aprovado`, `em-implementacao` |
+| fechado | `concluído`, `implementado` |
+| fora da conta | `arquivado`, `absorvido`, `substituído`, `pendente`, `rascunho` |
+
+Palavra escrita errada (`aprovadp`, `em execução`) vale como sem status. O plano antigo que ficou `aprovado` com
+tarefa aberta, com o bloco de tarefas vazio ou sem o bloco conta como em execução: conclua ou arquive.
+
+**Para quem quer rodar à mão.** `sh spec/_fontes/frentes.sh planos <antes> <depois>` compara dois commits ou duas
+árvores do git do projeto; com `--ambiente`, do repositório do ambiente. Sai 0 quando passa, 1 com a recusa e 2 no
+uso errado. Por exemplo, `sh spec/_fontes/frentes.sh planos HEAD~1 HEAD`. Por dentro, ele pergunta a situação de
+cada plano (`verificar-plano.sh --situacao <plano>`) e confere uma cópia dele numa pasta temporária, com
+`PRUMO_RAIZ` apontando para o projeto. Quando o validador não responde, a tela diz
+`planos: não consegui conferir o plano`, e nada sai. Quando é o próprio comando que não responde, o commit e a
+`faixa` recusam, e o `ambiente enviar`, que espera até 60 segundos, avisa e envia:
+`os planos não foram conferidos: o portão do projeto não respondeu. O envio segue.`
+
+**Limites.**
+
+- No commit, a conferência só existe com os ganchos do git do kit ligados. Sem eles, sobram a `faixa` e o
+  `ambiente enviar`.
+- O commit de merge, de rebase ou de cherry-pick não é conferido, e nenhum gancho chama a `faixa`: quem a roda é o
+  assistente, pelo texto da frente. Um merge seguido de `git push` à mão passa, e um `git push` à mão no
+  repositório do ambiente também.
+- O primeiro commit e o primeiro envio não têm com que comparar, e não são conferidos.
+- Com dois planos em execução só neste computador, passar o ambiente para dentro do projeto faz o primeiro commit
+  ser recusado até você concluir ou arquivar um dos dois.
+- Quem edita o plano pode mudar o dono de um arquivo num plano que continua válido, e pode apagar ou renomear o
+  plano. Tudo aparece no diff.
+- O plano com ciclo entre as tarefas, com `devs:` que não se lê ou sem o bloco deixa de ter donos no computador de
+  quem o quebrou, até o conserto. A linha `escreve:` que não se lê deixa só aquele arquivo sem dono. A conferência
+  não deixa nenhum desses erros chegar aos outros.
+- Com dois planos em execução na mesma pasta, o plano com erro não segura os arquivos, e trocar o status de um
+  deles conta como erro novo.
+- Uma marca de bloco (três crases) perdida logo depois das tarefas concluídas faz o plano parecer fechado, e ele
+  passa. Aparece na hora: as sessões daquele plano leem `sem frente gravada`.
+
+### Quando alguém sai no meio do plano
+
+Ana está na frente 1, Beto está na frente 2, e Ana sai com a dela pela metade. A frente é inteira de uma pessoa:
+não se pausa nem se reparte. Beto termina a 2 e só depois assume a 1, toda. Quem combina a troca são as pessoas.
+
+Rode os comandos no terminal, na pasta do projeto, um por vez. Se um recusar, pare e resolva antes do seguinte.
+Antes, troque:
+
+- `meu-plano`: o nome do arquivo do plano, sem `.md`;
+- `1`: o número da frente de quem saiu;
+- `Ana` e `Beto`: o nome como está no plano (`dev_1:`, `dev_2:`);
+- `desenv`: o branch de integração do projeto, se for outro.
+
+Se o projeto só recebe código por PR, abra o PR no lugar do `git push origin HEAD:desenv` e espere o merge.
+
+**Quem sai (Ana)**, na pasta da frente dela. Olhe o `git status` e rode os testes como em todo envio.
+
+Com o plano no projeto:
+
+```sh
+git fetch origin
+git rebase --autostash origin/desenv
+sh spec/_fontes/frentes.sh faixa
+git push origin HEAD:desenv
+git add -A
+git commit -m "chore: trabalho pela metade"
+git push origin HEAD:refs/heads/frente/meu-plano.1
+```
+
+Com o plano no ambiente à parte:
+
+```sh
+git fetch origin
+git rebase --autostash origin/desenv
+sh spec/_fontes/frentes.sh faixa
+git push origin HEAD:desenv
+npx @bsdesenv/prumo ambiente salvar
+npx @bsdesenv/prumo ambiente receber
+npx @bsdesenv/prumo ambiente enviar
+git add -A
+git commit -m "chore: trabalho pela metade"
+git push origin HEAD:refs/heads/frente/meu-plano.1
+```
+
+Os três últimos comandos guardam no servidor o que ficou pelo meio, no branch da frente. Sem nada pela metade, não
+precisa deles. Se o commit for recusado por falta da spec, a tela diz como dispensar. Se o último `git push` for
+recusado porque o branch já está no servidor (a frente já passou por outra pessoa), troque o fim por outro nome,
+como `frente/meu-plano.1-ana`, e avise quem fica. Quem fica só recebe o que foi enviado.
+
+**Quem fica (Beto)** termina a sua frente. Só depois de terminar a sua, envia o que falta e assume a outra.
+
+Com o plano no projeto:
+
+```sh
+git fetch origin
+git rebase --autostash origin/desenv
+sh spec/_fontes/frentes.sh faixa
+git push origin HEAD:desenv
+sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Ana"
+```
+
+Com o plano no ambiente à parte:
+
+```sh
+git fetch origin
+git rebase --autostash origin/desenv
+sh spec/_fontes/frentes.sh faixa
+git push origin HEAD:desenv
+```
+
+Enviado o código, marque `[concluida]` na sua última tarefa. Marcada antes, a `faixa` recusa com `não há frente
+gravada`: volte a tarefa para `[pendente]`, envie o código e marque de novo. Depois da marca:
+
+```sh
+npx @bsdesenv/prumo ambiente salvar
+npx @bsdesenv/prumo ambiente receber
+npx @bsdesenv/prumo ambiente enviar
+sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Ana"
+```
+
+O `assumir` roda na mesma pasta, troca para o branch `frente/meu-plano.1`, avisa que ali só está o que Ana enviou e
+mostra o texto de partida da frente, que você entrega ao assistente. Para ver e trazer o que ficou pelo meio:
+
+```sh
+git fetch origin frente/meu-plano.1
+git log --oneline origin/desenv..FETCH_HEAD
+git cherry-pick origin/desenv..FETCH_HEAD
+```
+
+Se quem saiu avisou outro nome de branch, use esse nome no primeiro comando. Se ele disser que o branch não existe,
+ou o `git log` não mostrar nada, pare: não há o que trazer.
+
+**Quem volta (Ana)** pergunta com quem a frente está.
+
+Com o plano no projeto:
+
+```sh
+git fetch origin
+sh spec/_fontes/frentes.sh frente
+```
+
+Com o plano no ambiente à parte:
+
+```sh
+git fetch origin
+npx @bsdesenv/prumo ambiente receber
+sh spec/_fontes/frentes.sh frente
+```
+
+Se a frente passou para Beto, a tela diz:
+
+```text
+sem frente gravada
+perdida: meu-plano.1
+com: Beto
+```
+
+Nessa pasta, os arquivos da frente ficam recusados na edição, no commit e na `faixa`, mesmo sendo a única aberta:
+`<arquivo> é da frente meu-plano.1 (plano meu-plano, T-001), que agora está com Beto. Não edite: confirme com quem
+conduz esta sessão.` Arquivo sem dono passa. `frentes.sh comunicados` e `frentes.sh comunicar` dizem
+`sem frente gravada: a frente meu-plano.1 está com Beto`. A tela só sabe do que já foi buscado, por isso os
+comandos acima começam buscando.
+
+Se vocês combinarem que a frente volta para Ana, Beto envia o que tem, como em "Quem sai", e Ana retoma:
+
+```sh
+sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Beto"
+git rebase origin/desenv
+```
+
+O que Beto deixou pelo meio, Ana traz como em "Quem fica". Se o `assumir` disser que a árvore tem mudança, guarde-a
+com `git stash` e traga depois com `git stash pop`.
+
+Se o nome depois de `com:` é o seu, só escrito de outro jeito, não houve troca. Grave a frente com o nome do plano,
+trocando `Ana` pelo que aparece depois de `com:`:
+
+```sh
+sh spec/_fontes/frentes.sh frente meu-plano 1 --nome "Ana"
+```
+
+**A fundação (a frente 0)** não tem dono fixo: se quem cuidava dela saiu, qualquer pessoa continua. Quem sai dela
+usa `.0` no lugar de `.1`, nos comandos de "Quem sai".
+
+Com o plano no projeto:
+
+```sh
+git fetch origin
+git switch -c frente/meu-plano.0 --no-track origin/desenv
+sh spec/_fontes/frentes.sh frente meu-plano 0
+```
+
+Com o plano no ambiente à parte:
+
+```sh
+git fetch origin
+npx @bsdesenv/prumo ambiente receber
+git switch -c frente/meu-plano.0 --no-track origin/desenv
+sh spec/_fontes/frentes.sh frente meu-plano 0
+```
+
+Se ficou algo pela metade no branch dela:
+
+```sh
+git fetch origin frente/meu-plano.0
+git log --oneline origin/desenv..FETCH_HEAD
+git cherry-pick origin/desenv..FETCH_HEAD
+```
 
 ### A profundidade é escolhida, não fixa
 

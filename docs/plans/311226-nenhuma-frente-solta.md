@@ -44,6 +44,7 @@ O que já funciona e não muda: quem termina a sua frente roda `assumir <frente>
 - O plano com ciclo entre as tarefas, com o `devs:` ilegível ou sem o bloco sai dos donos no computador de quem o quebrou, até o conserto, e a linha `escreve:` que não se lê deixa só aquele arquivo sem dono. O portão não deixa nenhum deles chegar aos outros.
 - Quem perdeu a frente só fica sabendo depois de um `git fetch` ou de um `ambiente receber`; o `faixa` busca sozinho antes do envio.
 - Dois planos em execução na mesma pasta já reprovam hoje (um plano ativo por vez); nesse estado o erro continua tirando o dono, e trocar o status de um deles conta como erro novo.
+- Com dois planos em execução só neste computador, passar o ambiente à parte para dentro do projeto deixa o primeiro commit recusado até fechar um: um plano ativo por vez. A saída é concluir ou arquivar um dos dois.
 - Uma cerca perdida no meio do bloco, logo depois das tarefas concluídas e antes das abertas, faz o plano parecer fechado, e o portão o deixa passar. Aparece na hora: toda sessão daquele plano passa a ler `sem frente gravada`.
 
 ## Para quem executa
@@ -478,7 +479,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - decidir: pergunta: a cena com o plano no projeto nasce na mesma bancada do `apoio.py` | dentro do teste novo, pequena, se nenhum outro teste a usar
 - motivo_depende: a cena roda a trava, o commit, os dois envios e o `assumir` já prontos, e é ela que prova o conjunto
 
-### T-3709 — O que a pessoa e o assistente leem [pendente]
+### T-3709 — O que a pessoa e o assistente leem [concluida]
 - refs: AC-3714
 - depende: T-3704, T-3705, T-3706, T-3707
 - escreve: docs/DOCUMENTACAO.md, pecas/spec/SKILL.md, docs/plans/README.md, CHANGELOG.md
