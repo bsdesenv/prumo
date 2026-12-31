@@ -10,9 +10,9 @@ Duas regras:
 1. As ferramentas de arquivo (Edit, Write, MultiEdit, NotebookEdit no Claude Code; edit, write e
    apply_patch no OpenCode) não escrevem arquivo de outra frente aberta, com ou sem `agent_type`. O dono
    do arquivo vem de `verificar-plano.sh --donos` (uma chamada por pasta de planos, e não um
-   `frentes.sh dono` por escrita), que já deixa de fora o plano inválido e o que espera; a linha pode ter
-   uma quinta coluna, `erro` (plano repartido com erro, que segue dono), e a leitura só usa as quatro
-   primeiras. A frente da sessão vem de `frentes.sh frente`, a leitura única do registro (item 3 de
+   `frentes.sh dono` por escrita), que já deixa de fora o plano inválido e o que espera. O plano
+   repartido com erro fica, com uma quinta coluna, `erro`, e a leitura só usa as quatro primeiras. A
+   frente da sessão vem de `frentes.sh frente`, a leitura única do registro (item 3 de
    ## Contratos): a frente, ou a frente perdida e com quem ela está. A decisão de cada arquivo com dono é
    `decisao_do_arquivo`, na ordem do C5 do plano 311226-nenhuma-frente-solta. Com frente gravada, barra
    "de outra frente" se ela não é dona, e "duas frentes" se outra frente do mesmo plano também tem o
@@ -21,9 +21,10 @@ Duas regras:
    dev só, nada barra.
 
 2. O Bash só é lido quando há `agent_type` (subagente, só no Claude Code), e não para achar arquivo:
-   barra a execução de `frentes.sh frente <plano>`, `frentes.sh assumir`, `assumir.sh` e `registro.sh`
-   (a frente é da sessão do dev, D4), a escrita do registro pelo caminho de `prumo-frente` (AC-931) e,
-   com duas ou mais frentes abertas, o que contorna o commit: `--no-verify` (e as abreviações que o
+   barra a execução de `frentes.sh frente <plano>`, `frentes.sh assumir`, `assumir.sh` e `registro.sh`,
+   e o atalho `./prumo frentes ...` como o `frentes.sh ...` (a frente é da sessão do dev, D4), a
+   escrita do registro pelo caminho de `prumo-frente` (AC-931) e, com duas ou mais frentes
+   abertas, o que contorna o commit: `--no-verify` (e as abreviações que o
    git aceita, `--no-veri`, `--no-verif`, também no valor de `-c alias.*`), `-n` em flag curta junta
    de `git commit`, `-c core.hooksPath=` (sem distinguir caixa), as variáveis GIT_CONFIG_*, `git config`
    de hookspath, `commit-tree` e `update-ref` (AC-924). É melhor esforço: a garantia é a faixa (D13).
@@ -116,7 +117,8 @@ def pasta_dos_scripts(raiz):
 
 
 def rodar_sh(raiz, *args):
-    return subprocess.run(["sh", *args], cwd=raiz, capture_output=True, text=True, timeout=TEMPO)
+    return subprocess.run(["sh", *args], cwd=raiz, capture_output=True, encoding="utf-8", errors="replace",
+                          timeout=TEMPO)
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +137,7 @@ def donos(raiz):
         p = rodar_sh(raiz, os.path.join(scripts, "verificar-plano.sh"), "--donos", os.path.join(raiz, pasta))
         if p.returncode != 0:
             raise Falha(f"o verificar-plano.sh --donos de {pasta} saiu com {p.returncode}")
-        for linha in p.stdout.splitlines():
+        for linha in p.stdout.split("\n"):
             c = linha.split("\t")
             if len(c) < 4:
                 continue
@@ -171,7 +173,7 @@ def frente_da_sessao(raiz):
     if p.returncode not in (0, 1):
         raise Falha(f"o frentes.sh frente saiu com {p.returncode}")
     lidas = {}
-    for linha in p.stdout.splitlines():
+    for linha in p.stdout.split("\n"):
         for chave in ("frente", "perdida", "com"):
             if linha.startswith(chave + ":"):
                 lidas[chave] = linha[len(chave) + 1:].strip() or None
@@ -482,6 +484,13 @@ def desvio_do_git(argv):
     return None
 
 
+def pelo_atalho(script, resto):
+    """`./prumo frentes ...`, o atalho do kit, vale como `frentes.sh ...` com o resto dos argumentos."""
+    if os.path.basename(script) == "prumo" and resto[:1] == ["frentes"]:
+        return "frentes.sh", resto[1:]
+    return script, resto
+
+
 def achado_do_comando(nome, argv):
     """(tipo, motivo) do comando que grava a frente ou contorna o commit, ou None. O tipo `sessao` vale
     sempre; o `duas`, só com duas ou mais frentes abertas."""
@@ -494,7 +503,10 @@ def achado_do_comando(nome, argv):
         script, resto = (argv[1] if len(argv) > 1 else None), argv[2:]
     else:
         script, resto = nome, argv[1:]
-    if script is None or os.path.basename(script) not in SCRIPTS_DA_FRENTE:
+    if script is None:
+        return None
+    script, resto = pelo_atalho(script, resto)
+    if os.path.basename(script) not in SCRIPTS_DA_FRENTE:
         return None
     motivo = execucao_de_script(os.path.basename(script), resto)
     return ("sessao", MSG_SESSAO.format(o=motivo)) if motivo else None

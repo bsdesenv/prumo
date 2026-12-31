@@ -345,7 +345,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - verifica: sh testar.sh bin/prumo.test.mjs tests/doc-comandos.test.py
 - executor: mecanico
 
-### T-3802 — A trava vê o atalho [pendente]
+### T-3802 — A trava vê o atalho [concluida]
 - refs: AC-3807
 - depende: -
 - escreve: pecas/claude/hooks/prumo_frente/regra.py, pecas/claude/hooks/prumo_frente/trava-frente.test.py

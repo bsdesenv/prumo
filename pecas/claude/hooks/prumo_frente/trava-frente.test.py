@@ -191,6 +191,23 @@ def bash(comando):
     return {"command": comando}
 
 
+def ex_dono(tmp, nome, dev, codigo="utf-8"):
+    """Projeto com a frente 1 gravada; depois, o plano com o dev_1 `dev` commitado: a frente ficou perdida."""
+    raiz = novo_projeto(tmp, nome, {P: plano_md(2, um_aberto)}, dono="Caio")
+    origem = os.path.join(tmp, f"origem-{nome}.git")
+    git(tmp, "init", "-q", "--bare", origem)
+    git(raiz, "remote", "add", "origin", origem)
+    git(raiz, "push", "-q", "origin", "HEAD:refs/heads/desenv")
+    gravar_frente(raiz, P, "1")
+    with open(os.path.join(raiz, "docs", "plans", P + ".md"), "wb") as arq:
+        # O nome vai nos bytes do `codigo`; o resto do plano é UTF-8 (travessões etc.).
+        arq.write(plano_md(2, um_aberto, dev={1: "@DEV@"}).encode("utf-8").replace(b"@DEV@", dev.encode(codigo)))
+    git(raiz, "commit", "-q", "-am", "dev assume a frente 1")
+    git(raiz, "push", "-q", "origin", "HEAD:refs/heads/desenv")
+    git(raiz, "fetch", "-q", "origin")
+    return raiz
+
+
 # ---------------------------------------------------------------------------
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -522,6 +539,26 @@ with tempfile.TemporaryDirectory() as tmp:
         "nice-n-sem-brecha-passa": "nice -n 5 git status -sb",
     }.items():
         conferir(f"mutante-{nome}", passa(a, "Bash", bash(comando), agente="pleno"))
+
+    # ---- o atalho ./prumo frentes vale como frentes.sh para a trava (AC-3807, D8) ----
+    for c, o in {
+        "./prumo frentes assumir x.1": "frentes.sh assumir",
+        "sh ./prumo frentes frente x 1": "frentes.sh frente x",
+        "cd sub && ../prumo frentes assumir x.1": "frentes.sh assumir",
+        f"./prumo frentes frente {P} 1": f"frentes.sh frente {P}",
+        "/x/y/prumo frentes assumir x.1": "frentes.sh assumir",
+    }.items():
+        conferir(f"atalho-nao-assume: {c}", barra(a, "Bash", bash(c), f"{o} veio de um subagente", agente="pleno"))
+    for c in ("./prumo frentes frente", "./prumo frentes comunicados", "./prumo painel", "./prumo frentes --help"):
+        conferir(f"atalho-le-a-frente: {c}", passa(a, "Bash", bash(c), agente="pleno"))
+    conferir("atalho-le-a-frente: a sessão principal assume", passa(a, "Bash", bash("./prumo frentes assumir x.1")))
+    # ---- a frente perdida: o nome em Latin-1 e o U+2028 não quebram a leitura (juiz do 311226) ----
+    conferir("frente-perdida-latin-1-le-com-quem-esta",
+             barra(ex_dono(tmp, "lat", "José", "latin-1"), "Edit", {"file_path": DA_1},
+                   msg_frente_perdida(DA_1, f"{P}.1", "T-002", "Jos\ufffd")))
+    conferir("frente-perdida-u2028-nao-vira-outra-linha",
+             barra(ex_dono(tmp, "u28", "Ana\u2028perdida: x"), "Edit", {"file_path": DA_1},
+                   msg_frente_perdida(DA_1, f"{P}.1", "T-002", "Ana\u2028perdida: x")))
 
     # ---- a saída é só 0 ou 2, e trava que falha barra ----
     c0, o0, e0 = chamar(a, "Edit", {"file_path": DA_1}, bruto="isto não é json")
