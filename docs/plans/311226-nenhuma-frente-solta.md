@@ -501,7 +501,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - decidir: pergunta: o rascunho das novidades entra numa seção sem versão no topo do CHANGELOG | espera o commit de versão, com o texto guardado neste plano, conforme as versões anteriores fizeram
 - motivo_depende: o texto descreve o comportamento pronto, com as frases que saem na tela
 
-### T-3710 — O fecho: quem atualiza recebe, e a safety-net é a mesma [pendente]
+### T-3710 — O fecho: quem atualiza recebe, e a safety-net é a mesma [concluida]
 - refs: AC-3713, AC-3715
 - depende: T-3708, T-3709
 - escreve: tests/atualizar-frentes.test.py
@@ -518,6 +518,21 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 ## Comunicados
 
 ## Execução
+
+T-3710, em 31/12/2026: `sh testar.sh` inteira, com 201 harnesses verdes em 352 s, saída 0; o `git diff` da AC-3715 saiu 0.
+
+A prova com a tag `v1.12.0` de verdade, num projeto descartável instalado com ela e atualizado com o b139451 (`aplicado: 23 peca(s)`, saída 0, os mesmos ganchos):
+
+- plano com o bloco e reprovado, aprovado agora: na 1.12.0 o commit sai 0; depois de atualizar, sai 1:
+
+```text
+o plano docs/plans/pedido.md traz erro novo, e plano em execução não sai assim:
+FALHA  pedido.md: campo de cabecalho desconhecido: erro_a
+Conserte o plano, ou volte o status dele para proposto, e repita.
+```
+
+- plano datado sem o bloco, aprovado: commitado, saída 0;
+- plano em execução com erro desde a 1.12.0: marcar uma tarefa sai 0, e um erro novo nele sai 1, só com o novo na recusa.
 
 ## Conferência
 
