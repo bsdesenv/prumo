@@ -23,8 +23,11 @@ def _versao():
         return "latest"
 
 
-NPX = "npx @bsdesenv/prumo@" + _versao()
-NPX_YES = "npx --yes @bsdesenv/prumo@" + _versao()
+PACOTE = "npx @bsdesenv/prumo@" + _versao()
+# O começo do comando nas telas: o atalho do projeto (pecas/scripts/prumo), quando foi ele que chamou.
+_PELO_ATALHO = bool(os.environ.get("PRUMO_ATALHO"))
+NPX = "./prumo" if _PELO_ATALHO else PACOTE
+NPX_YES = "./prumo" if _PELO_ATALHO else "npx --yes @bsdesenv/prumo@" + _versao()
 # O kit rodando de um clone (o .git é pasta, ou arquivo num worktree). Ali o npx da versão pode nem
 # estar publicado ainda: o comando que a pessoa consegue rodar é o python3 do próprio clone.
 CLONE = os.path.exists(os.path.join(AQUI, ".git"))

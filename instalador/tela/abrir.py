@@ -180,7 +180,8 @@ def _o_que_houve(nome, codigo, interrompido):
 def _ambiente(proj):
     """O ambiente sem o que o npx pôs para o próprio pacote (o npm_* em minúsculas: o NPM_TOKEN é da pessoa), e
     com o PWD do projeto: é ele, e não a pasta do processo, que o OpenCode abre."""
-    limpo = {k: v for k, v in os.environ.items() if not k.startswith("npm_") and k != "INIT_CWD"}
+    limpo = {k: v for k, v in os.environ.items()
+             if not k.startswith("npm_") and k not in ("INIT_CWD", "PRUMO_ATALHO")}
     return dict(limpo, PWD=proj)
 
 

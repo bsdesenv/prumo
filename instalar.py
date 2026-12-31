@@ -864,7 +864,7 @@ def _dica_da_equipe(ctx, proj, registro_antes, resultado):
     print()
     for linha in ("Recebeu da equipe o endereço do ambiente?",
                   "Rode " + problemas.comando(problemas.NPX + " remover") + " (ele guarda uma cópia)",
-                  "e depois " + problemas.comando(problemas.NPX + " instalar")):
+                  "e depois " + problemas.comando(problemas.PACOTE + " instalar")):
         print(" " * ui.RECUO + ui.fraco(linha))
 
 
