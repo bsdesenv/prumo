@@ -155,6 +155,8 @@ frente_da_sessao() {
   ATUAL=$(printf '%s\n' "$s" | sed -n 's/^frente:[ ]*//p' | head -1)
   PERDIDA=$(printf '%s\n' "$s" | sed -n 's/^perdida:[ ]*//p' | head -1)
   COM=$(printf '%s\n' "$s" | sed -n 's/^com:[ ]*//p' | head -1)
+  # CONCLUIDA é lida por quem carrega este arquivo (faixa.sh).
+  # shellcheck disable=SC2034
   CONCLUIDA=$(printf '%s\n' "$s" | sed -n 's/^concluida:[ ]*//p' | head -1)
 }
 

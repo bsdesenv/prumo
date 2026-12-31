@@ -8,11 +8,11 @@
 # Uso: sh pecas/scripts/frentes/planos.test.sh
 
 set -u
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-SCRIPTS=$(CDPATH= cd -- "$DIR/.." && pwd -P)
+DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH='' cd -- "$DIR/.." && pwd -P)
 
 T=$(mktemp -d "${TMPDIR:-/tmp}/prumo-planos-test.XXXXXX") || exit 1
-T=$(CDPATH= cd -- "$T" && pwd -P)
+T=$(CDPATH='' cd -- "$T" && pwd -P)
 trap 'rm -rf "$T"' EXIT
 trap 'exit 1' HUP INT TERM
 

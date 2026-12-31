@@ -21,8 +21,8 @@ set -u
 LC_ALL=C
 export LC_ALL
 
-AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-SCRIPTS=$(CDPATH= cd -- "$AQUI/.." && pwd -P)
+AQUI=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPTS=$(CDPATH='' cd -- "$AQUI/.." && pwd -P)
 [ -f "$AQUI/comum.sh" ] || {
   echo "planos.sh: falta o comum.sh ao lado dele; atualize o prumo por inteiro." >&2
   exit 2
@@ -47,7 +47,7 @@ fi
   exit 2
 }
 
-RAIZ=$(git rev-parse --show-toplevel 2> /dev/null) && RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd -P) || exit 0
+RAIZ=$(git rev-parse --show-toplevel 2> /dev/null) && RAIZ=$(CDPATH='' cd -- "$RAIZ" && pwd -P) || exit 0
 ANTES=$("$git_de" rev-parse -q --verify "$1^{tree}" 2> /dev/null) || exit 0
 DEPOIS=$("$git_de" rev-parse -q --verify "$2^{tree}" 2> /dev/null) || exit 0
 
