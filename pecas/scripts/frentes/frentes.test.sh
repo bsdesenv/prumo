@@ -1,5 +1,5 @@
 #!/bin/sh
-# Harness do comunicar, do comunicados e do dono (comunicados.sh e dono.sh, pelo frentes.sh).
+# Harness do comunicar, do comunicados, do dono e da ajuda (comunicados.sh, dono.sh e uso.sh, pelo frentes.sh).
 #
 # Cada caso monta um repositório descartável numa pasta mktemp, com os scripts copiados para
 # spec/_fontes/ (como num projeto instalado), um plano de teste e um "origin" bare local: nada de
@@ -26,6 +26,7 @@ export GIT_CONFIG_NOSYSTEM
 GIT_CONFIG_GLOBAL=/dev/null
 export GIT_CONFIG_GLOBAL
 unset PRUMO_AGORA
+unset PRUMO_ATALHO
 
 passou=0
 falhou=0
@@ -1684,6 +1685,95 @@ saida=$(pode_sair "$R")
 cod=$?
 confere pode-sair-cabecalho-citacao 0 "$cod"
 contem pode-sair-cabecalho-citacao "$P: sim — pronto para a versão" "$saida"
+
+# ---- ajuda-das-frentes-em-duas-secoes: as cinco formas saem no stdout com 0, a tela de C4 letra por letra ----
+# tela_c4 <topo>: a tela de C4 do plano 311226-2, com o topo dado.
+tela_c4() {
+  echo "$1"
+  cat <<'EOF'
+
+Quem trabalha numa frente
+  assumir <frente> [--nome <nome>] [--de <nome atual>]
+                                  pega a frente inteira e prepara o branch
+  frente                          diz em que frente esta pasta está
+  frente <plano> [<n>] [--nome <nome>]
+                                  grava a frente da pasta, sem mexer no branch
+  dono <arquivo>                  diz o plano, a tarefa e a frente do arquivo
+  faixa                           antes do push: há arquivo de outra frente?
+  comunicar <destino> <texto>     manda um recado a uma frente, ou a todas
+  comunicar --mesmo <id> <texto>  diz que o caso aberto também é seu
+  comunicar --fechado <id> <texto>
+                                  encerra o caso
+  comunicados                     mostra os recados novos para a sua frente
+  prompt <frente>                 imprime o texto que o assistente segue
+
+O assistente e os ganchos do git chamam
+  prompts [--conferir] <plano>    gera os textos das frentes
+  ci [--esperar | --fechar]       a linha do CI do commit
+  pode-sair                       o portão do lançamento
+  indice                          o commit tem arquivo de outra frente?
+  planos [--ambiente] <antes> <depois>
+                                  o plano que mudou pode sair daqui?
+  trailer <arquivo da mensagem>   escreve Plano: e Frente: no commit
+EOF
+}
+# igual <caso> <esperado> <arquivo>: o arquivo é o esperado, byte a byte
+igual() {
+  if cmp -s "$2" "$3"; then ok; else falha "$1" "diferente do esperado: $(diff "$2" "$3" | head -n 6)"; fi
+}
+# vazio <caso> <arquivo>: o arquivo não tem nada
+vazio() {
+  if [ -s "$2" ]; then falha "$1" "devia estar vazio: $(head -n 3 "$2")"; else ok; fi
+}
+TELA_SEM=$T/tela-sem.txt
+TELA_COM=$T/tela-com.txt
+tela_c4 "Uso: sh spec/_fontes/frentes.sh <comando>" > "$TELA_SEM"
+tela_c4 "Uso: ./prumo frentes <comando>" > "$TELA_COM"
+R=$T/ajuda
+novo_repo "$R" Ana
+for f in --help -h -help help ajuda; do
+  (cd "$R" && sh spec/_fontes/frentes.sh "$f" > "$T/ajuda-sem.txt" 2> "$T/ajuda-err.txt")
+  confere "ajuda-$f-sem-codigo" 0 "$?"
+  igual "ajuda-$f-sem-tela" "$TELA_SEM" "$T/ajuda-sem.txt"
+  vazio "ajuda-$f-sem-stderr" "$T/ajuda-err.txt"
+  (cd "$R" && PRUMO_ATALHO=1 sh spec/_fontes/frentes.sh "$f" > "$T/ajuda-com.txt" 2> "$T/ajuda-err.txt")
+  confere "ajuda-$f-com-codigo" 0 "$?"
+  igual "ajuda-$f-com-tela" "$TELA_COM" "$T/ajuda-com.txt"
+  vazio "ajuda-$f-com-stderr" "$T/ajuda-err.txt"
+  confere "ajuda-$f-so-o-topo" "1c1" "$(diff "$T/ajuda-sem.txt" "$T/ajuda-com.txt" | head -n 1)"
+  confere "ajuda-$f-so-o-topo-trocas" 2 "$(diff "$T/ajuda-sem.txt" "$T/ajuda-com.txt" | grep -c '^[<>]')"
+  for arq in "$T/ajuda-sem.txt" "$T/ajuda-com.txt"; do
+    longas=$(LC_ALL=C awk '{ s = $0; gsub(/[\200-\277]/, "", s); if (length(s) > 80) n++ } END { print n + 0 }' "$arq")
+    confere "ajuda-$f-ate-80-colunas" 0 "$longas"
+  done
+done
+
+# ---- subcomando-desconhecido-sai-2: sem subcomando, ou com um que não existe, a tela sai no stderr com 2 ----
+LINHA_DESC='frentes.sh: "nada" não tem módulo nesta versão, ou não é subcomando.'
+(cd "$R" && sh spec/_fontes/frentes.sh nada > "$T/des-sem.txt" 2> "$T/des-err.txt")
+confere "subcomando-desconhecido-sai-2" 2 "$?"
+vazio "subcomando-desconhecido-stdout" "$T/des-sem.txt"
+{ echo "$LINHA_DESC"; cat "$TELA_SEM"; } > "$T/des-esp.txt"
+igual "subcomando-desconhecido-tela" "$T/des-esp.txt" "$T/des-err.txt"
+(cd "$R" && PRUMO_ATALHO=1 sh spec/_fontes/frentes.sh nada > "$T/des-com.txt" 2> "$T/des-err.txt")
+confere "subcomando-desconhecido-com-atalho-sai-2" 2 "$?"
+vazio "subcomando-desconhecido-com-atalho-stdout" "$T/des-com.txt"
+{ echo "$LINHA_DESC"; cat "$TELA_COM"; } > "$T/des-esp.txt"
+igual "subcomando-desconhecido-com-atalho-tela" "$T/des-esp.txt" "$T/des-err.txt"
+(cd "$R" && sh spec/_fontes/frentes.sh > "$T/des-sem.txt" 2> "$T/des-err.txt")
+confere "subcomando-sem-sub-sai-2" 2 "$?"
+vazio "subcomando-sem-sub-stdout" "$T/des-sem.txt"
+igual "subcomando-sem-sub-tela-sem-linha" "$TELA_SEM" "$T/des-err.txt"
+longas=$(LC_ALL=C awk '{ s = $0; gsub(/[\200-\277]/, "", s); if (length(s) > 80) n++ } END { print n + 0 }' "$T/des-err.txt")
+confere "subcomando-sem-sub-ate-80-colunas" 0 "$longas"
+R2=$T/ajuda-sem-modulo
+novo_repo "$R2" Ana
+rm -f "$R2/spec/_fontes/frentes/ci.sh"
+(cd "$R2" && sh spec/_fontes/frentes.sh ci > "$T/des-sem.txt" 2> "$T/des-err.txt")
+confere "subcomando-sem-modulo-sai-2" 2 "$?"
+vazio "subcomando-sem-modulo-stdout" "$T/des-sem.txt"
+{ echo 'frentes.sh: "ci" não tem módulo nesta versão, ou não é subcomando.'; cat "$TELA_SEM"; } > "$T/des-esp.txt"
+igual "subcomando-sem-modulo-tela" "$T/des-esp.txt" "$T/des-err.txt"
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0

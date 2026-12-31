@@ -356,7 +356,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - verifica: sh testar.sh pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
 
-### T-3803 — A ajuda das frentes [pendente]
+### T-3803 — A ajuda das frentes [concluida]
 - refs: AC-3805
 - depende: -
 - escreve: pecas/scripts/frentes.sh, pecas/scripts/frentes/uso.sh, pecas/scripts/frentes/frentes.test.sh
@@ -410,6 +410,12 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 ## Comunicados
 
 ## Execução
+
+Etapa 1, em 31/12/2026: T-3801, T-3802 e T-3803, as três pelo `mecanico`, com o diff conferido pela etapa. `sh testar.sh` inteira num clone com as três juntas, com 201 harnesses verdes em 654 s, saída 0; o `git diff` da AC-3808 saiu 0. `ci: sem run (d67ab4f)`: a `desenv` ainda não foi enviada.
+
+- T-3802: os cinco comandos do `atalho-nao-assume` e os dois casos de codificação falham com o `regra.py` de antes, e passam com o novo.
+- T-3803: as cinco formas de pedir ajuda ficam só na casca, que as passa ao `uso.sh` como `--help`.
+- Para a T-3800: no script do ensaio, o `case "${1:-} ${2:-}" in "frentes "*)` aceita também `./prumo "frentes x" assumir <frente>`, que chega ao `frentes.sh assumir`, e a trava, que pede o primeiro argumento igual a `frentes`, deixa passar. O script tem de comparar o primeiro argumento inteiro, com um caso no teste dele.
 
 ## Conferência
 
