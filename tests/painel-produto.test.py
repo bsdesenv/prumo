@@ -5,6 +5,7 @@ disso aparece como conteúdo; o que não deu para ler vai a limites, e o que ain
 que fazer. Uso: python3 tests/painel-produto.test.py
 """
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -12,6 +13,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path[:0] = [RAIZ, os.path.join(RAIZ, "tests", "painel")]
 import banca  # noqa: E402
 from instalador.painel import contrato, frases, produto, terminal  # noqa: E402
+from instalador.painel import plano as painel_plano  # noqa: E402
 from instalador.painel.desenho import telas  # noqa: E402
 from instalador.painel.git import Repo  # noqa: E402
 
@@ -178,6 +180,34 @@ def caso_estado_funcionalidade():
     conferir("as funcionalidades passam no conferir", conforme(pr) == [], conforme(pr))
 
 
+PALAVRAS_DE_STATUS = ("proposto", "pronta", "aprovado", "em-implementacao", "concluido", "concluído", "concluída",
+                      "implementada", "implementado", "arquivado", "arquivada", "absorvido", "substituído",
+                      "substituido", "pendente", "rascunho", "aprovadp", "aprovado-ontem", "aprovados", "propsto",
+                      "conclido", "arqivado", "Aprovado", "em execução", "")
+
+
+def caso_situacao_de_palavra():
+    """Para cada palavra de status, o --situacao do validador diz `sem` exatamente quando o painel não conhece a
+    palavra (_estado_do_plano devolve vazio). Cada palavra tem a sua conferência, com ela no nome."""
+    verificador = os.path.join(RAIZ, "pecas", "scripts", "verificar-plano.sh")
+    with tempfile.TemporaryDirectory() as tmp:
+        # Casa isolada: o validador não deve ler a configuração do dono.
+        casa = os.path.join(tmp, "casa")
+        os.makedirs(casa)
+        config = os.path.join(tmp, "gitconfig")
+        open(config, "w").close()
+        ambiente = dict(os.environ, HOME=casa, GIT_CONFIG_GLOBAL=config, GIT_CONFIG_NOSYSTEM="1")
+        plano = os.path.join(tmp, "p.md")
+        for palavra in PALAVRAS_DE_STATUS:
+            with open(plano, "w", encoding="utf-8") as f:
+                f.write("# Feature: p\n\n> status: %s\n" % palavra)
+            r = subprocess.run(["sh", verificador, "--situacao", plano], capture_output=True, env=ambiente)
+            obtido = r.stdout.decode("utf-8", "replace").strip()
+            painel = painel_plano._estado_do_plano(palavra, ["pendente"])
+            conferir("situação sem exatamente quando o painel não conhece a palavra %r" % palavra,
+                     (obtido == "sem") == (painel == ""), "validador %r, painel %r" % (obtido, painel))
+
+
 def caso_spec_ausente():
     pr, limites, _ = lido(None)
     conferir("sem spec, o produto sai vazio", pr["documentos"] == [] and pr["regras"] == [], repr(pr))
@@ -325,7 +355,7 @@ def caso_quem_mudou():
 
 
 for caso in (caso_quem_mudou, caso_preenchido, caso_modelo_cru, caso_pergunta_com_marcador, caso_marcador, caso_estado_funcionalidade,
-             caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo, caso_sem_permissao,
+             caso_situacao_de_palavra, caso_spec_ausente, caso_spec_parcial, caso_nao_le_texto, caso_pasta_no_lugar_do_arquivo, caso_sem_permissao,
              caso_spec_que_nao_e_pasta, caso_arquivo_de_fora):
     caso()
 

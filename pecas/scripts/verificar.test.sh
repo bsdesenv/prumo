@@ -880,6 +880,19 @@ depois: b" "$(ab_tarefa T-001 em-andamento src/a.ts 1; ab_tarefa T-101 pendente 
   ab_igual situacao-diz-uma-palavra concluido "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p8.md")"
   ab_igual situacao-diz-uma-palavra 2 "$(sh "$DIR"/verificar-plano.sh --situacao >/dev/null 2>&1; echo $?)"
   ab_fim
+  # situacao-so-de-palavra-conhecida (D1): cada palavra, com bloco de tarefa aberta e sem bloco, sai a familia dela.
+  # A palavra que o prumo nao conhece sai sem; uma pasta nova por palavra, e a falha diz qual foi.
+  for par in 'aprovadp|sem' 'aprovado-ontem|sem' 'em execução|sem' 'arquivada|fora' 'absorvido|fora' \
+    'substituído|fora' 'pendente|fora' 'rascunho|fora' 'implementado|concluido'; do
+    p=${par%|*}
+    esp=${par##*|}
+    ab_novo
+    ab_plano a "$p" "" "$(ab_tarefa T-001 pendente src/a.ts)"
+    printf '# Feature: b\n\n> status: %s\n' "$p" > "$ab_d/docs/plans/b.md"
+    ab_igual "situacao-so-de-palavra-conhecida com bloco [$p]" "$esp" "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/a.md")"
+    ab_igual "situacao-so-de-palavra-conhecida sem bloco [$p]" "$esp" "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/b.md")"
+    ab_fim
+  done
   # prumo-raiz-vale (C1): o plano copiado para uma pasta fora do projeto, com PRUMO_RAIZ, sai igual ao do lugar. O
   # arquivo `src/a.ts` traz a marca de gerado: a raiz e que o acha; sem ela o plano nao reprova.
   ab_novo

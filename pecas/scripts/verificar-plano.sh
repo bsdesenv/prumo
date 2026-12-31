@@ -90,6 +90,15 @@ function overlap(a, b) {
   if (index(a, b "/") == 1) return 1
   return 0
 }
+# A familia da palavra de status, num lugar so: proposto, execucao, concluido, fora (o prumo conhece e nao conta) ou
+# sem (nenhuma, ou palavra que ele nao conhece). O painel conhece as mesmas, e o painel-produto.test.py confere.
+function familia(s) {
+  if (s ~ /^(proposto|pronta)$/) return "proposto"
+  if (s ~ /^(aprovado|em-implementacao)$/) return "execucao"
+  if (s ~ /^(conclu|implementad)/) return "concluido"
+  if (s ~ /^(arquiv|absorvid|substitu)/ || s ~ /^(pendente|rascunho)$/) return "fora"
+  return "sem"
+}
 '
 
 validar() {
@@ -1429,17 +1438,12 @@ END {
     pn = arquivo; sub(/^.*\//, "", pn); sub(/\.md$/, "", pn)
     propria = arquivo
     if (index(propria, base "/") == 1) propria = substr(propria, length(base) + 2)
-    # sit: proposto, execucao, concluido (fechou, ou nao tem tarefa aberta), fora (outro status) ou sem.
-    sit = "sem"
-    if (statusplano != "") {
-      sit = "fora"
-      # Sem tarefa que se leia o plano nao esta fechado: ab ja comeca aberto quando nt == 0.
-      ab = (nt == 0)
-      for (i = 1; i <= nt; i++) if (status[i] != "concluida") ab = 1
-      if (statusplano ~ /^(conclu|implementada)/ || (!ab && statusplano ~ /^(proposto|aprovado|pronta|em-implementacao)$/)) sit = "concluido"
-      else if (ab && statusplano ~ /^(proposto|pronta)$/) sit = "proposto"
-      else if (ab && statusplano ~ /^(aprovado|em-implementacao)$/) sit = "execucao"
-    }
+    # sit: a familia do status, com o plano sem tarefa aberta como concluido. Sem tarefa que se leia ele nao esta
+    # fechado: ab ja comeca aberto quando nt == 0.
+    sit = familia(statusplano)
+    ab = (nt == 0)
+    for (i = 1; i <= nt; i++) if (status[i] != "concluida") ab = 1
+    if (!ab && (sit == "proposto" || sit == "execucao")) sit = "concluido"
     dp = depois_v; sub(/\.md$/, "", dp); if (dp == "") dp = "-"
     # O 4o campo e sim, nao ou ciclo (ciclo entre as tarefas): o plano vale so com sim.
     print "plano\t" pn "\t" sit "\t" (ciclo ? "ciclo" : (nerros == 0 ? "sim" : "nao")) "\t" devs_n "\t" dp "\t" (comp_v == "" ? "-" : comp_v) "\t" propria
@@ -1817,13 +1821,7 @@ outro_ativo() {
 # `plano` (o arquivo sem bloco), le o cabecalho: o que fechou e concluido, o que nao tem status e sem.
 situacao_de() {
   s=$(validar "$1" 2 | awk -F '\t' '$1 == "plano" { print $3; exit }')
-  [ -n "$s" ] || case "$(status_do_cabecalho "$1")" in
-    "") s=sem ;;
-    aprovado|em-implementacao) s=execucao ;;
-    proposto|pronta) s=proposto ;;
-    conclu*|implementada*) s=concluido ;;
-    *) s=fora ;;
-  esac
+  [ -n "$s" ] || s=$(awk -v palavra="$(status_do_cabecalho "$1")" "$AWK_COMUM"'BEGIN { print familia(palavra) }')
   printf '%s\n' "$s"
 }
 
