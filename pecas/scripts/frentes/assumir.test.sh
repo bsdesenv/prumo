@@ -362,6 +362,43 @@ contem troca-com-de "Bia assume a frente $P.1" "$(git -C "$O" log -1 --format=%B
 contem troca-com-de "Frente: $P.1" "$(git -C "$O" log -1 --format=%B "$novo")"
 confere troca-com-de "" "$(vazio_tmp)"
 
+# ---- recusa-diz-como-assumir: sem --de, ou com o nome errado, a recusa diz o comando com o nome de quem está com a frente ----
+caso recusa Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+dono=$(sha_de "$O")
+clone_de "$O" "$T/recusa-bia" Bia bia@exemplo.test
+wts=$(wts_de "$T/recusa-bia")
+saida=$(assumir "$T/recusa-bia" "$P.1")
+confere recusa-diz-como-assumir 1 "$?"
+contem recusa-diz-como-assumir "frente $P.1 está com Ana. A frente é inteira de uma pessoa só: se ela passou para você, repita com --de \"Ana\"." "$saida"
+sem_rastro recusa-diz-como-assumir "$T/recusa-bia" "$O" "$dono" "$wts"
+saida=$(assumir "$T/recusa-bia" "$P.1" --de Carlos)
+confere recusa-diz-como-assumir 1 "$?"
+contem recusa-diz-como-assumir "repita com --de \"Ana\"." "$saida"
+sem_rastro recusa-diz-como-assumir "$T/recusa-bia" "$O" "$dono" "$wts"
+saida=$(assumir "$T/recusa-bia" "$P.1" --de Ana)
+confere recusa-diz-como-assumir 0 "$?"
+contem recusa-diz-como-assumir "# Prompt da frente $P.1" "$saida"
+confere recusa-diz-como-assumir "frente/$P.1" "$(branch_de "$T/recusa-bia")"
+
+# ---- troca-diz-o-que-nao-veio: a troca de dono diz, antes do prompt, de quem veio a frente e como ver o que ficou pelo meio ----
+caso troca-diz Ana ana@exemplo.test
+assumir "$C" "$P.1" > /dev/null
+clone_de "$O" "$T/troca-diz-bia" Bia bia@exemplo.test
+saida=$(assumir "$T/troca-diz-bia" "$P.1" --de Ana)
+confere troca-diz-o-que-nao-veio 0 "$?"
+linha1="A frente $P.1 passou de Ana para você, inteira. Aqui só está o que Ana enviou à desenv."
+linha2="Se o branch frente/$P.1 está no servidor, o que ficou pelo meio se vê com: git fetch origin frente/$P.1 && git log --oneline origin/desenv..FETCH_HEAD. Para trazer: git cherry-pick <commit>."
+confere troca-diz-o-que-nao-veio "$linha1
+$linha2
+$(cat "$T/troca-diz-bia/$PASTA/frente-1/prompt.md")" "$saida"
+# Sem troca (o dono repete), a saída é só o prompt, byte a byte.
+saida=$(assumir "$T/troca-diz-bia" "$P.1")
+confere troca-diz-o-que-nao-veio 0 "$?"
+nao_contem troca-diz-o-que-nao-veio "passou de" "$saida"
+confere troca-diz-o-que-nao-veio "$(cat "$T/troca-diz-bia/$PASTA/frente-1/prompt.md")" "$saida"
+confere troca-diz-o-que-nao-veio "" "$(vazio_tmp)"
+
 # ---- mesmo-nome-outro-email: o mesmo nome com outro e-mail é outra pessoa ----
 caso mesmonome Ana ana@exemplo.test
 assumir "$C" "$P.1" > /dev/null
@@ -422,6 +459,38 @@ confere outra-frente "$wts" "$(wts_de "$C")"
 confere outra-frente "frente: $P.2" "$(frentes "$C" frente | grep '^frente:')"
 confere outra-frente "desenv" "$(branch_de "$C")"
 confere outra-frente "" "$(vazio_tmp)"
+
+# ---- pasta-ocupada-manda-terminar, no projeto: a pasta com outra frente aberta manda terminar a dela ----
+caso pasta-ocupada Ana ana@exemplo.test
+frentes "$C" frente "$P" 2 --nome Ana > /dev/null
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere pasta-ocupada-manda-terminar 1 "$?"
+contem pasta-ocupada-manda-terminar "Termine a $P.2; para tocar as duas ao mesmo tempo, use outra pasta: git worktree add <pasta> -b frente/$P.1 origin/desenv" "$saida"
+confere pasta-ocupada-manda-terminar "$antes" "$(sha_de "$O")"
+confere pasta-ocupada-manda-terminar "$wts" "$(wts_de "$C")"
+confere pasta-ocupada-manda-terminar "frente: $P.2" "$(frentes "$C" frente | grep '^frente:')"
+confere pasta-ocupada-manda-terminar "desenv" "$(branch_de "$C")"
+confere pasta-ocupada-manda-terminar "" "$(vazio_tmp)"
+# ---- pasta-ocupada-manda-terminar, com o ambiente à parte: o prumo/caminhos marca o ambiente sem levar este plano, que segue no git do código (assim o assumir não chama o servidor) ----
+caso ocupada-aparte Ana ana@exemplo.test
+git clone -q --bare "$C" "$T/amb-ocupada" 2> /dev/null
+git --git-dir="$T/amb-ocupada" read-tree HEAD
+mkdir -p "$T/amb-ocupada/prumo"
+printf 'docs/plans/_.md\n' > "$T/amb-ocupada/prumo/caminhos"
+git -C "$C" config --local prumo.ambiente "$T/amb-ocupada"
+frentes "$C" frente "$P" 2 --nome Ana > /dev/null
+antes=$(sha_de "$O")
+wts=$(wts_de "$C")
+saida=$(assumir "$C" "$P.1")
+confere pasta-ocupada-manda-terminar 1 "$?"
+contem pasta-ocupada-manda-terminar "Termine a $P.2; para tocar as duas ao mesmo tempo, faça outra cópia do projeto: git clone e, nela, npx @bsdesenv/prumo, opção \"Usar o ambiente da equipe\"." "$saida"
+nao_contem pasta-ocupada-manda-terminar "git worktree add" "$saida"
+confere pasta-ocupada-manda-terminar "$antes" "$(sha_de "$O")"
+confere pasta-ocupada-manda-terminar "$wts" "$(wts_de "$C")"
+confere pasta-ocupada-manda-terminar "desenv" "$(branch_de "$C")"
+confere pasta-ocupada-manda-terminar "" "$(vazio_tmp)"
 
 # ---- fundacao-aberta ----
 caso fundacao Ana ana@exemplo.test

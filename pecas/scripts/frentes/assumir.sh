@@ -17,7 +17,8 @@
 #       plano não deixa gerar (falta a orientação de uma frente). O prompt salvo no repositório não é
 #       conferido: o que se entrega é o gerado na hora, do plano de origin;
 #   (6) o dono: `dev_<n>` com outro nome (sem --de igual a ele) ou o mesmo nome com outro e-mail,
-#       saída 1 com `frente <frente> está com <nome>`;
+#       saída 1 com `frente <frente> está com <nome>`, que manda repetir com
+#       `--de <nome>` (o homônimo, com outro e-mail, sai com a frase de outra pessoa);
 #   (7) o branch `frente` livre, `frente/<frente>` fora de outro worktree, e integração main ou master
 #       manda gravar o `dev_<n>` por PR;
 #   (8) no worktree temporário: grava `dev_<n>: <nome>`, gera o README de novo (o `quem pegou`), com --de
@@ -665,9 +666,9 @@ while :; do
   fi
   if registro_atual && [ "$R_FRENTE" != "$FRENTE" ]; then
     if [ "$AMB" -eq 0 ]; then
-      outra="Para $FRENTE use outra pasta: git worktree add <pasta> -b frente/$FRENTE origin/$INTEG"
+      outra="Termine a $R_FRENTE; para tocar as duas ao mesmo tempo, use outra pasta: git worktree add <pasta> -b frente/$FRENTE origin/$INTEG"
     else
-      outra="Termine a $R_FRENTE ou, para $FRENTE, faça outra cópia do projeto: git clone e, nela, npx @bsdesenv/prumo, opção \"Usar o ambiente da equipe\"."
+      outra="Termine a $R_FRENTE; para tocar as duas ao mesmo tempo, faça outra cópia do projeto: git clone e, nela, npx @bsdesenv/prumo, opção \"Usar o ambiente da equipe\"."
     fi
     echo "assumir: esta pasta está na frente $R_FRENTE, que ainda tem tarefa aberta. $outra" >&2
     exit 1
@@ -705,7 +706,7 @@ while :; do
     if [ -n "$de" ] && [ "$de" = "$OD" ]; then
       troca=1
     else
-      echo "frente $FRENTE está com $OD"
+      echo "frente $FRENTE está com $OD. A frente é inteira de uma pessoa só: se ela passou para você, repita com --de \"$OD\"."
       exit 1
     fi
   fi
@@ -841,5 +842,9 @@ git -C "$RAIZ" checkout -q "$@" > "$TMP/co.log" 2>&1 || {
   exit 1
 }
 avisa_fundacao
+if [ "$troca" -eq 1 ]; then
+  echo "A frente $FRENTE passou de $OD para você, inteira. Aqui só está o que $OD enviou à $INTEG."
+  echo "Se o branch frente/$FRENTE está no servidor, o que ficou pelo meio se vê com: git fetch origin frente/$FRENTE && git log --oneline origin/$INTEG..FETCH_HEAD. Para trazer: git cherry-pick <commit>."
+fi
 cat "$TMP/prompt.md"
 exit 0

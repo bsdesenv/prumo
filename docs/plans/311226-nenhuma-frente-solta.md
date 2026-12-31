@@ -453,7 +453,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/hooks/mapa.test.sh tests/painel-historia.test.py tests/ambiente-ponte.test.py
 - executor: mecanico
 
-### T-3707 — O `assumir` diz como seguir [pendente]
+### T-3707 — O `assumir` diz como seguir [concluida]
 - refs: AC-3710
 - depende: -
 - escreve: pecas/scripts/frentes/assumir.sh, pecas/scripts/frentes/assumir.test.sh
