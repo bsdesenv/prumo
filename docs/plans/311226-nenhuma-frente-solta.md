@@ -540,6 +540,11 @@ Fecho, em 31/12/2026:
 - `ci: não enviado (c40bebb)`, de `frentes.sh ci --fechar`: o `desenv` está 25 commits à frente do `origin/desenv`, e o envio é do dono. A sessão fecha o plano assim porque o [311226-2](311226-2-o-comando-no-projeto.md) sai na mesma versão: o CI do Linux e o do macOS conferem o conjunto depois do envio e antes da tag.
 - `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 38421 chamadas, US$ 2583.46; delegação 72.9% (meta 50%); lote 71.6% de respostas com uma ferramenta (meta abaixo de 60%, violada).
 
+Depois do fecho, em 31/12/2026:
+
+- O CI do d67ab4f, enviado com o sim do dono, reprovou o `shellcheck` fixado: sete avisos em `planos.sh`, `planos.test.sh` e `indice.sh`, de estilo. O `testar.sh` não roda esse passo. Corrigido no 0dee1cb, com o mesmo passo do CI rodado aqui.
+- O juiz da trava do 311226-2 achou um defeito anterior a este plano: com o sistema em UTF-8, um byte de outra codificação no plano fazia o `grep` do validador parar ali, e a lista de donos saía cortada, sem aviso. O validador passou a fixar `LC_ALL=C`, como os scripts vizinhos. Nos 84 planos do repositório, a saída nos três idiomas é igual byte a byte.
+
 Nas etapas 1 e 4, a suíte falhou uma vez cada no `tests/instalar-equipe.test.py`, em casos diferentes. A causa não é do produto: um commit no kit no meio da suíte muda a versão que o `instalar` grava no projeto, e aí há mesmo o que enviar. Provado com um commit vazio entre duas rodadas do instalar; sem ele, 36 repetições verdes. Desde a etapa 4 a suíte inteira roda num clone próprio.
 
 A prova com a tag `v1.12.0` de verdade, num projeto descartável instalado com ela e atualizado com o b139451 (`aplicado: 23 peca(s)`, saída 0, os mesmos ganchos):

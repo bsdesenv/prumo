@@ -559,6 +559,21 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("frente-perdida-u2028-nao-vira-outra-linha",
              barra(ex_dono(tmp, "u28", "Ana\u2028perdida: x"), "Edit", {"file_path": DA_1},
                    msg_frente_perdida(DA_1, f"{P}.1", "T-002", "Ana\u2028perdida: x")))
+    # ---- um acento em Latin-1 num arquivo da frente 2 não solta os outros arquivos dela, com o sistema em UTF-8 ----
+    bq = novo_projeto(tmp, "bq", {P: plano_md(2, [("T-001", "pendente", "src/types/pedido.ts", 0),
+                                                  ("T-002", "pendente", DA_1, 1),
+                                                  ("T-003", "pendente", "src/caf@E9@.txt, src/b.txt", 2)])},
+                      frente=(P, "1"))
+    with open(os.path.join(bq, "docs", "plans", P + ".md"), "rb") as arq:
+        texto = arq.read()
+    with open(os.path.join(bq, "docs", "plans", P + ".md"), "wb") as arq:
+        arq.write(texto.replace(b"@E9@", b"\xe9"))
+    git(bq, "commit", "-q", "-am", "acento em Latin-1 no plano")
+    conferir("byte-estranho-nao-solta-arquivo-da-outra-frente",
+             barra(bq, "Edit", {"file_path": "src/b.txt"},
+                   f"src/b.txt é da frente {P}.2 (plano {P}, T-003). Não edite: registre em ## Comunicados → {P}.2,"
+                   " no seu arquivo vivo.",
+                   amb={**ambiente(bq), "LC_ALL": "C.UTF-8"}))
 
     # ---- a saída é só 0 ou 2, e trava que falha barra ----
     c0, o0, e0 = chamar(a, "Edit", {"file_path": DA_1}, bruto="isto não é json")

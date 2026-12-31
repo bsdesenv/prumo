@@ -751,6 +751,14 @@ AVISO  a.md: ids repetidos com o plano concluido c: T-001"
   esac
   ab_fim
 
+  # byte-estranho-donos: um byte fora do UTF-8 (Latin-1) no nome de um arquivo nao derruba o --donos: as
+  # tarefas seguintes do mesmo plano seguem na lista, sob LC_ALL=C.UTF-8. O byte vai por printf.
+  ab_novo
+  ab_plano a em-implementacao "" "$(ab_tarefa T-001 pendente "src/caf$(printf '\351').txt, src/b.txt")
+$(ab_tarefa T-101 pendente src/c.txt)"
+  ab_igual byte-estranho-donos "$(printf 'src/caf\351.txt\ta\tT-001\ta\nsrc/b.txt\ta\tT-001\ta\nsrc/c.txt\ta\tT-101\ta')" "$(LC_ALL=C.UTF-8 sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+
   # conflito-com-depois-passa: o mesmo conflito com `depois:` num lado: os dois saem 0. O que espera (todas
   # as tarefas pendentes) fica fora do --donos, e o citado fica dentro. Com tarefa comecada no que declara,
   # reprova pelo depois, e so por ele.

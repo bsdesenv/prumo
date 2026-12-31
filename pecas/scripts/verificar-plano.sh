@@ -47,6 +47,10 @@
 
 set -u
 
+# O plano se lê por byte, em qualquer idioma do sistema: em UTF-8, um byte estranho faz o grep parar ali, calado.
+LC_ALL=C
+export LC_ALL
+
 dir=$(cd "$(dirname "$0")" && pwd)
 case "$dir" in
   */spec/_fontes) raiz=$(cd "$dir/../.." && pwd) ;;
@@ -1871,7 +1875,7 @@ montagem() {
     [ -f "$p" ] || continue
     grep -q '^## Comunicados' "$p" || continue
     validar "$p" 3
-  done | LC_ALL=C awk -F '\t' -v formato="${formato:-DDMMAA}" '
+  done | awk -F '\t' -v formato="${formato:-DDMMAA}" '
 function chave(nome,   i, f, c, d, m, a, la, resto, seq) {
   d = index(formato, "DD"); m = index(formato, "MM"); a = index(formato, "AAAA"); la = 4
   if (!a) { a = index(formato, "AA"); la = 2 }
