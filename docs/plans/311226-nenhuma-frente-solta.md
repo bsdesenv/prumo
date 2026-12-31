@@ -50,6 +50,8 @@ O que já funciona e não muda: quem termina a sua frente roda `assumir <frente>
 - Quem perdeu a frente só fica sabendo depois de um `git fetch` ou de um `ambiente receber`; o `faixa` busca sozinho antes do envio.
 - Dois planos em execução na mesma pasta já reprovam hoje (um plano ativo por vez); nesse estado o erro continua tirando o dono, e trocar o status de um deles conta como erro novo.
 - Com dois planos em execução só neste computador, passar o ambiente à parte para dentro do projeto deixa o primeiro commit recusado até fechar um: um plano ativo por vez. A saída é concluir, arquivar ou voltar para `proposto` um dos dois.
+- A falha que o validador só mostra depois que a anterior sai, como o segundo arquivo em choque entre as mesmas duas tarefas, conta como nova. E renomear um plano em execução que já tinha erro pede o conserto: no caminho novo não há árvore de antes.
+- Um nome de arquivo com quebra de linha em `docs/plans` ou `spec/features` barra o commit que toca plano.
 - Uma cerca perdida no meio do bloco, logo depois das tarefas concluídas e antes das abertas, faz o plano parecer fechado, e o portão o deixa passar. Aparece na hora: toda sessão daquele plano passa a ler `sem frente gravada`.
 
 ## Para quem executa
@@ -117,12 +119,14 @@ Como dev, quero receber dos outros só plano que se sustenta, para não descobri
 
 - **Dado** um plano `proposto` que o validador reprova, no projeto
 - **Quando** um script troca o status para `aprovado` e a pessoa commita
-- **Então** o commit sai 1, com as FALHA do validador e a linha que manda consertar, também se o plano não tem mais o bloco ou as tarefas
+- **Então** o commit sai 1, com as FALHA do validador e a linha que manda consertar ou voltar o status para `proposto`, também se o plano não tem mais o bloco ou as tarefas
 - **E** o mesmo plano sem erro passa
+- **E** o plano que nunca teve o bloco `plano`, o que só conta o porquê, se aprova e se commita como sempre
 
 Verificação:
-1. `grep -qF -e 'aprovado-por-script-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'aprovado-sem-bloco-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
+1. `grep -qF -e 'aprovado-por-script-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'aprovado-sem-bloco-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'entrando-diz-a-saida' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 2. `grep -qF -e 'aprovado-por-script-nao-commita' pecas/scripts/frentes/indice.test.sh && sh testar.sh pecas/scripts/frentes/indice.test.sh`
+3. `grep -qF -e 'sem-bloco-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'sem-bloco-na-feature-confere' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 
 #### AC-3704 — Só o erro novo barra
 
@@ -134,7 +138,7 @@ Verificação:
 
 Verificação:
 1. `grep -qF -e 'erro-novo-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'demover-com-erro-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
-2. `grep -qF -e 'erro-antigo-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'conserto-parcial-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'demover-valido-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'fechar-com-nao-conferido-passa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
+2. `grep -qF -e 'erro-antigo-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'conserto-parcial-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'contagem-da-falha-nao-e-nova' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'demover-valido-passa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'fechar-com-nao-conferido-passa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 3. `grep -qF -e 'sem-plano-mudado-nem-valida' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 
 #### AC-3705 — O envio do código
@@ -166,12 +170,12 @@ Verificação:
 #### AC-3707 — O plano em execução não some calado
 
 - **Dado** um plano em execução
-- **Quando** uma edição estraga a linha do status ou a palavra dele, some com o bloco `plano` ou deixa uma cerca perdida que esvazia o bloco
+- **Quando** uma edição estraga a linha do status ou a palavra dele, some com o bloco `plano`, deixa uma cerca perdida que esvazia o bloco ou troca o arquivo por um link
 - **Então** o portão recusa e diz o que falta
 - **E** apagar o plano passa
 
 Verificação:
-1. `grep -qF -e 'status-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'status-desconhecido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-sem-tarefa-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
+1. `grep -qF -e 'status-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'status-desconhecido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-sem-tarefa-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'plano-virou-link-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 2. `grep -qF -e 'apagar-plano-passa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 
 ### US-3702 — Uma pessoa sai e o trabalho segue
@@ -318,9 +322,9 @@ com: <nome de quem está com ela>
 `frentes.sh planos [--ambiente] <antes> <depois>`: dois commits ou duas árvores do git do projeto; com `--ambiente`, do git do ambiente à parte. Sai 0 sem nada a dizer, 1 com a recusa no stderr e 2 no uso errado.
 
 1. `<antes>` ou `<depois>` que não resolve para uma árvore: sai 0.
-2. Os planos que mudaram: `diff --name-only --no-renames --diff-filter=ACM` entre as duas, só os `.md` do primeiro nível de `docs/plans` e de `spec/features`. Nenhum: sai 0, sem chamar o validador.
+2. Os planos que mudaram: `diff --name-only --no-renames --diff-filter=ACMT` entre as duas, só os `.md` do primeiro nível de `docs/plans` e de `spec/features`. Nenhum: sai 0, sem chamar o validador.
 3. Os planos das duas árvores vão para `$TMP/antes` e `$TMP/depois`, pela função `copiar_planos` do `comum.sh` (C4).
-4. Para cada plano que mudou, a situação (`--situacao`) antes e depois decide:
+4. Só conta o plano que tem o bloco `plano` antes ou depois, a mesma regra da `trava-aprovacao`: o que nunca teve conta o porquê, e o grafo dele mora na feature, ou a tarefa o dispensa. Para cada um que mudou, a situação (`--situacao`) antes e depois decide:
 
 | antes | depois | o que faz |
 |---|---|---|
@@ -329,8 +333,8 @@ com: <nome de quem está com ela>
 | execução | proposto | confere |
 | o resto | o resto | passa |
 
-5. Conferir é rodar o validador de sempre na cópia de depois, com `PRUMO_RAIZ` na raiz do projeto, e ficar com as linhas `FALHA`. Se antes o plano estava em execução, saem as linhas que a cópia de antes também tem, conferida do mesmo jeito. Sobrou alguma: `o plano <caminho> traz erro novo, e plano em execução não sai assim:`, até cinco linhas `FALHA` e, se houver mais, `(mais <n> falha(s))`.
-6. Com alguma recusa, a última linha é `Conserte o plano e repita.`, e sai 1.
+5. Conferir é rodar o validador de sempre na cópia de depois, com `PRUMO_RAIZ` na raiz do projeto, e ficar com as linhas `FALHA`. Se antes o plano estava em execução, saem as linhas que a cópia de antes também tem, conferida do mesmo jeito; a contagem dentro da frase (`com 1 item(ns) para 3`) não faz da falha outra. Sobrou alguma: `o plano <caminho> traz erro novo, e plano em execução não sai assim:`, até cinco linhas `FALHA` e, se houver mais, `(mais <n> falha(s))`.
+6. Com alguma recusa, a última linha é `Conserte o plano e repita.`, e sai 1. Quando algum dos recusados não estava em execução antes (a aprovação, o arquivo novo, o renomeado, o que chega de outro lugar), ela é `Conserte o plano, ou volte o status dele para proposto, e repita.`
 
 As portas:
 
@@ -409,7 +413,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - possui: ContratoPortao
 - le: ContratoValidador
 - contexto: leia antes "Para quem executa", D3, D4, C3 e C4. O módulo segue a forma dos vizinhos (`dono.sh` para a entrada, `indice.sh` para a pasta temporária e os `trap`) e carrega o `comum.sh`. Tirar da lista as FALHA que já existiam se faz em awk, lendo o arquivo de antes no `BEGIN`: `grep -f` de arquivo vazio e o `NR == FNR` com o primeiro arquivo vazio erram. A casca `frentes.sh` e o `uso.sh` ganham o subcomando. Depois de verde, repasse o portão no histórico deste repositório, commit a commit, em todos os que tocam `docs/plans` (`git log --reverse`, com o pai como `<antes>`), num script do scratchpad que não entra no kit, e explique cada recusa: o plano velho aprovado antes de uma regra nascer é esperado; recusa num commit que só marca tarefa é defeito
-- prova: um `sed` que troca `proposto` por `aprovado` num plano com FALHA sai 1 com a FALHA na tela; o mesmo plano, já em execução e reprovado antes, deixa marcar tarefa. Reprova a versão que compara só a quantidade de falhas. No histórico do kit até o e676fb7, os 584 commits que tocam plano dão 16 recusas, todas de aprovação ou emenda com erro, como no protótipo de 31/12/2026: nenhum que só marca tarefa. Sem plano mudado, menos de 0,1 s
+- prova: um `sed` que troca `proposto` por `aprovado` num plano com FALHA sai 1 com a FALHA na tela; o mesmo plano, já em execução e reprovado antes, deixa marcar tarefa. Reprova a versão que compara só a quantidade de falhas. No histórico do kit até o e676fb7, os 584 commits que tocam plano dão 15 recusas, todas de aprovação ou emenda com erro: nenhum que só marca tarefa, nenhum plano que nunca teve o bloco. Sem plano mudado, menos de 0,1 s
 - verifica: sh testar.sh pecas/scripts/frentes/planos.test.sh pecas/scripts/frentes/comum.test.sh pecas/scripts/frentes/frentes.test.sh
 - executor: pleno
 - decidir: portabilidade: a leitura das árvores e a conta das falhas novas têm de dar o mesmo no dash, no sh do macOS e no awk dele
@@ -532,6 +536,12 @@ Fechamento: juiz-medio · não fecha, com 0 BLOQUEIA e 2 CORRIGE, os do item de 
 Em 31 cenários da trava, velha contra nova, nenhum ficou mais frouxo; passaram a barrar o ex-dono e o arquivo em duas frentes.
 Aceitos: as duas leituras novas do mapa que viaja só abrem arquivo comum, porque um link para um dispositivo prendia o commit e o painel (T-3706); e a palavra de status errada, que soltava o plano calado, com a emenda abaixo (T-3700). A nota, o nome de pessoa em outra codificação, vai com a T-3802 do 311226-2, que já grava o mesmo arquivo da trava.
 Limites que ficam: as leituras antigas do mapa (`assumir`, medidor e ambiente) seguem como eram; e um plano velho ainda `aprovado` e de bloco vazio conta como em execução, e com ele o repartido com erro deixa de ser o único da D1. O portão barra o erro na porta.
+- o portão e as três portas (T-3702, T-3704, T-3705) · juiz-forte, depois da etapa 3 · 0 BLOQUEIA, 4 CORRIGE, 4 NOTA
+
+Subiu para BLOQUEIA na triagem: o portão recusava o plano aprovado que nunca teve o bloco `plano`, e esse é o fluxo que a `SKILL.md` ensina e a `trava-aprovacao` deixa passar de propósito. A regra passou a ser a dela: só conta o plano que tem, ou tinha, o bloco. O repasse do histórico não denunciou, porque aqui quase todo plano tem o bloco.
+Aceitos: a recusa diz a saída a quem está entrando em execução; a contagem dentro da falha não faz outra falha; os testes que passavam por fora voltaram à porta de verdade; o plano trocado por link; a docstring do `portao.py`.
+Viraram limite escrito: a falha que só aparece depois da anterior, renomear plano com erro velho e o nome com quebra de linha. O custo fica: 0,1 s a mais com 1 plano na pasta e 1,2 s com 80, só no commit que toca plano.
+Fechamento: juiz-forte · não fecha, com 0 BLOQUEIA e 1 CORRIGE: a comparação ignorava todo número da falha, e `frente 3 sem tarefa` escondia `frente 2 sem tarefa`. Passou a ignorar só a contagem, com o caso no teste. Dispensado: a última linha, com um plano entrando e outro já em execução, serve só ao que entra; quem segue nos dois lê a frase certa na volta. E o exemplo de bloco dentro de outra cerca conta como bloco, como na `trava-aprovacao`.
 Emenda de 31/12/2026, decidida pela sessão: a etapa 2 e o juiz acharam que uma palavra errada no status (`aprovadp`) dava `fora`, passava pelo portão e tirava o plano da proteção, contra o AC-3707. A palavra que o prumo não conhece passou a valer `sem`, no validador, e o portão não mudou de regra. O repasse dos 584 commits com a função nova deu as mesmas 16 recusas.
 O falso bloqueio, que os dois juízes deixaram sem sonda: um protótipo do portão, com a regra final do C1, repassou os 584 commits do histórico que tocam plano e recusou 16, todos de aprovação ou emenda com erro. Nenhum que só marca tarefa.
 
