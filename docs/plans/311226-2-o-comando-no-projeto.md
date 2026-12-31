@@ -57,8 +57,9 @@ O ensaio, com o instalador de verdade em projetos descartáveis, mostrou:
 
 Vale a seção de mesmo nome do [311226](311226-nenhuma-frente-solta.md), e mais:
 
-- O remendo do ensaio está em `311226-2-o-comando-no-projeto/ensaio.patch`, ao lado deste plano. Estão provados e atendem C1 e C5 o `pecas/scripts/prumo` e os trechos de `instalador/problemas.py`, `instalador/tela/abrir.py`, `instalar.py` e o `PACOTE` do `clonar.py`. O resto é ponto de partida: os nomes que valem são os de C2, e ele difere daqui no critério do exclude (a D4 olha se o git ignora o `spec/_fontes`, e não o destino gravado, que falta nas instalações antigas) e no `ambiente receber`, que ele não atende.
+- O remendo do ensaio está em `311226-2-o-comando-no-projeto/ensaio.patch`, ao lado deste plano. Estão provados e atendem C1 e C5 o `pecas/scripts/prumo` e os trechos de `instalador/problemas.py`, `instalador/tela/abrir.py`, `instalar.py` e o `PACOTE` do `clonar.py`, menos o `case` do `frentes` no script: ele junta os dois primeiros argumentos e aceita `./prumo "frentes x" assumir`, que a trava não vê; vale C1. O resto é ponto de partida: os nomes que valem são os de C2, e ele difere daqui no critério do exclude (a D4 olha se o git ignora o `spec/_fontes`, e não o destino gravado, que falta nas instalações antigas) e no `ambiente receber`, que ele não atende.
 - `atualizar.py`, `instalador/ambiente/clonar.py` e `instalador/ambiente/troca.py` estão no teto de 600 linhas do teste de arquitetura.
+- O CI confere os scripts com o `shellcheck` 0.11.0, e o `testar.sh` não o roda: script novo ou mudado passa antes por `python3 manutencao/verificar-shellcheck.py --shellcheck <binário>`.
 - O `instalar` recusa um kit com mudança por commitar. Para provar com a árvore de trabalho, monte o pacote com a `kit_do_npm` de `manutencao/gerar-demonstracoes.py`.
 
 ## Histórias
@@ -201,13 +202,13 @@ Verificação:
 - A segunda linha é `# prumo:atalho-do-kit`: é a marca que separa o arquivo do kit do arquivo da pessoa.
 - `raiz` é a pasta do próprio arquivo. Do `spec/_fontes` ele só usa o `kit.json` e o `frentes.sh`, e não carrega nenhum módulo.
 - `PRUMO_ATALHO=1` vai exportada em todo comando, menos no `remover`: este arquivo sai com ele, e a tela não pode mandar rodar o que não existe mais.
-- `./prumo frentes [...]`: `exec sh "$raiz/spec/_fontes/frentes.sh" "$@"`, na pasta de quem chamou. `./prumo ajuda frentes` e `./prumo help frentes` valem `./prumo frentes --help`.
+- `./prumo frentes [...]`, com o primeiro argumento comparado inteiro, como a trava faz: `exec sh "$raiz/spec/_fontes/frentes.sh" "$@"`, na pasta de quem chamou. `./prumo ajuda frentes` e `./prumo help frentes` valem `./prumo frentes --help`.
 - O resto: `exec npx --yes "@bsdesenv/prumo@<versão>" "$@"`, na raiz, com o teclado de quem chamou. A versão é o começo `X.Y.Z` do campo `versao` do `spec/_fontes/kit.json`; é `latest` no `atualizar` e quando o `kit.json` falta ou não diz a sua.
 - Falta o `frentes.sh`: `prumo: faltam arquivos do prumo neste projeto (spec/_fontes). Rode: ./prumo atualizar --aplicar`, saída 2. Falta o `npx`: `prumo: falta o npx, que vem com o Node 22 ou mais novo (https://nodejs.org).`, saída 1.
 
 ### C2 — O nome ocupado (`instalador/atalho.py`)
 
-- `ATALHO = "prumo"`; `ocupado(proj)`: verdadeiro quando a raiz tem uma pasta, um link ou um arquivo sem a marca de C1. É a única conta: quem copia, compara ou remove pergunta a ela.
+- `ATALHO = "prumo"`; `ocupado(proj)`: verdadeiro quando a raiz tem uma pasta, um link ou um arquivo sem a marca de C1. É a única conta: quem copia, compara ou remove pergunta a ela. A marca se lê nos primeiros 512 bytes, como no `bin/prumo.mjs`.
 - A peça entra no `maquina.json` com `"grupo": "pecas/scripts/prumo"`, como toda peça sozinha, e `"executavel": true`, fora da chave `grupos` do ambiente. É pulada quando o nome está ocupado.
 - Quem clona ou recebe o ambiente ganha o atalho pela conta que o `atualizar` já faz com toda peça: o que falta entra, a cópia de uma versão anterior do kit é trocada, a que a pessoa editou fica.
 - A linha da tela: `prumo: já existe aqui algo chamado prumo, que é seu; o atalho não foi criado. Use npx @bsdesenv/prumo.`
@@ -328,8 +329,8 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: pecas/scripts/prumo, pecas/scripts/prumo.test.sh, instalador/problemas.py, instalador/tela/abrir.py, instalar.py, tests/atalho-telas.test.py
 - possui: ContratoAtalho
 - le: -
-- contexto: leia antes "Para quem executa", D5, D7, C1 e C5. O script e os trechos dos três arquivos Python saem do `ensaio.patch`, provados. O teste do script usa um `npx` de mentira no PATH, que imprime a pasta, os argumentos um por linha, a variável e se o teclado é um terminal, e sai com um código escolhido. O teste das telas monta o pacote com a `kit_do_npm`, instala, copia o atalho do kit para a raiz e roda cada comando duas vezes, em dois projetos iguais: pelo `./prumo`, com um `npx` de mentira que chama o `bin/prumo.mjs`, e direto por ele. A hora e o caminho do projeto saem da comparação, e as linhas do painel ficam como estão
-- prova: com o `kit.json` em `v1.12.0-3-gabc`, roda a 1.12.0; com um `spec/_fontes` só com o `kit.json` e o `frentes.sh`, os dois caminhos funcionam; com o PATH sem `npx` nem `node`, o `frentes` funciona e o `painel` diz o que falta; sem o `spec/_fontes`, o `frentes` sai 2 com a linha de C1 e o `atualizar` roda; com a `PRUMO_ATALHO` exportada também no `remover`, o caso dele falha
+- contexto: leia antes "Para quem executa", D5, D7, C1 e C5. O script e os trechos dos três arquivos Python saem do `ensaio.patch`, provados, menos o `case` do `frentes`. O teste do script usa um `npx` de mentira no PATH, que imprime a pasta, os argumentos um por linha, a variável e se o teclado é um terminal, e sai com um código escolhido. O teste das telas monta o pacote com a `kit_do_npm`, instala, copia o atalho do kit para a raiz e roda cada comando duas vezes, em dois projetos iguais: pelo `./prumo`, com um `npx` de mentira que chama o `bin/prumo.mjs`, e direto por ele. A hora e o caminho do projeto saem da comparação, e as linhas do painel ficam como estão
+- prova: com o `kit.json` em `v1.12.0-3-gabc`, roda a 1.12.0; `./prumo "frentes x" assumir x.1` vai ao `npx`, e não ao `frentes.sh`; com um `spec/_fontes` só com o `kit.json` e o `frentes.sh`, os dois caminhos funcionam; com o PATH sem `npx` nem `node`, o `frentes` funciona e o `painel` diz o que falta; sem o `spec/_fontes`, o `frentes` sai 2 com a linha de C1 e o `atualizar` roda; com a `PRUMO_ATALHO` exportada também no `remover`, o caso dele falha
 - verifica: sh testar.sh pecas/scripts/prumo.test.sh tests/atalho-telas.test.py tests/instalar-abrir.test.py tests/instalar-equipe.test.py tests/problemas.test.py
 - executor: mecanico
 - motivo_depende: a prova roda a ajuda das frentes pelo atalho, e os testes que instalam do kit recusam peça mudada e não commitada, que é o que as duas deixam enquanto andam
@@ -435,6 +436,14 @@ Painel: 2 juízes · coerência e execução · trava e segurança, em 31/12/202
 Aceitos: a T-3800 passa a esperar a T-3802 e a T-3803, porque a prova dela mostra a ajuda das frentes e instala do kit, que recusa peça mudada e não commitada; e a imagem do README, que traz a conta de arquivos e não estava em tarefa nenhuma.
 Aceito em parte: a linha do `clonar.py` estava sem prova. O juiz a levava para a T-3800; ela ficou na T-3804, com um caso próprio no teste dela, porque quem lê um contrato não escreve arquivo do dono dele.
 O que o juiz deixou sem conferir, que testes o desenho muda, a sessão fechou com a suíte inteira numa cópia com o ensaio aplicado: 196 verdes e 4 vermelhos, todos pela conta de arquivos e pela linha do exclude. Três já estavam na T-3804; o gabarito do `tests/instalar-saida.test.py` entrou.
+Sem fechamento: não houve BLOQUEIA.
+
+- trava e segurança (T-3802) · juiz-forte, depois da etapa 1 · 0 BLOQUEIA, 1 CORRIGE, 3 NOTA
+
+Em cerca de 120 chamadas do gancho, a trava velha contra a nova: nenhum comando ficou mais frouxo, os inocentes passam, e o diff não pede mudança.
+Aceito: a decisão sobre o `case` do ensaio morava só na `## Execução`, que a T-3800 não manda ler; foi para C1, para "Para quem executa" e para a prova dela.
+A nota do caminho em Latin-1 mostrou um defeito anterior, do validador: em UTF-8, o `grep` para no byte estranho e a lista de donos sai cortada, sem aviso. Corrigido fora deste plano, com o registro no 311226.
+Ficam como limite: o nome de pessoa com um retorno de carro no meio, e a variável que guarda as palavras do comando (`A="frentes assumir"; ./prumo $A x.1`), que já passava com o `frentes.sh`.
 Sem fechamento: não houve BLOQUEIA.
 
 ## Aprovação
