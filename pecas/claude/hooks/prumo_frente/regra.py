@@ -10,10 +10,15 @@ Duas regras:
 1. As ferramentas de arquivo (Edit, Write, MultiEdit, NotebookEdit no Claude Code; edit, write e
    apply_patch no OpenCode) não escrevem arquivo de outra frente aberta, com ou sem `agent_type`. O dono
    do arquivo vem de `verificar-plano.sh --donos` (uma chamada por pasta de planos, e não um
-   `frentes.sh dono` por escrita), que já deixa de fora o plano inválido e o que espera; a frente da
-   sessão vem de `frentes.sh frente`, a leitura única do registro (item 3 de ## Contratos). Arquivo
-   compartilhado e arquivo sem dono passam. Sem frente gravada, só barra quando há duas ou mais frentes
-   abertas. Com um dev só, nada barra.
+   `frentes.sh dono` por escrita), que já deixa de fora o plano inválido e o que espera; a linha pode ter
+   uma quinta coluna, `erro` (plano repartido com erro, que segue dono), e a leitura só usa as quatro
+   primeiras. A frente da sessão vem de `frentes.sh frente`, a leitura única do registro (item 3 de
+   ## Contratos): a frente, ou a frente perdida e com quem ela está. A decisão de cada arquivo com dono é
+   `decisao_do_arquivo`, na ordem do C5 do plano 311226-nenhuma-frente-solta. Com frente gravada, barra
+   "de outra frente" se ela não é dona, e "duas frentes" se outra frente do mesmo plano também tem o
+   arquivo. Sem frente gravada, barra "frente perdida" (com qualquer número de frentes abertas) e, com duas
+   ou mais frentes abertas, "sem frente gravada". Arquivo compartilhado e arquivo sem dono passam. Com um
+   dev só, nada barra.
 
 2. O Bash só é lido quando há `agent_type` (subagente, só no Claude Code), e não para achar arquivo:
    barra a execução de `frentes.sh frente <plano>`, `frentes.sh assumir`, `assumir.sh` e `registro.sh`
@@ -48,6 +53,10 @@ MSG_DA_FRENTE = ("{arq} é da frente {x} (plano {p}, {t}). Não edite: registre 
                  " no seu arquivo vivo.")
 MSG_SEM_FRENTE = ("{arq} tem dono (frente {x}, plano {p}, {t}) e não há frente gravada."
                   " Grave a sua: frentes.sh frente <plano> [<n>].")
+MSG_DUAS_FRENTES = ("{arq} está em duas frentes do plano {p}: {minha} ({t}) e {outra} ({u})."
+                    " Não edite: acerte o plano, que cada arquivo é de uma frente só.")
+MSG_FRENTE_PERDIDA = ("{arq} é da frente {x} (plano {p}, {t}), que agora está com {nome}."
+                      " Não edite: confirme com quem conduz esta sessão.")
 MSG_SESSAO = ("trava-frente: a frente da sessão é gravada pela sessão do dev, e {o} veio de um subagente."
               " Rode na sessão principal ({o}); o subagente não grava nem troca a frente.")
 MSG_REGISTRO = ("trava-frente: o registro da frente ({r}) é da sessão do dev: o subagente não o escreve."
@@ -152,19 +161,26 @@ def donos_do_arquivo(linhas, rel):
 
 
 def frente_da_sessao(raiz):
-    """A frente que vale (frentes.sh frente, sem argumento), ou None quando não há frente gravada."""
+    """(frente, perdida, com) de `frentes.sh frente`, sem argumento. Saída 0: a frente que vale (`frente:`),
+    e perdida e com vazios. Saída 1: sem frente gravada; com o registro de ex-dono, `perdida:` e `com:` dizem
+    a frente que ele perdeu e com quem ela está. Os três são None quando não há o que dizer."""
     scripts = pasta_dos_scripts(raiz)
     if scripts is None or not os.path.isfile(os.path.join(scripts, "frentes.sh")):
-        return None
+        return None, None, None
     p = rodar_sh(raiz, os.path.join(scripts, "frentes.sh"), "frente")
-    if p.returncode == 1:
-        return None
-    if p.returncode != 0:
+    if p.returncode not in (0, 1):
         raise Falha(f"o frentes.sh frente saiu com {p.returncode}")
+    lidas = {}
     for linha in p.stdout.splitlines():
-        if linha.startswith("frente:"):
-            return linha[len("frente:"):].strip() or None
-    return None
+        for chave in ("frente", "perdida", "com"):
+            if linha.startswith(chave + ":"):
+                lidas[chave] = linha[len(chave) + 1:].strip() or None
+    if p.returncode == 0:
+        return lidas.get("frente"), None, None
+    perdida, com = lidas.get("perdida"), lidas.get("com")
+    if not (perdida and com):
+        return None, None, None
+    return None, perdida, com
 
 
 def frentes_abertas(linhas):
@@ -216,6 +232,39 @@ def caso_aberto(raiz, rel, dono):
 # Regra 1: a escrita por ferramenta de arquivo
 # ---------------------------------------------------------------------------
 
+def decisao_do_arquivo(rel, achadas, atual, perdida, com, abertas):
+    """A decisão do C5 para um arquivo que tem dono: (frase, frente dona), ou None, que passa.
+
+    `achadas`: as linhas donas do arquivo, (plano, tarefa, frente). `atual`: a frente da sessão. `perdida`
+    e `com`: a frente que o registro de ex-dono perdeu e com quem está (None fora dele). `abertas`: quantas
+    frentes estão abertas. Na ordem: 1, a frente da sessão é dona e outra linha é de outra frente do mesmo
+    plano: barra "duas frentes", com a outra como dona; 2, a sessão tem frente e não é dona: barra "de outra
+    frente"; 3, sem frente gravada e a frente perdida é dona: barra "frente perdida"; 4, sem frente gravada
+    e duas ou mais frentes abertas: barra "sem frente gravada"; 5, o resto passa. Compartilhado e sem dono
+    passam.
+    """
+    if not achadas or any(plano == "compartilhado" for plano, _, _ in achadas):
+        return None
+    if atual is not None:
+        minha = next((a for a in achadas if a[2] == atual), None)
+        if minha is None:
+            plano, tarefa, frente = achadas[0]
+            return MSG_DA_FRENTE.format(arq=rel, x=frente, p=plano, t=tarefa), frente
+        outra = next((a for a in achadas if a[2] != atual and a[0] == minha[0]), None)
+        if outra is None:
+            return None
+        texto = MSG_DUAS_FRENTES.format(arq=rel, p=minha[0], minha=atual, t=minha[1], outra=outra[2], u=outra[1])
+        return texto, outra[2]
+    dela = next((a for a in achadas if perdida and a[2] == perdida), None)
+    if dela is not None:
+        plano, tarefa, frente = dela
+        return MSG_FRENTE_PERDIDA.format(arq=rel, x=frente, p=plano, t=tarefa, nome=com), frente
+    if abertas >= 2:
+        plano, tarefa, frente = achadas[0]
+        return MSG_SEM_FRENTE.format(arq=rel, x=frente, p=plano, t=tarefa), frente
+    return None
+
+
 def barrar_arquivos(raiz, evento, entrada):
     caminhos = caminhos_da_escrita(entrada)
     if evento.get("agent_type"):
@@ -234,26 +283,20 @@ def barrar_arquivos(raiz, evento, entrada):
     linhas = donos(raiz)
     if not linhas:
         return []
-    atual = None
+    abertas = len(frentes_abertas(linhas))
+    atual = perdida = com = None
     lida = False
     motivos = []
     for rel in rels:
         achadas = donos_do_arquivo(linhas, rel)
-        if not achadas or any(plano == "compartilhado" for plano, _, _ in achadas):
+        if not lida and achadas and not any(plano == "compartilhado" for plano, _, _ in achadas):
+            atual, perdida, com = frente_da_sessao(raiz)
+            lida = True
+        decidido = decisao_do_arquivo(rel, achadas, atual, perdida, com, abertas)
+        if decidido is None:
             continue
-        if not lida:
-            atual, lida = frente_da_sessao(raiz), True
-        if atual is not None:
-            if any(frente == atual for _, _, frente in achadas):
-                continue
-            plano, tarefa, frente = achadas[0]
-            texto = MSG_DA_FRENTE.format(arq=rel, x=frente, p=plano, t=tarefa)
-        else:
-            if len(frentes_abertas(linhas)) < 2:
-                continue
-            plano, tarefa, frente = achadas[0]
-            texto = MSG_SEM_FRENTE.format(arq=rel, x=frente, p=plano, t=tarefa)
-        caso = caso_aberto(raiz, rel, frente)
+        texto, dona = decidido
+        caso = caso_aberto(raiz, rel, dona)
         motivos.append(texto + (f" mesmo caso: {caso}" if caso else ""))
     return motivos
 

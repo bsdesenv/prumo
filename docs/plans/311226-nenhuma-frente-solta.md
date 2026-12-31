@@ -408,7 +408,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - decidir: portabilidade: a leitura das árvores e a conta das falhas novas têm de dar o mesmo no dash, no sh do macOS e no awk dele
 - justificativa_pleno: o módulo, a casca, o uso e a função comum são uma peça só, e a conta do erro novo não tem template no kit
 
-### T-3703 — A trava segue a ordem nova [pendente]
+### T-3703 — A trava segue a ordem nova [concluida]
 - refs: AC-3700, AC-3701, AC-3702, AC-3709
 - depende: T-3700, T-3701
 - escreve: pecas/claude/hooks/prumo_frente/regra.py, pecas/claude/hooks/prumo_frente/trava-frente.test.py

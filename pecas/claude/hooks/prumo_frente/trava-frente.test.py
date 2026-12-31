@@ -88,6 +88,24 @@ def msg_sem_frente(arq, frente, plano, tarefa):
             " Grave a sua: frentes.sh frente <plano> [<n>].")
 
 
+MSG_DA_1 = (f"{DA_1} é da frente {P}.1 (plano {P}, T-002). Não edite: registre em ## Comunicados → {P}.1,"
+            " no seu arquivo vivo.")
+# O plano em que o mesmo arquivo está em duas frentes: a 1 e a 2 escrevem o src/pedidos/criar.ts.
+DUAS = [("T-001", "pendente", "src/types/pedido.ts", 0),
+        ("T-002", "pendente", DA_1, 1),
+        ("T-003", "pendente", DA_1, 2)]
+
+
+def msg_duas_frentes(arq, minha, t, outra, u):
+    return (f"{arq} está em duas frentes do plano {P}: {minha} ({t}) e {outra} ({u})."
+            " Não edite: acerte o plano, que cada arquivo é de uma frente só.")
+
+
+def msg_frente_perdida(arq, frente, t, com):
+    return (f"{arq} é da frente {frente} (plano {P}, {t}), que agora está com {com}."
+            " Não edite: confirme com quem conduz esta sessão.")
+
+
 # ---------------------------------------------------------------------------
 # O projeto de teste
 # ---------------------------------------------------------------------------
@@ -115,7 +133,11 @@ def novo_projeto(tmp, nome, planos, frente=None, dono="Ana"):
     shutil.copytree(os.path.join(os.path.dirname(AQUI), "guarda"), os.path.join(hooks, "guarda"),
                     ignore=shutil.ignore_patterns("__pycache__"))
     for nome_plano, texto in planos.items():
-        with open(os.path.join(raiz, "docs", "plans", nome_plano + ".md"), "w", encoding="utf-8") as f:
+        # Chave com barra (spec/features/...) leva o caminho inteiro; as outras vão para docs/plans/.
+        arq = (os.path.join(raiz, nome_plano + ".md") if "/" in nome_plano
+               else os.path.join(raiz, "docs", "plans", nome_plano + ".md"))
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        with open(arq, "w", encoding="utf-8") as f:
             f.write(texto)
     git(raiz, "init", "-q")
     git(raiz, "config", "user.name", dono)
@@ -173,6 +195,10 @@ def bash(comando):
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = os.path.realpath(tmp)
+    # O teste isola o HOME e a configuração global do git: nada lê nem grava a do dono.
+    os.environ["HOME"] = os.path.join(tmp, "home")
+    os.makedirs(os.environ["HOME"])
+    os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
 
     # ---- as sete ferramentas barram arquivo de outra frente, com e sem agent_type ----
     a = novo_projeto(tmp, "a", {P: plano_md(2, DOIS_DEVS)}, frente=(P, "1"))
@@ -291,9 +317,56 @@ with tempfile.TemporaryDirectory() as tmp:
     git(k, "commit", "-q", "-am", "Ana assume a frente 1")
     git(k, "push", "-q", "origin", "HEAD:refs/heads/desenv")
     git(k, "fetch", "-q", "origin")
-    conferir("ex-dono-barra", barra(k, "Edit", {"file_path": DA_1}, msg_sem_frente(DA_1, f"{P}.1", P, "T-002")))
+    conferir("ex-dono-barra", barra(k, "Edit", {"file_path": DA_1}, msg_frente_perdida(DA_1, f"{P}.1", "T-002", "Ana")))
     conferir("ex-dono-barra-o-da-outra-frente",
              barra(k, "Edit", {"file_path": DA_2}, msg_sem_frente(DA_2, f"{P}.2", P, "T-003")))
+
+    # ---- frente perdida com uma frente só aberta: barra, e diz com quem ela está (AC-3709) ----
+    l = novo_projeto(tmp, "l", {P: plano_md(2, um_aberto)}, dono="Caio")
+    origem_l = os.path.join(tmp, "origem-l.git")
+    git(tmp, "init", "-q", "--bare", origem_l)
+    git(l, "remote", "add", "origin", origem_l)
+    git(l, "push", "-q", "origin", "HEAD:refs/heads/desenv")
+    git(l, "fetch", "-q", "origin")
+    gravar_frente(l, P, "1")
+    with open(os.path.join(l, "docs", "plans", P + ".md"), "w", encoding="utf-8") as arq:
+        arq.write(plano_md(2, um_aberto, dev={1: "Ana"}))
+    git(l, "commit", "-q", "-am", "Ana assume a frente 1")
+    git(l, "push", "-q", "origin", "HEAD:refs/heads/desenv")
+    git(l, "fetch", "-q", "origin")
+    conferir("frente-perdida-barra-sozinha",
+             barra(l, "Edit", {"file_path": DA_1}, msg_frente_perdida(DA_1, f"{P}.1", "T-002", "Ana")))
+    conferir("frente-perdida-sem-dono-passa", passa(l, "Edit", {"file_path": "README.md"}))
+
+    # ---- o mesmo arquivo em duas frentes do plano: barra para as duas, e cita o caso à outra (AC-3701) ----
+    dfp = novo_projeto(tmp, "dfp", {P: plano_md(2, DUAS)}, frente=(P, "1"))
+    conferir("duas-frentes-do-plano-barra",
+             barra(dfp, "Edit", {"file_path": DA_1},
+                   msg_duas_frentes(DA_1, f"{P}.1", "T-002", f"{P}.2", "T-003")))
+    dfp2 = novo_projeto(tmp, "dfp2", {P: plano_md(2, DUAS)}, frente=(P, "2"))
+    conferir("duas-frentes-do-plano-barra-da-outra-frente",
+             barra(dfp2, "Write", {"file_path": DA_1, "content": "x"},
+                   msg_duas_frentes(DA_1, f"{P}.2", "T-003", f"{P}.1", "T-002")))
+    entrada_duas = (f"- **C-051226-1432-{P}.1 → {P}.2:** @1a2b3c4 mexi em {DA_1} sem querer;"
+                    " confira a seção Relatório.")
+    dfc = novo_projeto(tmp, "dfc", {P: plano_md(2, DUAS, comunicados={2: [entrada_duas]})}, frente=(P, "1"))
+    conferir("duas-frentes-cita-o-caso-aberto",
+             barra(dfc, "Edit", {"file_path": DA_1},
+                   msg_duas_frentes(DA_1, f"{P}.1", "T-002", f"{P}.2", "T-003")
+                   + f" mesmo caso: C-051226-1432-{P}.1"))
+
+    # Um arquivo em dois planos de pastas diferentes (docs/plans e spec/features): quem é dono em um deles edita.
+    beta = {"spec/features/051226-1-beta": plano_md(1, [("T-101", "pendente", DA_1, 0)])}
+    dpm = novo_projeto(tmp, "dpm", {P: plano_md(2, DOIS_DEVS), **beta}, frente=(P, "1"))
+    dpq = novo_projeto(tmp, "dpq", {P: plano_md(2, DOIS_DEVS), **beta}, frente=("051226-1-beta", None))
+    conferir("dois-planos-mesmo-arquivo-passa",
+             passa(dpm, "Edit", {"file_path": DA_1}) and passa(dpq, "Edit", {"file_path": DA_1}))
+
+    # AC-3700: o plano repartido com dependência que não existe segue dono, e a trava barra quem não é a dona.
+    erro = plano_md(2, DOIS_DEVS).replace("- depende: -\n- escreve: src/pedidos/criar.ts",
+                                          "- depende: T-999\n- escreve: src/pedidos/criar.ts")
+    rer = novo_projeto(tmp, "rer", {P: erro}, frente=(P, "2"))
+    conferir("repartido-com-erro-barra", "- depende: T-999" in erro and barra(rer, "Edit", {"file_path": DA_1}, MSG_DA_1))
 
     # ---- arquivo compartilhado passa; plano inválido não barra Edit, Write nem Bash ----
     comp_a = [("T-001", "pendente", "src/a.ts, CHANGELOG.md", 0)]
