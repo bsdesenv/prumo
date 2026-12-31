@@ -84,8 +84,9 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 27/12/2026 | [Uma trava só, que erra menos e demora menos](271226-uma-trava-so.md) | concluído em 28/12/2026; sai na 1.11.0 |
 | 28/12/2026 | [Parecer de consumo de 28/12/2026](281226-parecer-de-consumo.md) | proposto: o experimento 1 fica, com o gatilho novo a conferir em 11/01/2027; as duas melhorias esperam o dono |
 | 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | concluído em 30/12/2026; sai na 1.12.0 |
-| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto, com o sim do dono de 28/12/2026: começa quando as frentes fecharem |
+| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto, com o sim do dono de 28/12/2026: começa depois do comando no projeto |
 | 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | aprovado em 31/12/2026: fecha as brechas das frentes que o dono cobrou |
+| 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | proposto, com o sim do dono de 31/12/2026: começa quando as frentes fecharem |
 
 ## Em andamento
 

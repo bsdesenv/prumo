@@ -1,0 +1,292 @@
+diff --git a/atualizar.py b/atualizar.py
+index b29926c..d59ef27 100755
+--- a/atualizar.py
++++ b/atualizar.py
+@@ -85,6 +85,7 @@ from instalador import acoes as acoes_mod  # noqa: E402
+ from instalador.ajuda import AnalisadorPt  # noqa: E402
+ from instalador import com_painel  # noqa: E402
+ from instalador import copias as copias_mod  # noqa: E402
++from instalador import git as git_do_kit  # noqa: E402
+ from instalador import pendencias as pendencias_mod  # noqa: E402
+ from instalador import problemas as problemas_mod  # noqa: E402
+ from instalador import versao as versao_mod  # noqa: E402
+@@ -577,6 +578,7 @@ def main(argv=None, resultado=None):
+     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
+     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
+     saidas = itens + [{"destino": os.path.join(proj, c), "estado": "retirada"} for c in resultado.get("sairam", ())]
++    git_do_kit.atalho_na_atualizacao(proj, a.aplicar, lambda s: imprimir_detalhe("  aviso     ", s, ui_mod))
+     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, saidas)  # o sobreposto ligado, só com --aplicar
+     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
+     resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo
+diff --git a/instalador/ambiente/clonar.py b/instalador/ambiente/clonar.py
+index ed50459..c34102b 100644
+--- a/instalador/ambiente/clonar.py
++++ b/instalador/ambiente/clonar.py
+@@ -182,7 +182,7 @@ def aplicar_no_projeto(real, destinos, trava, grupos, avisar):
+     manifesto["grupos"] = grupos
+     ctx = {"kit": KIT, "proj": real, "manifesto": manifesto, "git": respostas.raiz_git(real),
+            "respostas": {"valor": {"destinos": destinos, "trava": trava}, "origem": {}}}
+-    acoes = git_do_kit.planejar(ctx, "ignorar")[0] + git_do_kit.planejar(ctx, "trava")[0]
++    acoes = git_do_kit.planejar(ctx, "ignorar")[0] + git_do_kit.planejar(ctx, "trava")[0] + git_do_kit.copia_do_atalho(KIT, real, destinos)
+     feito = acoes_mod.executar(acoes, real)
+     if feito["falhou"]:
+         raise _Recusa(C.SAIDA_RECUSADO, "não deu para aplicar o exclude e a trava no projeto: "
+diff --git a/instalador/atalho.py b/instalador/atalho.py
+new file mode 100644
+index 0000000..fdef454
+--- /dev/null
++++ b/instalador/atalho.py
+@@ -0,0 +1,16 @@
++"""O atalho na raiz do projeto: modulo folha."""
++import os
++
++ATALHO = "prumo"  # o atalho na raiz do projeto
++MARCA_ATALHO = b"# prumo:atalho-do-kit"
++
++
++def atalho_ocupado(proj):
++    """O nome do atalho ja e de outra coisa da pessoa (pasta, link ou arquivo sem a marca): o kit nao toca."""
++    alvo = os.path.join(proj, ATALHO)
++    if not os.path.lexists(alvo):
++        return False
++    if os.path.islink(alvo) or not os.path.isfile(alvo):
++        return True
++    with open(alvo, "rb") as f:
++        return MARCA_ATALHO not in f.read(512)
+diff --git a/instalador/borda/projeto.py b/instalador/borda/projeto.py
+index de53707..8d27991 100644
+--- a/instalador/borda/projeto.py
++++ b/instalador/borda/projeto.py
+@@ -6,6 +6,7 @@ Lê o projeto e o kit. O kit vem de `fonte.KIT` na hora da chamada, nunca por im
+ import json
+ import os
+ 
++from instalador.atalho import ATALHO, atalho_ocupado
+ from instalador import assistentes
+ from instalador import copias as copias_mod
+ from instalador import respostas as respostas_mod
+@@ -94,6 +95,8 @@ def pecas(proj):
+     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
+         manifesto = json.load(f)["pecas"]
+     for p in manifesto:
++        if p["destino"] == ATALHO and atalho_ocupado(proj):
++            continue
+         destino = os.path.join(proj, p["destino"]) if not p["destino"].startswith("$MEM/") \
+             else os.path.join(mem, p["destino"][5:])
+         origem = os.path.join(fonte.KIT, p["origem"])
+diff --git a/instalador/copias.py b/instalador/copias.py
+index 25a812c..cd9c4a1 100644
+--- a/instalador/copias.py
++++ b/instalador/copias.py
+@@ -5,6 +5,7 @@ atualizar so traz a que falta, pelo mesmo filtro e pela mesma acao daqui), e por
+ cuida das pecas do manifesto. Quem aplica e o acoes.executar.
+ """
+ import os
++from instalador.atalho import ATALHO, atalho_ocupado
+ 
+ 
+ RUNTIMES = ("claude", "opencode")
+@@ -81,6 +82,8 @@ def planejar(ctx):
+         if not _requer_vale(p, valor):
+             continue
+         destino = p["destino"]
++        if destino == ATALHO and atalho_ocupado(ctx["proj"]):
++            continue
+         if destino.startswith("$MEM/"):  # a memoria do Claude Code fica fora do projeto
+             destino = ctx["mem"] + "/" + destino[len("$MEM/"):]
+         previstas.append(destino)
+diff --git a/instalador/git.py b/instalador/git.py
+index e1d9a14..b0710b3 100644
+--- a/instalador/git.py
++++ b/instalador/git.py
+@@ -16,6 +16,8 @@ import os
+ import re
+ import shlex
+ 
++from instalador import acoes as acoes_mod
++from instalador.atalho import ATALHO, atalho_ocupado
+ from instalador import destinos as D
+ from instalador.borda.settings import ler_settings
+ from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
+@@ -121,6 +123,34 @@ def _destinos_do_kit(proj):
+     return destinos if isinstance(destinos, dict) else None
+ 
+ 
++LINHAS_ATALHO = ("/prumo", "!/prumo/")  # o arquivo fica fora; uma pasta prumo/ nunca some do git
++
++
++def linhas_do_atalho(proj, destinos):
++    """O atalho segue a spec: fora do git do codigo quando ela esta fora."""
++    fora = isinstance(destinos, dict) and destinos.get("spec") in D.FORA_DO_PROJETO
++    return list(LINHAS_ATALHO) if fora and not atalho_ocupado(proj) else []
++
++
++def copia_do_atalho(kit, proj, destinos):
++    """O atalho vem do kit, nao do ambiente: quem clona o ambiente o recebe daqui."""
++    if not linhas_do_atalho(proj, destinos):
++        return []
++    return [{"tipo": "copia", "origem": os.path.join(kit, "pecas", "scripts", ATALHO), "destino": ATALHO,
++             "executavel": True}]
++
++
++def atalho_na_atualizacao(proj, aplicar, dizer):
++    """O atualizar: avisa do nome ocupado e, com o --aplicar, poe as linhas que faltam no exclude."""
++    if atalho_ocupado(proj):
++        dizer("prumo na raiz ja e seu: o kit nao cria o atalho e nao toca nele")
++    if not aplicar:
++        return
++    exclude = _caminho_git(proj, "info/exclude")
++    acoes_mod.executar([{"tipo": "linha", "arquivo": exclude, "texto": c}
++                        for c in linhas_do_atalho(proj, _destinos_do_kit(proj))], proj)
++
++
+ def _anterior(proj, man, exclude, grupos, destinos_primeiro):
+     """O que o kit escreveu antes, lido do kit.json: {arquivo: linhas}. Com git.destinos, são as linhas que
+     D.linhas_exclude dele manda ao exclude (ErroDestinos: nada a tirar); sem ele, o ignorar e o versionar
+@@ -135,7 +165,7 @@ def _anterior(proj, man, exclude, grupos, destinos_primeiro):
+         return _alvos(man, git_kit["ignorar"], versao, exclude)
+     if dest is not None:
+         try:
+-            return {exclude: D.linhas_exclude(dest, grupos)}
++            return {exclude: D.linhas_exclude(dest, grupos) + list(LINHAS_ATALHO)}
+         except D.ErroDestinos:
+             return {}
+     return {}
+@@ -222,10 +252,11 @@ def _ignorar_destinos(ctx, destinos):
+         desejadas = D.linhas_exclude(destinos, grupos)
+     except D.ErroDestinos as erro:
+         return [], [{"categoria": "git", "onde": "destinos", "texto": str(erro)}]
++    atalho = linhas_do_atalho(proj, destinos)
+ 
+     # O registro do que o kit escreveu antes sai do kit.json (destinos ou ignorar e versionar). Sem ele,
+     # não se tira nada.
+-    remocoes = _sai(proj, _anterior(proj, man, exclude, grupos, True), {exclude: desejadas})
++    remocoes = _sai(proj, _anterior(proj, man, exclude, grupos, True), {exclude: desejadas + atalho})
+     acoes = list(remocoes)
+     formas = _formas(exclude) - {_forma(a["texto"]) for a in remocoes if a["arquivo"] == exclude}
+     for c in desejadas:
+@@ -233,6 +264,8 @@ def _ignorar_destinos(ctx, destinos):
+             continue
+         acoes.append({"tipo": "linha", "arquivo": exclude, "texto": c})
+ 
++    acoes += [{"tipo": "linha", "arquivo": exclude, "texto": c} for c in atalho]
++
+     pend = []
+     for c in desejadas:
+         code, lista = _git(proj, "ls-files", "--", c)
+diff --git a/instalador/remocao.py b/instalador/remocao.py
+index 3168aa8..4ecfdc1 100644
+--- a/instalador/remocao.py
++++ b/instalador/remocao.py
+@@ -49,6 +49,8 @@ import shlex
+ 
+ from instalador import acoes as acoes_mod
+ from instalador import com_painel
++from instalador import git as git_do_kit
++from instalador.atalho import ATALHO, atalho_ocupado
+ from instalador import modelos as modelos_mod
+ from instalador import destinos as destinos_mod
+ from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
+@@ -181,6 +183,8 @@ def planejar(ctx, opcoes):
+             for origem_rel in _arquivos_da_peca(kit, peca["origem"]):
+                 memoria(destino, origem_rel)
+             continue
++        if destino == ATALHO and atalho_ocupado(proj):
++            continue
+         e_pasta = os.path.isdir(os.path.join(kit, peca["origem"]))
+         for origem_rel in _arquivos_da_peca(kit, peca["origem"]):
+             rel = os.path.relpath(origem_rel, peca["origem"]) if e_pasta else ""
+@@ -468,7 +472,7 @@ def planejar(ctx, opcoes):
+             # o exclude leva as listas do manifesto e as linhas que o destinos.py escreve (todas_as_linhas dos
+             # grupos do manifesto, ou GRUPOS_PADRAO); só a linha exata, e cada texto uma vez
+             todas = destinos_mod.todas_as_linhas(man.get("grupos") or destinos_mod.GRUPOS_PADRAO)
+-            do_exclude = caminhos + [c for c in todas if c not in caminhos]
++            do_exclude = caminhos + [c for c in todas if c not in caminhos] + list(git_do_kit.LINHAS_ATALHO)
+             for c in do_exclude:
+                 if c in linhas_de(rel):
+                     acoes.append({"tipo": "linha-fora", "arquivo": rel, "texto": c})
+diff --git a/maquina.json b/maquina.json
+index b65108f..0415fe5 100644
+--- a/maquina.json
++++ b/maquina.json
+@@ -40,6 +40,7 @@
+    "grupo": "pecas/spec/prumo/SKILL.md",
+    "core": true
+   },
++  {"origem": "pecas/scripts/prumo", "destino": "prumo", "sinal": "spec", "grupo": "frentes", "executavel": true, "core": true},
+   {
+    "origem": "pecas/scripts/instalar-review.sh",
+    "destino": "spec/_fontes/instalar-review.sh",
+diff --git a/pecas/scripts/frentes/comum.sh b/pecas/scripts/frentes/comum.sh
+index dd90668..15174be 100644
+--- a/pecas/scripts/frentes/comum.sh
++++ b/pecas/scripts/frentes/comum.sh
+@@ -121,15 +121,16 @@ planos_servidor() {
+ # tem o `salvar --apagar` (1.9.1): sem ele, o prompt órfão não sai do ambiente à parte. O `enviar --so --de`, que a
+ # atualização com cópia pendente pede, já vem nela (1.9.0).
+ # shellcheck disable=SC2154
++versao_do_pacote() {
++  [ -f "$RAIZ/spec/_fontes/kit.json" ] || return 0
++  sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
++    "$RAIZ/spec/_fontes/kit.json" | sed -n '1p'
++}
++
+ amb() {
+   _c_min=1.9.1
+-  _c_v=""
+-  if [ -f "$RAIZ/spec/_fontes/kit.json" ]; then
+-    _c_v=$(sed -n 's/.*"versao"[[:space:]]*:[[:space:]]*"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[-"].*/\1/p' \
+-      "$RAIZ/spec/_fontes/kit.json" | sed -n '1p')
+-  fi
+-  # shellcheck disable=SC2086
+-  _c_v=$(printf '%s\n' "$_c_min" $_c_v | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n '$p')
++  # shellcheck disable=SC2046
++  _c_v=$(printf '%s\n' "$_c_min" $(versao_do_pacote) | sort -t . -k 1,1n -k 2,2n -k 3,3n | sed -n '$p')
+   (cd "$RAIZ" && npx --yes "@bsdesenv/prumo@$_c_v" ambiente "$@" < /dev/null)
+ }
+ 
+diff --git a/pecas/scripts/prumo b/pecas/scripts/prumo
+new file mode 100755
+index 0000000..4a10b3e
+--- /dev/null
++++ b/pecas/scripts/prumo
+@@ -0,0 +1,39 @@
++#!/bin/sh
++# prumo:atalho-do-kit
++# O prumo dentro do projeto: ./prumo <comando>. As frentes rodam dos arquivos do projeto, sem rede; o resto, no pacote
++# do npm, na versão que o projeto usa.
++raiz=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
++fontes=$raiz/spec/_fontes
++PRUMO_ATALHO=$raiz/prumo
++export PRUMO_ATALHO
++
++precisa() {
++  [ -f "$1" ] && return 0
++  echo "prumo: faltam arquivos do prumo neste projeto (spec/_fontes). Rode: ./prumo atualizar --aplicar" >&2
++  exit 2
++}
++
++case "${1:-} ${2:-}" in
++  "frentes "*)
++    precisa "$fontes/frentes.sh"
++    shift
++    exec sh "$fontes/frentes.sh" "$@" ;;
++  "ajuda frentes" | "help frentes")
++    precisa "$fontes/frentes.sh"
++    exec sh "$fontes/frentes.sh" --help ;;
++esac
++
++versao=""
++if [ "${1:-}" != atualizar ]; then
++  precisa "$fontes/frentes/comum.sh"
++  RAIZ=$raiz
++  # shellcheck source=/dev/null
++  . "$fontes/frentes/comum.sh"
++  versao=$(versao_do_pacote)
++fi
++command -v npx > /dev/null 2>&1 || {
++  echo "prumo: falta o npx, que vem com o Node 22 ou mais novo (https://nodejs.org)." >&2
++  exit 1
++}
++cd "$raiz" || exit 1
++exec npx --yes "@bsdesenv/prumo@${versao:-latest}" "$@"
