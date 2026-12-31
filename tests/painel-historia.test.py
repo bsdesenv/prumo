@@ -9,6 +9,7 @@ aberto. Uso: python3 tests/painel-historia.test.py
 import contextlib
 import os
 import sys
+import threading
 import time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -202,6 +203,43 @@ with banca.Maquina() as m:
         conferir("os commits do outro dev entram pelo mapa que viaja",
                  (c.get("pessoa"), c.get("plano"), c.get("tarefa")) == ("Beto", P, "T-002")
                  and h["tarefas"][(P, "T-002")]["commits"] == [sha], (c, h["tarefas"][(P, "T-002")]))
+
+# -- o mapa que viaja como FIFO: a leitura não fica presa, e o painel sai como sem o mapa --------------------------
+
+def ler_com_prazo(p, prazo=15):
+    """Lê numa thread: (história, preso). Preso, abre o FIFO para escrita e fecha logo, para soltar a leitura parada."""
+    lugar = achar(p.pasta)
+    saida = {}
+
+    def corre():
+        saida["h"] = historia.ler(lugar, planos_de(lugar))
+
+    t = threading.Thread(target=corre, daemon=True)
+    t.start()
+    t.join(prazo)
+    preso = t.is_alive()
+    for _ in range(50):
+        if not t.is_alive():
+            break
+        try:
+            os.close(os.open(os.path.join(lugar.principal, historia.MAPA_DO_PROJETO), os.O_WRONLY | os.O_NONBLOCK))
+        except OSError:
+            pass
+        t.join(0.1)
+    return saida.get("h"), preso
+
+
+with banca.Maquina() as m:
+    p = banca.montar(m, "junto")
+    with na(m):
+        sem = ler(p)
+        os.mkfifo(os.path.join(p.pasta, historia.MAPA_DO_PROJETO))
+        com, preso = ler_com_prazo(p)
+        conferir("o mapa que viaja como FIFO não prende a leitura do painel", not preso, "preso")
+        conferir("com o FIFO no lugar do mapa, a história sai como sem o mapa",
+                 com is not None and com["tarefas"] == sem["tarefas"]
+                 and [c["sha"] for c in com["commits"]] == [c["sha"] for c in sem["commits"]] and sem["commits"],
+                 (com or {}).get("commits"))
 
 # -- só na máquina: sem história dos planos, e o plano fechado com o mesmo número de tarefa -------------------------
 

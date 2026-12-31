@@ -59,8 +59,8 @@ plano_pede_tarefa() {
   done
   [ $# -gt 0 ] || return 1
   # Os dois mapas vao primeiro, o que viaja (docs/plans/mapa-tarefas.tsv) e o local: nenhum termina em .md, e
-  # o awk os reconhece por isso. Vazio ou ilegivel, o awk nem os le.
-  [ -r docs/plans/mapa-tarefas.tsv ] && set -- docs/plans/mapa-tarefas.tsv "$@"
+  # o awk os reconhece por isso. So arquivo comum entra no que viaja: fifo, pasta ou ilegivel nao e lido.
+  [ -f docs/plans/mapa-tarefas.tsv ] && [ -r docs/plans/mapa-tarefas.tsv ] && set -- docs/plans/mapa-tarefas.tsv "$@"
   m=$(caminho_git --git-common-dir) && [ -r "$m/prumo/mapa" ] && set -- "$m/prumo/mapa" "$@"
   awk '
     FILENAME !~ /\.md$/ { no_mapa[$1] = 1; next }

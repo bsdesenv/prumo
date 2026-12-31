@@ -225,9 +225,12 @@ def _dono(commit, planos, marcados):
 def _mapa(lugar):
     """{sha: [tarefas]} dos dois mapas, do mesmo formato (`<T-NNN>`, tabulação, `<sha>`): o local, que o post-commit
     grava quando a mensagem não cita a tarefa, e o que viaja com o projeto, na pasta principal de onde saem os planos,
-    com as tarefas que a equipe concluiu. Arquivo que falta não é erro, e a mesma linha nos dois não repete a tarefa."""
+    com as tarefas que a equipe concluiu. O que não é arquivo comum (falta, pasta ou FIFO) é pulado sem abrir,
+    e a mesma linha nos dois não repete a tarefa."""
     mapa = {}
     for caminho in (os.path.join(lugar.comum, "prumo", "mapa"), os.path.join(lugar.principal, MAPA_DO_PROJETO)):
+        if not os.path.isfile(caminho):
+            continue
         try:
             with open(caminho, encoding="utf-8", errors="replace") as f:
                 for linha in f:

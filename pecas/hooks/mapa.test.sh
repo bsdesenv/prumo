@@ -214,6 +214,38 @@ rm "$r/docs/plans/mapa-tarefas.tsv"
 commitar "$r" v3.txt ""
 conferir "sem o mapa que viaja, o aviso volta" 1 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
 
+echo "o mapa que viaja como FIFO nao prende o commit"
+r=$(novo_repo fifo neutra)
+mkfifo "$r/docs/plans/mapa-tarefas.tsv"
+echo fifo >"$r/f.txt"
+git -C "$r" add f.txt
+# Sem o conserto, o awk do plano fica preso no FIFO. O commit roda em segundo plano e, passado o limite de
+# 10 s, a arvore dele morre: o git, o hook e o awk. Sem timeout do GNU (o macOS nao tem), o ps diz os filhos.
+filhos_de() { ps -e -o pid= -o ppid= | awk -v p="$1" '$2 == p { print $1 }'; }
+mata_arvore() {
+  for f in $(filhos_de "$1"); do mata_arvore "$f"; done
+  kill -KILL "$1" 2>/dev/null
+}
+rm -f "$tmp/fifo-cod"
+(env -u PRUMO_TAREFA git -C "$r" commit -q -m "m fifo" 2>"$tmp/fifo-err"; echo $? >"$tmp/fifo-cod") &
+pid=$!
+i=0
+while [ ! -s "$tmp/fifo-cod" ] && [ "$i" -lt 100 ]; do
+  sleep 0.1 2>/dev/null || sleep 1
+  i=$((i + 1))
+done
+if [ -s "$tmp/fifo-cod" ]; then
+  wait "$pid"
+  codigo=$(cat "$tmp/fifo-cod")
+else
+  mata_arvore "$pid"
+  wait "$pid" 2>/dev/null
+  codigo=preso
+fi
+conferir "o commit com FIFO no lugar do mapa sai 0" 0 "$codigo"
+conferir "o commit entra no historico" 2 "$(git -C "$r" rev-list --count HEAD)"
+conferir "sem o mapa, o commit comum avisa, como antes" 1 "$(grep -c 'não diz de que tarefa' "$tmp/fifo-err")"
+
 echo "durante o rebase e o git am, sem aviso"
 r="$tmp/neutra"
 mkdir "$r/.git/rebase-merge"
