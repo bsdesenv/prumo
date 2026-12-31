@@ -552,3 +552,12 @@ def incluir(gitdir, projeto, linhas):
         ou_erro(git(gitdir, projeto, "--literal-pathspecs", "add", "-f", "--pathspec-from-file=-",
                     "--pathspec-file-nul", entrada=b"\0".join(novos) + b"\0"),
                 "não deu para pôr no índice do ambiente")
+
+
+def anexar(caminho, linhas):
+    """Acrescenta as linhas ao arquivo, uma por linha, criando a pasta se faltar; sem linhas, não mexe nele."""
+    if not linhas:
+        return
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    with open(caminho, "a", encoding="utf-8") as f:
+        f.write("".join(linha + "\n" for linha in linhas))

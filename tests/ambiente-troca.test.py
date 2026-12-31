@@ -27,6 +27,7 @@ from instalador.ambiente import local as L  # noqa: E402
 from instalador.ambiente import publicar as P  # noqa: E402
 from instalador.ambiente import sobreposto as S  # noqa: E402
 from instalador.ambiente import troca as T  # noqa: E402
+from instalador.ambiente import portao  # noqa: E402
 from instalador.ambiente.contrato import ContratoAmbiente as C  # noqa: E402
 
 FALHAS = []
@@ -470,15 +471,15 @@ def provas_do_portao(tmp):
              rc == 1 and "recusado: " in texto and "erro_y" in texto and ref_do(a["srv"], "refs/heads/main") == antes)
 
     # o portão que não responde: o código que não é 0 nem 1, e o prazo vencido
-    portao = os.path.join(a["projeto"], "spec", "_fontes", "frentes", "planos.sh")
+    planos_sh = os.path.join(a["projeto"], "spec", "_fontes", "frentes", "planos.sh")
     for nome, corpo, prazo in (("com o código 2", "exit 2\n", None), ("com o prazo vencido", "sleep 5\n", 1)):
-        escrever(portao, corpo)
+        escrever(planos_sh, corpo)
         salvar(a, "docs/plans/151226-%s.md" % len(corpo), b"nota\n")
-        guardado = getattr(T, "PRAZO_DO_PORTAO", None)
+        guardado = portao.PRAZO
         if prazo:
-            T.PRAZO_DO_PORTAO = prazo
+            portao.PRAZO = prazo
         rc, texto = chamar(T.AmbienteTroca.enviar, a["projeto"])
-        T.PRAZO_DO_PORTAO = guardado
+        portao.PRAZO = guardado
         conferir("o portão que não responde, %s, não prende o envio e a tela diz" % nome,
                  rc == 0 and "os planos não foram conferidos" in texto
                  and ref_do(a["srv"], "refs/heads/main") == head(a["gitdir"], a["projeto"]))
