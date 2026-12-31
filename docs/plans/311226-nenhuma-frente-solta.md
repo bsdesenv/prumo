@@ -50,8 +50,6 @@ O que já funciona e não muda: quem termina a sua frente roda `assumir <frente>
 - Quem perdeu a frente só fica sabendo depois de um `git fetch` ou de um `ambiente receber`; o `faixa` busca sozinho antes do envio.
 - Dois planos em execução na mesma pasta já reprovam hoje (um plano ativo por vez); nesse estado o erro continua tirando o dono, e trocar o status de um deles conta como erro novo.
 - Com dois planos em execução só neste computador, passar o ambiente à parte para dentro do projeto deixa o primeiro commit recusado até fechar um: um plano ativo por vez. A saída é concluir, arquivar ou voltar para `proposto` um dos dois.
-- A falha que o validador só mostra depois que a anterior sai, como o segundo arquivo em choque entre as mesmas duas tarefas, conta como nova. E renomear um plano em execução que já tinha erro pede o conserto: no caminho novo não há árvore de antes.
-- Um nome de arquivo com quebra de linha em `docs/plans` ou `spec/features` barra o commit que toca plano.
 - Uma cerca perdida no meio do bloco, logo depois das tarefas concluídas e antes das abertas, faz o plano parecer fechado, e o portão o deixa passar. Aparece na hora: toda sessão daquele plano passa a ler `sem frente gravada`.
 
 ## Para quem executa
@@ -148,11 +146,13 @@ Verificação:
 - **Então** o `faixa` sai 1 e diz o conflito
 - **E** quem está atrás do servidor, sem ter tocado em plano, não é barrado pelo que os outros mudaram
 - **E** sem base comum com o servidor o portão não confere nada
+- **E** quem marcou a última tarefa da frente antes de enviar não é barrado nos próprios arquivos, e o arquivo de outra frente continua barrado
 
 Verificação:
 1. `grep -qF -e 'faixa-aprovacoes-cruzadas-recusa' pecas/scripts/frentes/indice.test.sh && sh testar.sh pecas/scripts/frentes/indice.test.sh`
 2. `grep -qF -e 'faixa-atras-do-servidor-passa' pecas/scripts/frentes/indice.test.sh && sh testar.sh pecas/scripts/frentes/indice.test.sh`
 3. `grep -qF -e 'faixa-sem-base-comum-passa' pecas/scripts/frentes/indice.test.sh && sh testar.sh pecas/scripts/frentes/indice.test.sh`
+4. `grep -qF -e 'frente-terminada-diz-qual' pecas/scripts/frentes/registro.test.sh && grep -qF -e 'frente terminada antes do envio não barra os próprios arquivos' tests/frentes-saida.test.py && sh testar.sh pecas/scripts/frentes/registro.test.sh tests/frentes-saida.test.py`
 
 #### AC-3706 — O envio do ambiente à parte
 
@@ -313,7 +313,7 @@ perdida: <frente>
 com: <nome de quem está com ela>
 ```
 
-  Nos outros motivos de não valer, só a primeira linha, como hoje.
+  A frente terminada, sem tarefa aberta e que ninguém assumiu, sai 1 com a primeira linha e `concluida: <frente>`. O ex-dono se confere antes: com outra pessoa na frente valem `perdida:` e `com:`, com tarefa aberta ou sem. Nos outros motivos de não valer, só a primeira linha, como hoje.
 - `frentes.sh frente <plano> <n>` numa frente ocupada: `frente <frente> está com <nome>. Se a frente inteira passou para você: frentes.sh assumir <frente> --de "<nome>".`
 - `frentes.sh comunicados` do ex-dono: `sem frente gravada: a frente <frente> está com <nome>`, saída 1, antes da conta das frentes abertas (com uma aberta só, hoje ele diz `sem comunicados novos` e sai 0). O `comunicar` do ex-dono diz a mesma frase no stderr e sai 1.
 
@@ -340,7 +340,7 @@ As portas:
 
 - **commit**: `principal()` do `indice.sh`, depois da saída por `em_integracao` e antes do `ler_donos`: `planos HEAD "$(git -C "$RAIZ" write-tree)"`. A recusa do plano não esconde a do arquivo: as duas saem no mesmo commit;
 - **envio do código**: `faixa.sh`, logo depois do `preparar`, sem rede: `<antes>` é o `git merge-base refs/remotes/origin/<integração> HEAD`; sem ele, não confere. Recusou, sai 1.
-  O `faixa` ganha mais duas regras, que não são do portão: quem está numa frente numerada busca a integração **antes** de ler a própria frente, porque é da ref buscada que sai quem é o dono dela, e busca uma vez só; e o `não conferi` de hoje, do plano à parte que falta ou está quebrado no servidor, continua valendo para o plano marcado `erro`;
+  O `faixa` ganha mais três regras, que não são do portão: no envio, a frente que esta pasta terminou (`concluida:`, C2) continua dela, porque no plano à parte o servidor ainda a vê aberta até a marca chegar lá; quem está numa frente numerada busca a integração **antes** de ler a própria frente, porque é da ref buscada que sai quem é o dono dela, e busca uma vez só; e o `não conferi` de hoje, do plano à parte que falta ou está quebrado no servidor, continua valendo para o plano marcado `erro`;
 - **envio do ambiente à parte**: `_conferir_e_enviar` do `instalador/ambiente/troca.py`, depois dos achados de segredo e antes do aviso: chama o `spec/_fontes/frentes.sh` do projeto com `--ambiente <base> <head>`; sem `base` ou sem o `spec/_fontes/frentes/planos.sh`, segue como hoje. A recusa sai com `recusado: ` na frente e o código `C.SAIDA_RECUSADO`.
 
 ### C4 — A biblioteca comum (`pecas/scripts/frentes/comum.sh`)
@@ -513,6 +513,18 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - executor: pleno
 - decidir: código não lido: como os testes de atualização montam um projeto na versão anterior sem baixar nada
 - motivo_depende: é a prova do conjunto, e só vale com o código e os textos prontos
+
+### T-3711 — Quem terminou a frente envia o que falta [pendente]
+- refs: AC-3705, AC-3715
+- depende: T-3710
+- escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, pecas/scripts/frentes/indice.sh, pecas/scripts/frentes/faixa.sh, tests/frentes-saida.test.py, docs/DOCUMENTACAO.md
+- possui: -
+- le: -
+- contexto: leia antes "Para quem executa", C2 e C3. Com o plano à parte, quem marca a última tarefa da frente antes do `git push` é barrado nos próprios arquivos: o registro deixa de valer aqui, e o dono sai do servidor, onde a tarefa ainda está aberta. A tela manda gravar a frente, e gravar não resolve. No `registro_vale`, o ex-dono se confere antes da conta das tarefas abertas; sem tarefa aberta e com o dono igual, o `frente` diz `concluida:`. O `frente_da_sessao` do `indice.sh` a lê, e só o `faixa` a usa, no lugar da frente que não vale. O commit e a trava de edição não mudam. Na documentação, em "Quando alguém sai no meio do plano", sai a frase que manda desmarcar a tarefa; a ordem de marcar depois do envio fica, porque a marca diz aos outros que o código já está lá
+- prova: com o plano à parte, a última tarefa marcada e por enviar, o `faixa` sai 0 nos arquivos da frente e 1 no arquivo de outra; tirada a linha do `faixa`, o primeiro caso falha; quem marcou tudo numa frente que outra pessoa assumiu lê `perdida:`, e não `concluida:`
+- verifica: sh testar.sh
+- executor: mecanico
+- motivo_depende: a bancada e o fecho acharam o caso, e a suíte inteira roda de novo com ele
 ```
 
 ## Comunicados
@@ -520,6 +532,8 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 ## Execução
 
 T-3710, em 31/12/2026: `sh testar.sh` inteira, com 201 harnesses verdes em 352 s, saída 0; o `git diff` da AC-3715 saiu 0.
+
+Nas etapas 1 e 4, a suíte falhou uma vez cada no `tests/instalar-equipe.test.py`, em casos diferentes. A causa não é do produto: um commit no kit no meio da suíte muda a versão que o `instalar` grava no projeto, e aí há mesmo o que enviar. Provado com um commit vazio entre duas rodadas do instalar; sem ele, 36 repetições verdes. Desde a etapa 4 a suíte inteira roda num clone próprio.
 
 A prova com a tag `v1.12.0` de verdade, num projeto descartável instalado com ela e atualizado com o b139451 (`aplicado: 23 peca(s)`, saída 0, os mesmos ganchos):
 
@@ -558,6 +572,7 @@ Aceitos: a recusa diz a saída a quem está entrando em execução; a contagem d
 Viraram limite escrito: a falha que só aparece depois da anterior, renomear plano com erro velho e o nome com quebra de linha. O custo fica: 0,1 s a mais com 1 plano na pasta e 1,2 s com 80, só no commit que toca plano.
 Fechamento: juiz-forte · não fecha, com 0 BLOQUEIA e 1 CORRIGE: a comparação ignorava todo número da falha, e `frente 3 sem tarefa` escondia `frente 2 sem tarefa`. Passou a ignorar só a contagem, com o caso no teste. Dispensado: a última linha, com um plano entrando e outro já em execução, serve só ao que entra; quem segue nos dois lê a frase certa na volta. E o exemplo de bloco dentro de outra cerca conta como bloco, como na `trava-aprovacao`.
 Emenda de 31/12/2026, decidida pela sessão: a etapa 2 e o juiz acharam que uma palavra errada no status (`aprovadp`) dava `fora`, passava pelo portão e tirava o plano da proteção, contra o AC-3707. A palavra que o prumo não conhece passou a valer `sem`, no validador, e o portão não mudou de regra. O repasse dos 584 commits com a função nova deu as mesmas 16 recusas.
+Emenda de 31/12/2026, decidida pela sessão: a bancada da T-3708 achou que, com o plano à parte, quem marca a última tarefa antes do `git push` é barrado nos próprios arquivos, e que a saída dita na tela não resolve. Entrou a T-3711, com o item novo do AC-3705. Sem juiz: quem escreve é o `mecanico`, e a sessão confere o diff. A outra observação da bancada fica como está: na segunda troca de mãos da mesma frente, a dica do `assumir` aponta o branch de quem saiu primeiro, e a documentação já manda usar outro nome.
 O falso bloqueio, que os dois juízes deixaram sem sonda: um protótipo do portão, com a regra final do C1, repassou os 584 commits do histórico que tocam plano e recusou 16, todos de aprovação ou emenda com erro. Nenhum que só marca tarefa.
 
 ## Aprovação
