@@ -151,6 +151,7 @@ recusa() {
 NOVO="o plano docs/plans/pedido.md traz erro novo, e plano em execução não sai assim:"
 PERDIDO="o plano docs/plans/pedido.md estava em execução, e o cabeçalho não diz mais um status que o prumo conhece: aprovado, em-implementacao, proposto, concluido ou arquivado."
 FIM="Conserte o plano e repita."
+FIM_ENTRANDO="Conserte o plano, ou volte o status dele para proposto, e repita."
 
 # ---- AC-3703: o aprovado gravado por script ----
 novo aprovado-por-script-recusa
@@ -161,13 +162,13 @@ depois
 recusa aprovado-por-script-recusa
 confere "aprovado-por-script-recusa (a tela inteira)" "$NOVO
 FALHA  pedido.md: campo de cabecalho desconhecido: erro_a
-$FIM" "$ERRO"
+$FIM_ENTRANDO" "$ERRO"
 plano aprovado pendente pendente > "$P"
 depois
 passa "aprovado-por-script-recusa (o mesmo plano sem erro)"
 
 novo aprovado-sem-bloco-recusa
-sem_bloco proposto > "$P"
+plano proposto pendente pendente > "$P"
 antes
 sem_bloco aprovado > "$P"
 depois
@@ -177,6 +178,37 @@ plano aprovado pendente pendente | awk '/^### T-/ { fora = 1 } /^```$/ { fora = 
 depois
 recusa "aprovado-sem-bloco-recusa (sem tarefa)"
 contem "aprovado-sem-bloco-recusa (sem tarefa)" "nenhuma tarefa no bloco" "$ERRO"
+
+# ---- o plano sem o bloco conta só o porquê: o portão não o confere ----
+novo sem-bloco-passa
+antes
+sem_bloco aprovado > "$P"
+depois
+passa "sem-bloco-passa (novo, já aprovado)"
+sem_bloco proposto > "$P"
+antes
+sem_bloco aprovado > "$P"
+depois
+passa sem-bloco-passa
+sem_bloco aprovado > "$R/docs/plans/outro.md"
+depois
+passa "sem-bloco-passa (dois na mesma pasta)"
+antes
+sem_bloco aprovadp > "$P"
+depois
+passa "sem-bloco-passa (status que o prumo não conhece)"
+
+novo sem-bloco-na-feature-confere
+sem_bloco proposto > "$P"
+antes
+sem_bloco aprovado > "$P"
+plano em-implementacao pendente pendente "erro_a: 1" > "$R/spec/features/pedido.md"
+depois
+recusa sem-bloco-na-feature-confere
+confere "sem-bloco-na-feature-confere (só a feature)" \
+  "o plano spec/features/pedido.md traz erro novo, e plano em execução não sai assim:
+FALHA  pedido.md: campo de cabecalho desconhecido: erro_a
+$FIM_ENTRANDO" "$ERRO"
 
 # ---- AC-3704: só o erro novo barra ----
 novo erro-novo-recusa
@@ -197,6 +229,59 @@ depois
 recusa falha-trocada-recusa
 contem falha-trocada-recusa "desconhecido: erro_c" "$ERRO"
 nao_contem "falha-trocada-recusa (só a nova)" "desconhecido: erro_a" "$ERRO"
+
+# O plano de três devs com a fundação, a frente 1 e a frente <n>: a que sobra fica sem tarefa.
+tres_devs() {
+  plano aprovado pendente pendente | awk -v n="$1" '
+    /^devs: / { print "devs: 3"; next }
+    /^```$/ && t {
+      printf "\n### T-003 — Outra parte [pendente]\n- refs: AC-001\n- depende: T-001\n- escreve: src/c.ts\n- possui: -\n"
+      printf "- le: -\n- frente: %s\n- contexto: x\n- prova: x\n- verifica: true\n- executor: mecanico\n", n
+      printf "- motivo_depende: usa o que a T-001 escreve\n"
+    }
+    { print }
+    /^### T-/ { t++ }
+    /^- le: / { print "- frente: " (t - 1) }'
+}
+
+com_cr() {
+  awk '{ printf "%s\r\n", $0 }'
+}
+
+# criterios <n> <m>: o plano em execução com dois critérios de 3 cláusulas, o AC-001 com n verificações e o AC-002
+# com m.
+criterios() {
+  plano aprovado pendente pendente | awk -v um="$1" -v dois="$2" '
+    function criterio(id, n,   i) {
+      printf "#### %s — Contrato do pedido\n\n- **Então** um\n- **E** dois\n- **E** três\n\nVerificação:\n", id
+      for (i = 1; i <= n; i++) printf "%d. `true`\n", i
+      print ""
+    }
+    /^#### AC-001 / { criterio("AC-001", um); criterio("AC-002", dois); next }
+    /^- refs: AC-001$/ { $0 = $0 ", AC-002" }
+    { print }'
+}
+novo contagem-da-falha-nao-e-nova
+criterios 1 3 > "$P"
+antes
+criterios 2 3 > "$P"
+contem "contagem-da-falha-nao-e-nova (o validador reprova)" "AC-001: Verificação com 2 item(ns) para 3" \
+  "$(sh "$R/spec/_fontes/verificar-plano.sh" "$P" 2>&1)"
+depois
+passa contagem-da-falha-nao-e-nova
+criterios 3 2 > "$P"
+depois
+recusa "contagem-da-falha-nao-e-nova (outro critério)"
+contem "contagem-da-falha-nao-e-nova (outro critério)" \
+  "FALHA  pedido.md: AC-002: Verificação com 2 item(ns) para 3" "$ERRO"
+tres_devs 2 > "$P"
+antes
+tres_devs 3 > "$P"
+depois
+recusa "contagem-da-falha-nao-e-nova (o número da frente não é contagem)"
+confere "contagem-da-falha-nao-e-nova (o número da frente não é contagem)" "$NOVO
+FALHA  pedido.md: frente 2 sem tarefa: um dev ficaria sem trabalho
+Conserte o plano e repita." "$ERRO"
 
 novo demover-com-erro-recusa
 plano aprovado pendente pendente > "$P"
@@ -258,6 +343,37 @@ depois
 passa sem-plano-mudado-nem-valida
 confere "sem-plano-mudado-nem-valida (o validador)" "" "$(cat "$T/chamou" 2> /dev/null)"
 
+# ---- quem está entrando em execução ouve as duas saídas ----
+novo entrando-diz-a-saida
+antes
+plano aprovado pendente pendente "erro_a: 1" > "$P"
+depois
+recusa entrando-diz-a-saida
+confere "entrando-diz-a-saida (a tela)" "$NOVO
+FALHA  pedido.md: campo de cabecalho desconhecido: erro_a
+$FIM_ENTRANDO" "$ERRO"
+plano proposto pendente pendente "erro_a: 1" > "$P"
+depois
+passa "entrando-diz-a-saida (proposto)"
+plano aprovado pendente pendente > "$P"
+antes
+plano aprovado pendente pendente "erro_a: 1" > "$P"
+depois
+recusa "entrando-diz-a-saida (já em execução)"
+confere "entrando-diz-a-saida (já em execução, a tela)" "$NOVO
+FALHA  pedido.md: campo de cabecalho desconhecido: erro_a
+$FIM" "$ERRO"
+# um entrando e outro já em execução, conferido depois dele: a última linha, uma só, é a de quem entra
+rm -f "$P"
+plano aprovado pendente pendente > "$R/spec/features/emissao.md"
+antes
+plano aprovado pendente pendente "erro_a: 1" > "$R/spec/features/emissao.md"
+plano aprovado pendente pendente "erro_a: 1" > "$P"
+depois
+recusa "entrando-diz-a-saida (os dois)"
+vezes "entrando-diz-a-saida (os dois, uma linha no fim)" 1 "Conserte o plano" "$ERRO"
+contem "entrando-diz-a-saida (os dois, a de quem entra)" "$FIM_ENTRANDO" "$ERRO"
+
 # ---- AC-3707: o plano em execução não some calado ----
 novo status-perdido-recusa
 plano aprovado pendente pendente > "$P"
@@ -309,6 +425,12 @@ plano aprovado pendente pendente | awk '{ print } /^```plano$/ { print "```" }' 
 depois
 recusa "bloco-perdido-recusa (cerca perdida)"
 contem "bloco-perdido-recusa (cerca perdida)" "nenhuma tarefa no bloco" "$ERRO"
+plano aprovado pendente pendente | com_cr > "$P"
+antes
+sem_bloco aprovado | com_cr > "$P"
+depois
+recusa "bloco-perdido-recusa (linhas com CR no fim)"
+contem "bloco-perdido-recusa (linhas com CR no fim)" "nenhum bloco plano" "$ERRO"
 
 novo bloco-sem-tarefa-recusa
 plano aprovado pendente pendente > "$P"
@@ -317,6 +439,17 @@ plano aprovado pendente pendente | awk '/^### T-/ { fora = 1 } /^```$/ { fora = 
 depois
 recusa bloco-sem-tarefa-recusa
 contem bloco-sem-tarefa-recusa "nenhuma tarefa no bloco" "$ERRO"
+
+# o git guarda o link como o caminho do alvo: o bloco some da árvore, e o status com ele
+novo plano-virou-link-recusa
+plano aprovado pendente pendente > "$P"
+antes
+rm -f "$P"
+ln -s ../nota.md "$P"
+depois
+recusa plano-virou-link-recusa
+confere "plano-virou-link-recusa (a tela)" "$PERDIDO
+$FIM" "$ERRO"
 
 novo apagar-plano-passa
 plano aprovado pendente pendente > "$P"
@@ -381,8 +514,8 @@ $FIM" "$ERRO"
 
 # nome com espaço e acento, nas duas pastas; uma recusa por plano e a última linha uma vez só
 novo nome-com-espaco-e-acento
-sem_bloco proposto > "$R/docs/plans/plano de férias.md"
-sem_bloco proposto > "$R/spec/features/emissão.md"
+plano proposto pendente pendente > "$R/docs/plans/plano de férias.md"
+plano proposto pendente pendente > "$R/spec/features/emissão.md"
 antes
 sem_bloco aprovado > "$R/docs/plans/plano de férias.md"
 sem_bloco aprovado > "$R/spec/features/emissão.md"
@@ -391,11 +524,11 @@ recusa nome-com-espaco-e-acento
 contem nome-com-espaco-e-acento "o plano docs/plans/plano de férias.md traz erro novo" "$ERRO"
 contem nome-com-espaco-e-acento "FALHA  plano de férias.md: nenhum bloco plano" "$ERRO"
 contem nome-com-espaco-e-acento "o plano spec/features/emissão.md traz erro novo" "$ERRO"
-vezes "nome-com-espaco-e-acento (o fim uma vez)" 1 "$FIM" "$ERRO"
+vezes "nome-com-espaco-e-acento (o fim uma vez)" 1 "$FIM_ENTRANDO" "$ERRO"
 
 # aspa no nome: o git o mostraria entre aspas, e o plano sumiria da cópia
 novo nome-com-aspa
-sem_bloco proposto > "$R/docs/plans/o \"pedido\".md"
+plano proposto pendente pendente > "$R/docs/plans/o \"pedido\".md"
 antes
 sem_bloco aprovado > "$R/docs/plans/o \"pedido\".md"
 depois

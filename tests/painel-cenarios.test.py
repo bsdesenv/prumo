@@ -303,7 +303,13 @@ def de_um_para_dois():
                             "atualizar", "--escolhas")
         p.lugar = "junto"
         p.git("add", "-A")
-        p.guardar("chore: o ambiente passa a ir com o projeto", de_antes=True)
+        mudanca = "chore: o ambiente passa a ir com o projeto"
+        codigo, saida = p.rodar("git", "commit", "-q", "-m", mudanca, mais={"SPEC_OK": "bancada, sem spec"})
+        conferir("de um dev para dois: dois planos em execução na pasta não entram, e a tela diz a saída",
+                 codigo != 0 and "um plano ativo por vez" in saida
+                 and "Conserte o plano, ou volte o status dele para proposto, e repita." in saida, (codigo, saida))
+        # a faixa de cada plano pede os dois em execução: o estado de quem juntou antes do portão se monta por fora
+        p.guardar(mudanca, de_antes=True)
         p.enviar()
         painel(p)
         conferir(guarda, "planos no projeto" in pagina(p) and feito() == antes, (antes, feito()))

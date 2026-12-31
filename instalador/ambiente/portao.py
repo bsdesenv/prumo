@@ -9,8 +9,9 @@ PRAZO = 60  # segundos: conferir 80 planos, antes e depois, leva uns 16
 
 
 def recusou(projeto, base, head):
-    """O portão do projeto, de `base` a `head`. True quando ele recusa, com a recusa na tela. Sem nada no servidor
-    (`base`) ou sem o script instalado, não há o que conferir; o que ele não consegue responder não prende o envio."""
+    """O portão do projeto, de `base` a `head`. True quando ele sai 1, com o que ele disse na tela: a recusa, ou o
+    projeto sem o verificar-plano.sh, com a frase que manda atualizar o prumo. Sem nada no servidor (`base`) ou sem o
+    planos.sh instalado, não há o que conferir; sem resposta no prazo, ou com outra saída, o envio segue com aviso."""
     fontes = os.path.join(projeto, "spec", "_fontes")
     if not base or not os.path.isfile(os.path.join(fontes, "frentes", "planos.sh")):
         return False

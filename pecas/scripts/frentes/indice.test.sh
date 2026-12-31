@@ -986,7 +986,7 @@ saida=$(frentes "$R" indice)
 confere aprovado-por-script-nao-commita 1 "$?"
 contem aprovado-por-script-nao-commita "traz erro novo" "$saida"
 contem aprovado-por-script-nao-commita "FALHA  " "$saida"
-contem aprovado-por-script-nao-commita "Conserte o plano e repita." "$saida"
+contem aprovado-por-script-nao-commita "Conserte o plano, ou volte o status dele para proposto, e repita." "$saida"
 R=$T/za2
 novo_repo "$R" Ana
 plano_p | sed 's/^> status: aprovado$/> status: proposto/' > "$R/docs/plans/$P.md"

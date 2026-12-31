@@ -11,6 +11,9 @@
 # Só o erro novo barra: a FALHA que o plano já tinha, em execução, na árvore de antes passa, senão quem tem um plano
 # antigo reprovado não marcaria mais tarefa nenhuma. O plano em execução que deixa de se ler também barra: ele sairia
 # dos donos sem ninguém ver. O que o git não entrega, ou o validador não sabe responder, sai 1: não se liberou nada.
+# Só se confere o plano com bloco `plano` antes ou depois, também o trocado por link. A FALHA é a mesma quando só muda
+# a contagem dela (`com 1 item(ns) para 3`). Quem está entrando em execução lê também a outra saída: voltar o status
+# para proposto.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `mktemp` sem molde, caminhos físicos, nomes de
 # arquivo lidos com `-z` (sem aspas do git).
@@ -59,7 +62,8 @@ nao_li() {
 }
 
 # Para um arquivo, e não para um pipe: o erro do git se perderia, e "nada mudou" passaria.
-"$git_de" diff --name-only --no-renames --diff-filter=ACM -z "$ANTES" "$DEPOIS" -- docs/plans spec/features > "$TMP/diff" 2> /dev/null || nao_li
+"$git_de" diff --name-only --no-renames --diff-filter=ACMT -z "$ANTES" "$DEPOIS" -- docs/plans spec/features \
+  > "$TMP/diff" 2> /dev/null || nao_li
 tr '\0' '\n' < "$TMP/diff" | awk -F / 'NF == 3 && /\.md$/' > "$TMP/mudaram"
 [ -s "$TMP/mudaram" ] || exit 0
 
@@ -91,8 +95,18 @@ falhas() {
   grep '^FALHA' "$TMP/saida" > "$TMP/falhas.$1" || [ "$codigo" -eq 0 ]
 }
 
+# 0 quando o plano tem o bloco numa das duas cópias. É a regra da trava-aprovacao: o plano datado sem ele só conta o
+# porquê (o grafo mora na feature, ou nem existe), e quem perde o bloco o tinha em `antes`.
+tem_bloco() {
+  for copia in "$TMP/antes/$1" "$TMP/depois/$1"; do
+    if [ -f "$copia" ] && grep -q '^```plano[[:space:]]*$' "$copia"; then return 0; fi
+  done
+  return 1
+}
+
 # 0 quando o plano pode sair daqui como está em `depois`; senão, a recusa no stderr.
 pode_sair() {
+  tem_bloco "$1" || return 0
   ler_situacao antes "$1" || quebrou "$1"
   era=$situacao
   ler_situacao depois "$1" || quebrou "$1"
@@ -108,9 +122,11 @@ pode_sair() {
   : > "$TMP/falhas.antes"
   [ "$era" != execucao ] || falhas antes "$1" || quebrou "$1"
   # `getline`, e não `NR == FNR`: com o arquivo de antes vazio, o de depois seria lido como se fosse ele.
-  JA="$TMP/falhas.antes" awk 'BEGIN { while ((getline l < ENVIRON["JA"]) > 0) ja[l] = 1 } !($0 in ja)' \
+  JA="$TMP/falhas.antes" awk 'function chave(l) { gsub(/ com [0-9]+ /, " com # ", l); gsub(/ para [0-9]+ /, " para # ", l); return l }
+    BEGIN { while ((getline l < ENVIRON["JA"]) > 0) ja[chave(l)] = 1 } !(chave($0) in ja)' \
     "$TMP/falhas.depois" > "$TMP/novas" || quebrou "$1"
   [ -s "$TMP/novas" ] || return 0
+  [ "$era" = execucao ] || volta=", ou volte o status dele para proposto,"
   {
     echo "o plano $1 traz erro novo, e plano em execução não sai assim:"
     awk 'NR <= 5 { print } END { if (NR > 5) print "(mais " (NR - 5) " falha(s))" }' "$TMP/novas"
@@ -119,8 +135,9 @@ pode_sair() {
 }
 
 saida=0
+volta=""
 while IFS= read -r plano; do
   pode_sair "$plano" || saida=1
 done < "$TMP/mudaram"
-[ "$saida" -eq 0 ] || echo "Conserte o plano e repita." >&2
+[ "$saida" -eq 0 ] || echo "Conserte o plano$volta e repita." >&2
 exit "$saida"

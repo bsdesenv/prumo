@@ -154,7 +154,7 @@ def link_para_fora(cena):
     alvo = A.PASTA + "/o-plano.md"
     os.rename(os.path.join(beto.raiz, A.PLANO), os.path.join(beto.raiz, alvo))
     os.symlink(os.path.relpath(alvo, os.path.dirname(A.PLANO)), os.path.join(beto.raiz, A.PLANO))
-    beto.salvar_e_enviar()
+    beto.salvar_e_enviar_por_fora()  # o portão dos planos não deixa o plano em execução virar link
     recusa(cena, "b salvo", beto, 2, "é um link")
     novo_caso(cena, "(b) docs do código de origin como link para uma pasta de fora")
     alheio = os.path.join(cena.raiz, "de-fora/plans/alheio.md")
@@ -1128,16 +1128,20 @@ def faixa_le_o_servidor_sem_escrever_na_pasta(cena):
 def faixa_nao_se_cala_com_o_plano_quebrado_no_servidor(cena):
     ana, beto = cena.ana, cena.beto
     arquivo = "- escreve: src/pedidos/criar.ts"
-    for rotulo, mudar in (("com um erro de digitação", lambda: A.gravar(
-                              beto.raiz, A.PLANO, beto.ler().replace(arquivo, arquivo.replace(":", "")))),
-                          ("tirado de lá", lambda: A.exigir(beto.amb("salvar", "--apagar", A.PLANO), "apagar"))):
+    # o erro de digitação o portão dos planos não deixa enviar; apagar o plano passa por ele
+    for rotulo, mudar, enviar in (
+            ("com um erro de digitação",
+             lambda: A.gravar(beto.raiz, A.PLANO, beto.ler().replace(arquivo, arquivo.replace(":", ""))),
+             beto.salvar_e_enviar_por_fora),
+            ("tirado de lá", lambda: A.exigir(beto.amb("salvar", "--apagar", A.PLANO), "apagar"),
+             beto.salvar_e_enviar)):
         novo_caso(cena, "(d6) a faixa com o plano do servidor " + rotulo)
         A.exigir(ana.assumir(1), "assume a 1")
         A.exigir(beto.assumir(2), "assume a 2")
         A.exigir(ana.amb("receber"), "receber")
         commitar(ana, "src/relatorio/relatorio.ts")
         mudar()
-        beto.salvar_e_enviar_por_fora()
+        enviar()
         c, o, e = ana.frentes("faixa")
         A.conferir("d6 %s: a faixa sai 1 (saída %s), e diz que não conferiu e o que fazer" % (rotulo, c),
                    c == 1 and "não conferi" in e and "ambiente receber" in e, o + e)

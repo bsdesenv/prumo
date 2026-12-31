@@ -9,9 +9,9 @@
 #            --diff-filter=ACMRD`: o renomeado conta como apagado e criado) contra a frente gravada. Sai 0, em
 #            silêncio, quando nenhum plano recusa e todo arquivo é da frente gravada, compartilhado, sem dono ou do
 #            próprio plano; sai 1, com a recusa do plano e uma linha por arquivo barrado, quando algum é dono de
-#            outra frente aberta, quando é da frente que esta sessão perdeu, hoje com outra pessoa (frente perdida), ou quando não
-#            há frente gravada, há duas ou mais frentes em execução e algum arquivo tem dono. Sem o planos.sh, ou se
-#            ele não responde, sai 1: nada foi liberado.
+#            outra frente aberta, quando é da frente que esta sessão perdeu, hoje com outra pessoa (frente perdida), ou
+#            quando não há frente gravada, há duas ou mais frentes em execução e algum arquivo tem dono. Sem o
+#            planos.sh, ou se ele não responde, sai 1: nada foi liberado.
 #
 # A regra (a mesma da `trava-frente`, C5 de ## Contratos), na ordem da decisão:
 #   <arquivo> é da frente X (plano P, T-NNN). Não edite: registre em ## Comunicados → X, no seu arquivo vivo.
@@ -137,8 +137,9 @@ ler_donos() {
   return 0
 }
 
-# A frente da sessão, por `frentes.sh frente` (item 3): ATUAL, vazio sem frente gravada. Da frente que a sessão perdeu para quem assumiu depois (C2),
-# a saída 1 traz `perdida:` e `com:`; PERDIDA e COM só valem com as duas e sem ATUAL (ver frente_perdida). Lê uma vez.
+# A frente da sessão, por `frentes.sh frente` (item 3): ATUAL, vazio sem frente gravada. Da frente que a sessão perdeu
+# para quem assumiu depois (C2), a saída 1 traz `perdida:` e `com:`; PERDIDA e COM só valem com as duas e sem ATUAL
+# (ver frente_perdida). Lê uma vez.
 frente_da_sessao() {
   [ "$ATUAL_LIDA" -eq 0 ] || return 0
   ATUAL_LIDA=1
@@ -154,7 +155,8 @@ frente_da_sessao() {
   COM=$(printf '%s\n' "$s" | sed -n 's/^com:[ ]*//p' | head -1)
 }
 
-# 0 quando a sessão não tem frente gravada e a frente que ela gravou foi perdida para quem assumiu depois: a frente perdida e com quem ela está.
+# 0 quando a sessão não tem frente gravada e a frente que ela gravou foi perdida para quem assumiu depois: a frente
+# perdida e com quem ela está.
 frente_perdida() {
   frente_da_sessao
   [ -z "$ATUAL" ] && [ -n "$PERDIDA" ] && [ -n "$COM" ]
