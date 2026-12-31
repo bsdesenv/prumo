@@ -420,7 +420,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
 
-### T-3704 — O commit e o envio do código [pendente]
+### T-3704 — O commit e o envio do código [concluida]
 - refs: AC-3700, AC-3701, AC-3702, AC-3703, AC-3705, AC-3709
 - depende: T-3701, T-3702
 - escreve: pecas/scripts/frentes/indice.sh, pecas/scripts/frentes/faixa.sh, pecas/scripts/frentes/indice.test.sh

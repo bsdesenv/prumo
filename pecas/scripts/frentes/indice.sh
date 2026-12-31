@@ -1,37 +1,48 @@
 #!/bin/sh
-# O índice do commit contra a frente da sessão (D6a, AC-918, AC-926). Chamado pela casca frentes.sh,
-# que passa o subcomando ("indice") como primeiro argumento; o pecas/hooks/frente-commit o chama no
-# pre-commit. É também a biblioteca da regra: o faixa.sh a carrega (`.`) e usa as mesmas funções.
+# O índice do commit contra a frente da sessão (D6a, AC-918, AC-926), e o portão dos planos na porta do commit
+# (D3, C3). Chamado pela casca frentes.sh, que passa o subcomando ("indice") como primeiro argumento; o
+# pecas/hooks/frente-commit o chama no pre-commit. É também a biblioteca da regra: o faixa.sh a carrega (`.`) e
+# usa as mesmas funções.
 #
-#   indice   confere o índice do git (`git diff --cached --name-only --no-renames --diff-filter=ACMRD`:
-#            o renomeado conta como apagado e criado) contra a frente gravada. Sai 0, em silêncio,
-#            quando todo arquivo é da frente gravada, compartilhado, sem dono ou do próprio plano;
-#            sai 1, com uma linha por arquivo, quando algum é dono de outra frente aberta, ou quando
-#            não há frente gravada, há duas ou mais frentes em execução e algum arquivo tem dono.
+#   indice   primeiro, o portão dos planos (planos.sh, C3): o plano em execução que o commit muda não sai com
+#            erro novo. Depois, confere o índice do git (`git diff --cached --name-only --no-renames
+#            --diff-filter=ACMRD`: o renomeado conta como apagado e criado) contra a frente gravada. Sai 0, em
+#            silêncio, quando nenhum plano recusa e todo arquivo é da frente gravada, compartilhado, sem dono ou do
+#            próprio plano; sai 1, com a recusa do plano e uma linha por arquivo barrado, quando algum é dono de
+#            outra frente aberta, quando é da frente que esta sessão perdeu, hoje com outra pessoa (frente perdida), ou quando não
+#            há frente gravada, há duas ou mais frentes em execução e algum arquivo tem dono. Sem o planos.sh, ou se
+#            ele não responde, sai 1: nada foi liberado.
 #
-# A regra (a mesma da `trava-frente`, item 7 de ## Contratos):
-#   <arquivo> é da frente X (plano P, T-NNN). Não edite: registre em ## Comunicados → X, no seu
-#   arquivo vivo.   (com " mesmo caso: <id>" quando um caso aberto já fala do arquivo)
-#   <arquivo> tem dono (frente X, plano P, T-NNN) e não há frente gravada. Grave a sua: frentes.sh
-#   frente <plano> [<n>].
-#   <arquivo> é da frente X (plano P, T-NNN). Integre com git merge, não com merge --squash.
+# A regra (a mesma da `trava-frente`, C5 de ## Contratos), na ordem da decisão:
+#   <arquivo> é da frente X (plano P, T-NNN). Não edite: registre em ## Comunicados → X, no seu arquivo vivo.
+#   <arquivo> está em duas frentes do plano P: <minha> (T-NNN) e X (T-NNN). Não edite: acerte o plano, que cada
+#     arquivo é de uma frente só.   (a frente dona, no destino, é a X)
+#   <arquivo> é da frente X (plano P, T-NNN), que agora está com <nome>. Não edite: confirme com quem conduz esta
+#     sessão.
+#   <arquivo> tem dono (frente X, plano P, T-NNN) e não há frente gravada. Grave a sua: frentes.sh frente <plano>
+#     [<n>].
+#   <arquivo> é da frente X (plano P, T-NNN). Integre com git merge, não com merge --squash.  (só no squash, e só
+#     para a frente de outro)
+#   Com " mesmo caso: <id>" quando um caso aberto já fala do arquivo; a frente dona é o destino, e em "duas
+#   frentes" é a outra.
 # As mensagens saem no stderr, como as da trava.
 #
-# Sai 0 sem conferir durante merge (MERGE_HEAD), rebase (rebase-merge, rebase-apply) e cherry-pick
-# (CHERRY_PICK_HEAD), e quando nenhum plano em execução tem tarefa aberta. Com `merge --squash`
-# (SQUASH_MSG, sem MERGE_HEAD) confere como commit e a mensagem manda integrar com `git merge`.
+# Sai 0 sem conferir os arquivos durante merge (MERGE_HEAD), rebase (rebase-merge, rebase-apply) e cherry-pick
+# (CHERRY_PICK_HEAD). Com `merge --squash` (SQUASH_MSG, sem MERGE_HEAD) confere como commit, e a mensagem manda
+# integrar com `git merge`. O portão dos planos não confere o commit de merge (o trabalho dos outros) nem o
+# primeiro commit (sem HEAD); ele vale no commit comum e no squash.
 #
-# A frente da sessão se lê por `frentes.sh frente` (item 3), de modo que o registro de plano fechado
-# e o de ex-dono valem como sem frente gravada. Os donos vêm de um só `verificar-plano.sh --donos`
-# por pasta de plano; a cópia do servidor do ambiente que o faixa.sh deixa em $TMP/servidor vale no
-# lugar da pasta. Todo git roda com `git -C <raiz>`, e o comando vale de qualquer subpasta.
+# A frente da sessão se lê por `frentes.sh frente` (item 3). Sem frente gravada, o registro de plano fechado vale
+# como sem frente; o de ex-dono (C2) vale como frente perdida, com quem está com ela. Os donos vêm de um só
+# `verificar-plano.sh --donos` por pasta de plano; a cópia do servidor do ambiente que o faixa.sh deixa em
+# $TMP/servidor vale no lugar da pasta. Todo git roda com `git -C <raiz>`, e o comando vale de qualquer subpasta.
 #
-# Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`, sem
-# `mktemp` sem molde, caminhos físicos (`pwd -P`: no macOS /var é /private/var), nomes de arquivo
-# lidos com `-z` (sem aspas do git para nome acentuado), o registro do git por `--git-path` (por
-# worktree: absoluto num worktree, relativo à raiz no checkout comum) e nada de `git diff`
-# específico do GNU: a renomeação é desligada com --no-renames, e a leitura de renomeado como
-# apagado e criado não depende da versão.
+# Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `sed -i`, sem `readlink -f`, sem `mktemp` sem molde,
+# caminhos físicos (`pwd -P`: no macOS /var é /private/var), nomes de arquivo lidos com `-z` (sem aspas do git para
+# nome acentuado), o registro do git por `--git-path` (por worktree: absoluto num worktree, relativo à raiz no
+# checkout comum) e nada de `git diff` específico do GNU: a renomeação é desligada com --no-renames, e a leitura de
+# renomeado como apagado e criado não depende da versão. Os valores que o awk recebe (a frente, o nome de pessoa)
+# passam por ENVIRON, porque o -v trata a barra invertida.
 set -u
 LC_ALL=C
 export LC_ALL
@@ -50,6 +61,8 @@ TMP=""
 RAIZ=""
 INTEG=desenv
 ATUAL=""
+PERDIDA=""
+COM=""
 ATUAL_LIDA=0
 NFR=0
 UNICA=""
@@ -124,20 +137,35 @@ ler_donos() {
   return 0
 }
 
-# A frente da sessão, por `frentes.sh frente` (item 3): ATUAL, vazio sem frente gravada (o registro
-# de plano fechado e o de ex-dono já voltam como sem frente). Lê uma vez.
+# A frente da sessão, por `frentes.sh frente` (item 3): ATUAL, vazio sem frente gravada. Da frente que a sessão perdeu para quem assumiu depois (C2),
+# a saída 1 traz `perdida:` e `com:`; PERDIDA e COM só valem com as duas e sem ATUAL (ver frente_perdida). Lê uma vez.
 frente_da_sessao() {
   [ "$ATUAL_LIDA" -eq 0 ] || return 0
   ATUAL_LIDA=1
   ATUAL=""
+  PERDIDA=""
+  COM=""
   [ -f "$CASCA" ] || return 0
-  s=$(sh "$CASCA" frente 2> /dev/null) || return 0
+  s=$(sh "$CASCA" frente 2> /dev/null)
+  cod=$?
+  case $cod in 0 | 1) ;; *) return 0 ;; esac
   ATUAL=$(printf '%s\n' "$s" | sed -n 's/^frente:[ ]*//p' | head -1)
+  PERDIDA=$(printf '%s\n' "$s" | sed -n 's/^perdida:[ ]*//p' | head -1)
+  COM=$(printf '%s\n' "$s" | sed -n 's/^com:[ ]*//p' | head -1)
 }
 
-# 0 quando só há a frente da sessão (ou nenhuma gravada) em execução: um dev só, nada de outra frente.
+# 0 quando a sessão não tem frente gravada e a frente que ela gravou foi perdida para quem assumiu depois: a frente perdida e com quem ela está.
+frente_perdida() {
+  frente_da_sessao
+  [ -z "$ATUAL" ] && [ -n "$PERDIDA" ] && [ -n "$COM" ]
+}
+
+# 0 quando só há a frente da sessão (ou nenhuma gravada) em execução: um dev só, nada de outra frente. Com frente
+# perdida, não: quem conferir tem de ver os arquivos dela.
 so_a_propria() {
+  frente_da_sessao
   [ "$NFR" -lt 2 ] || return 1
+  frente_perdida && return 1
   [ -z "$ATUAL" ] || [ "$ATUAL" = "$UNICA" ]
 }
 
@@ -193,6 +221,8 @@ caso_aberto() {
 
 # conferir <lista de arquivos, um por linha> <commit|squash>: a regra. Imprime uma linha por arquivo
 # barrado no stderr e devolve 1; devolve 0 quando nada é de outra frente. Pede ler_donos antes.
+# A decisão de cada arquivo com dono é a do C5, na ordem dele: um awk com as linhas do arquivo guardadas por
+# posição, e a frente e o nome de quem assumiu passam por ENVIRON.
 conferir() {
   lista=$1
   modo=$2
@@ -217,40 +247,70 @@ conferir() {
   [ -s "$TMP/candidatos" ] || return 0
 
   frente_da_sessao
-  if [ -z "$ATUAL" ] && [ "$NFR" -lt 2 ]; then
+  perd=""
+  frente_perdida && perd=$PERDIDA
+  if [ -z "$ATUAL" ] && [ "$NFR" -lt 2 ] && [ -z "$perd" ]; then
     return 0
   fi
 
-  awk -F'\t' -v atual="$ATUAL" -v nfr="$NFR" '
-    function fim() {
-      if (cur == "") return
-      if (atual != "") { if (!mine) print cur "\t" f "\t" p "\t" t "\tda" }
-      else if (nfr >= 2) print cur "\t" f "\t" p "\t" t "\tsem"
+  CONF_ATUAL=$ATUAL CONF_PERDIDA=$perd CONF_NFR=$NFR awk -F'\t' '
+    BEGIN {
+      atual = ENVIRON["CONF_ATUAL"]
+      perdida = ENVIRON["CONF_PERDIDA"]
+      nfr = ENVIRON["CONF_NFR"] + 0
     }
-    $1 != cur { fim(); cur = $1; k = 0; mine = 0 }
-    { k++; if (k == 1) { p = $2; t = $3; f = $4 } if ($4 == atual) mine = 1 }
+    # Uma linha por arquivo barrado: <arquivo> <frente de destino> <plano> <T-NNN> <tipo> <T-NNN da outra>.
+    function fim(   i, m) {
+      if (cur == "") return
+      if (atual != "") {
+        m = 0
+        for (i = 1; i <= k; i++) if (lf[i] == atual) { m = i; break }
+        if (m == 0) { print cur "\t" lf[1] "\t" lp[1] "\t" lt[1] "\tda\t"; return }
+        for (i = 1; i <= k; i++)
+          if (lf[i] != atual && lp[i] == lp[m]) { print cur "\t" lf[i] "\t" lp[m] "\t" lt[m] "\tduas\t" lt[i]; return }
+        return
+      }
+      if (perdida != "") {
+        for (i = 1; i <= k; i++)
+          if (lf[i] == perdida) { print cur "\t" lf[i] "\t" lp[i] "\t" lt[i] "\tperdida\t"; return }
+      }
+      if (nfr >= 2) print cur "\t" lf[1] "\t" lp[1] "\t" lt[1] "\tsem\t"
+    }
+    $1 != cur { fim(); cur = $1; k = 0 }
+    { k++; lp[k] = $2; lt[k] = $3; lf[k] = $4 }
     END { fim() }' "$TMP/candidatos" > "$TMP/barrados"
   [ -s "$TMP/barrados" ] || return 0
 
   : > "$TMP/mensagens"
   tab=$(printf '\t')
-  while IFS=$tab read -r arq fr pl tf tipo; do
+  while IFS=$tab read -r arq fr pl tf tipo tf2; do
     if [ "$tipo" = "da" ] && [ "$modo" = "squash" ]; then
       printf '%s é da frente %s (plano %s, %s). Integre com git merge, não com merge --squash.\n' \
         "$arq" "$fr" "$pl" "$tf" >> "$TMP/mensagens"
       continue
     fi
-    if [ "$tipo" = "da" ]; then
-      msg="$arq é da frente $fr (plano $pl, $tf). Não edite: registre em ## Comunicados → $fr, no seu arquivo vivo."
-    else
-      msg="$arq tem dono (frente $fr, plano $pl, $tf) e não há frente gravada. Grave a sua: frentes.sh frente <plano> [<n>]."
-    fi
+    case $tipo in
+      da) msg="$arq é da frente $fr (plano $pl, $tf). Não edite: registre em ## Comunicados → $fr, no seu arquivo vivo." ;;
+      duas) msg="$arq está em duas frentes do plano $pl: $ATUAL ($tf) e $fr ($tf2). Não edite: acerte o plano, que cada arquivo é de uma frente só." ;;
+      perdida) msg="$arq é da frente $fr (plano $pl, $tf), que agora está com $COM. Não edite: confirme com quem conduz esta sessão." ;;
+      *) msg="$arq tem dono (frente $fr, plano $pl, $tf) e não há frente gravada. Grave a sua: frentes.sh frente <plano> [<n>]." ;;
+    esac
     caso=$(caso_aberto "$arq" "$fr")
     [ -n "$caso" ] && msg="$msg mesmo caso: $caso"
     printf '%s\n' "$msg" >> "$TMP/mensagens"
   done < "$TMP/barrados"
   cat "$TMP/mensagens" >&2
   return 1
+}
+
+# O portão dos planos (C3, D3): `planos.sh planos <antes> <depois>`. Sai com o código dele: 0 quando passa; a
+# recusa já foi para o stderr. Sem o planos.sh ao lado, ou com ele sem resposta, nada foi liberado: barra.
+portao_dos_planos() {
+  [ -f "$AQUI/planos.sh" ] || {
+    echo "indice.sh: falta o planos.sh ao lado dele; atualize o prumo por inteiro." >&2
+    return 1
+  }
+  sh "$AQUI/planos.sh" planos "$1" "$2"
 }
 
 principal() {
@@ -268,10 +328,19 @@ principal() {
   em_integracao && exit 0
   modo=commit
   em_squash && modo=squash
-  ler_donos || exit 0
-  git -C "$RAIZ" diff --cached --name-only --no-renames --diff-filter=ACMRD -z 2> /dev/null | tr '\0' '\n' > "$TMP/lista"
-  conferir "$TMP/lista" "$modo" || exit 1
-  exit 0
+  recusou=0
+  # A árvore do índice é o que o commit leva. Sem ela não se sabe o que entra: barra, e não se diz "nada mudou".
+  arvore=$(git -C "$RAIZ" write-tree 2> /dev/null) || {
+    echo "indice: não consegui ler o índice do git (write-tree): não sei o que o commit leva; nada foi conferido." >&2
+    exit 1
+  }
+  portao_dos_planos HEAD "$arvore" || recusou=1
+  # Sem dono nenhum, não há arquivo a conferir; a recusa do plano, acima, sai mesmo assim.
+  if ler_donos; then
+    git -C "$RAIZ" diff --cached --name-only --no-renames --diff-filter=ACMRD -z 2> /dev/null | tr '\0' '\n' > "$TMP/lista"
+    conferir "$TMP/lista" "$modo" || recusou=1
+  fi
+  exit "$recusou"
 }
 
 [ -n "${PRUMO_INDICE_BIBLIOTECA:-}" ] || principal "$@"

@@ -288,6 +288,12 @@ m_sem() {
 m_squash() {
   printf '%s é da frente %s (plano %s, %s). Integre com git merge, não com merge --squash.' "$1" "$2" "$3" "$4"
 }
+m_duas() {
+  printf '%s está em duas frentes do plano %s: %s (%s) e %s (%s). Não edite: acerte o plano, que cada arquivo é de uma frente só.' "$1" "$2" "$3" "$4" "$5" "$6"
+}
+m_perdida() {
+  printf '%s é da frente %s (plano %s, %s), que agora está com %s. Não edite: confirme com quem conduz esta sessão.' "$1" "$2" "$3" "$4" "$5"
+}
 
 NOVA_LINHA='
 '
@@ -663,13 +669,13 @@ confere indice-ex-dono-barra "$(printf 'sem frente gravada\nperdida: %s\ncom: An
 staged "$R" src/pedidos/criar.ts
 saida=$(frentes "$R" indice)
 confere indice-ex-dono-barra 1 "$?"
-confere indice-ex-dono-barra "$(m_sem src/pedidos/criar.ts "$P.1" "$P" T-002)" "$saida"
+confere indice-ex-dono-barra "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
 limpar "$R"
 # A faixa recusa igual: o commit local traz o arquivo com dono e o registro não vale.
 commit_de "$R" "T-002 criar" src/pedidos/criar.ts
 saida=$(frentes "$R" faixa)
 confere indice-ex-dono-barra 1 "$?"
-confere indice-ex-dono-barra "$(m_sem src/pedidos/criar.ts "$P.1" "$P" T-002)" "$saida"
+confere indice-ex-dono-barra "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
 # Com dev_<n> vazio em origin, o registro vale: o mesmo arquivo passa.
 R=$T/x2
 novo_repo "$R" Caio
@@ -896,6 +902,326 @@ confere faixa-no-verify-pega "$(m_da src/relatorio/relatorio.ts "$P.2" "$P" T-00
 staged "$R" src/pedidos/criar.ts
 git -C "$R" commit -q -m "T-002 criar" > /dev/null 2>&1
 confere indice-hook-passa 0 "$?"
+
+# ---- os casos do plano nenhuma-frente-solta (T-3704): o erro do plano, o portão e a frente perdida ----
+P3=051226-5-cruzado
+# ex_dono_de <dir>: Caio grava a frente 1; Ana assume o plano em origin/desenv, e a cópia de Caio busca.
+ex_dono_de() {
+  novo_repo "$1" Caio
+  plano_p > "$1/docs/plans/$P.md"
+  plano_2 > "$1/docs/plans/$P2.md"
+  commitar "$1" "planos"
+  origin_de "$1"
+  frentes "$1" frente "$P" 1 > /dev/null
+  plano_p Ana > "$1/docs/plans/$P.md"
+  commitar "$1" "Ana assume"
+  git -C "$1" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+  git -C "$1" fetch -q origin 2> /dev/null
+}
+
+# ---- repartido-com-erro-barra: o plano repartido com erro segue dono (D1): a frente 2 não edita o arquivo da 1 ----
+R=$T/zr1
+novo_repo "$R" Ana
+plano_p | sed 's/^- depende: T-001$/- depende: T-999/' > "$R/docs/plans/$P.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 2 > /dev/null
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere repartido-com-erro-barra 1 "$?"
+confere repartido-com-erro-barra "$(m_da src/pedidos/criar.ts "$P.1" "$P" T-002)" "$saida"
+
+# ---- duas-frentes-do-plano-barra: o arquivo em duas frentes do mesmo plano não é de ninguém (D2) ----
+R=$T/zd1
+novo_repo "$R" Ana
+plano_p | sed 's|^- escreve: src/relatorio/relatorio.ts, src/relatorio/extra.ts$|&, src/pedidos/criar.ts|' \
+  | sed '/^### T-003/,/^- escreve/ s/^- depende: T-001$/- depende: T-002/' > "$R/docs/plans/$P.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere duas-frentes-do-plano-barra 1 "$?"
+confere duas-frentes-do-plano-barra "$(m_duas src/pedidos/criar.ts "$P" "$P.1" T-002 "$P.2" T-003)" "$saida"
+
+# ---- dois-planos-mesmo-arquivo-passa: o arquivo em dois planos de pastas diferentes segue livre para o dono de um ----
+R=$T/zd2
+novo_repo "$R" Ana
+plano_p > "$R/docs/plans/$P.md"
+mkdir -p "$R/spec/features"
+plano_p | sed 's/^> status: aprovado$/> status: em-implementacao/' > "$R/spec/features/$P1.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere dois-planos-mesmo-arquivo-passa 0 "$?"
+confere dois-planos-mesmo-arquivo-passa "" "$saida"
+
+# ---- um-dev-com-erro-antigo-em-silencio: o plano de um dev com erro que já estava não barra nada (AC-3702) ----
+R=$T/zu1
+um_dev "$R"
+plano_md 1 pendente | sed 's/^- depende: -$/- depende: T-999/' > "$R/docs/plans/$P1.md"
+commitar "$R" "erro antigo"
+origin_de "$R"
+printf '\nnota\n' >> "$R/docs/plans/$P1.md"
+git -C "$R" add -- "docs/plans/$P1.md"
+saida=$(frentes "$R" indice)
+confere um-dev-com-erro-antigo-em-silencio 0 "$?"
+confere um-dev-com-erro-antigo-em-silencio "" "$saida"
+commitar "$R" "nota"
+saida=$(frentes "$R" faixa)
+confere um-dev-com-erro-antigo-em-silencio 0 "$?"
+confere um-dev-com-erro-antigo-em-silencio "" "$saida"
+
+# ---- aprovado-por-script-nao-commita: o status trocado por script não leva o plano com erro ao commit (AC-3703) ----
+R=$T/za1
+novo_repo "$R" Ana
+plano_p | sed 's/^- depende: T-001$/- depende: T-999/' | sed 's/^> status: aprovado$/> status: proposto/' > "$R/docs/plans/$P.md"
+commitar "$R" "proposto, com erro"
+# O "script" que aprova só troca o status; o erro (depende: T-999) já está no HEAD.
+sed 's/^> status: proposto$/> status: aprovado/' "$R/docs/plans/$P.md" > "$T/za1.md" && mv "$T/za1.md" "$R/docs/plans/$P.md"
+git -C "$R" add -- "docs/plans/$P.md"
+saida=$(frentes "$R" indice)
+confere aprovado-por-script-nao-commita 1 "$?"
+contem aprovado-por-script-nao-commita "traz erro novo" "$saida"
+contem aprovado-por-script-nao-commita "FALHA  " "$saida"
+contem aprovado-por-script-nao-commita "Conserte o plano e repita." "$saida"
+R=$T/za2
+novo_repo "$R" Ana
+plano_p | sed 's/^> status: aprovado$/> status: proposto/' > "$R/docs/plans/$P.md"
+commitar "$R" "proposto"
+plano_p > "$R/docs/plans/$P.md"
+git -C "$R" add -- "docs/plans/$P.md"
+saida=$(frentes "$R" indice)
+confere aprovado-por-script-nao-commita 0 "$?"
+confere aprovado-por-script-nao-commita "" "$saida"
+
+# ---- faixa-aprovacoes-cruzadas-recusa: dois planos aprovados em cópias diferentes com o mesmo arquivo (AC-3705) ----
+R=$T/zc1
+novo_repo "$R" Beto
+escrever "$R" docs/plans/.keep
+commitar "$R" "base"
+origin_de "$R"
+A=$T/zc1-ana
+git clone -q "$T/origin-zc1.git" "$A" 2> /dev/null
+git -C "$A" checkout -q -b desenv origin/desenv
+git -C "$A" config user.name Ana
+git -C "$A" config user.email "ana@exemplo.test"
+git -C "$A" config commit.gpgsign false
+plano_p | sed 's|src/types/pedido.ts|src/x.ts|' > "$A/docs/plans/$P.md"
+commitar "$A" "Ana aprova $P com src/x.ts"
+git -C "$A" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+# O Beto ainda não viu o plano da Ana: aprova o P3 com o mesmo arquivo. Antes de puxar, o faixa sai 0.
+plano_p | sed 's|src/types/pedido.ts|src/x.ts|' > "$R/docs/plans/$P3.md"
+commitar "$R" "Beto aprova $P3 com o mesmo src/x.ts"
+saida=$(frentes "$R" faixa)
+confere faixa-aprovacoes-cruzadas-recusa 0 "$?"
+confere faixa-aprovacoes-cruzadas-recusa "" "$saida"
+# Puxa a da Ana: sem conflito do git, e o faixa agora recusa o conflito entre os dois planos.
+git -C "$R" fetch -q origin 2> /dev/null
+git -C "$R" merge -q --no-edit origin/desenv > /dev/null 2>&1
+confere faixa-aprovacoes-cruzadas-recusa 0 "$?"
+saida=$(frentes "$R" faixa)
+confere faixa-aprovacoes-cruzadas-recusa 1 "$?"
+contem faixa-aprovacoes-cruzadas-recusa "docs/plans/$P3.md traz erro novo" "$saida"
+contem faixa-aprovacoes-cruzadas-recusa "FALHA  $P3.md: T-001 escreve src/x.ts, que e do plano $P (" "$saida"
+
+# ---- faixa-atras-do-servidor-passa: quem está atrás do servidor, sem plano mexido, não é barrado por ele (AC-3705) ----
+R=$T/zc2
+novo_repo "$R" Caio
+plano_p > "$R/docs/plans/$P.md"
+commitar "$R" "planos"
+origin_de "$R"
+A=$T/zc2-ana
+git clone -q "$T/origin-zc2.git" "$A" 2> /dev/null
+git -C "$A" checkout -q -b desenv origin/desenv
+git -C "$A" config user.name Ana
+git -C "$A" config user.email "ana@exemplo.test"
+git -C "$A" config commit.gpgsign false
+plano_md 1 pendente | sed 's/^- depende: -$/- depende: T-999/' > "$A/docs/plans/$P1.md"
+commitar "$A" "Ana sobe o plano com erro"
+git -C "$A" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+commit_de "$R" "livre" src/livre.ts
+saida=$(frentes "$R" faixa)
+confere faixa-atras-do-servidor-passa 0 "$?"
+confere faixa-atras-do-servidor-passa "" "$saida"
+# O erro que o servidor já corrigiu não barra quem está atrás dele, se o plano que Caio leva não mudou. O erro que
+# Caio tem no HEAD já estava na base comum: com a ponta do servidor no lugar da base, ele apareceria como novo.
+R=$T/zc2b
+novo_repo "$R" Caio
+plano_p > "$R/docs/plans/$P.md"
+plano_md 1 pendente | sed 's/^- depende: -$/- depende: T-999/' > "$R/docs/plans/$P1.md"
+commitar "$R" "planos, com o erro que já estava"
+origin_de "$R"
+A=$T/zc2b-ana
+git clone -q "$T/origin-zc2b.git" "$A" 2> /dev/null
+git -C "$A" checkout -q -b desenv origin/desenv
+git -C "$A" config user.name Ana
+git -C "$A" config user.email "ana@exemplo.test"
+git -C "$A" config commit.gpgsign false
+plano_md 1 pendente > "$A/docs/plans/$P1.md"
+commitar "$A" "Ana corrige o plano no servidor"
+git -C "$A" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+# Caio busca, mas não puxa: a ponta do servidor (sem o erro) já está no computador dele.
+git -C "$R" fetch -q origin 2> /dev/null
+commit_de "$R" "livre" src/livre.ts
+saida=$(frentes "$R" faixa)
+confere faixa-atras-do-servidor-passa 0 "$?"
+confere faixa-atras-do-servidor-passa "" "$saida"
+
+# ---- faixa-sem-base-comum-passa: sem base comum com a integração, o portão não confere nada (AC-3705) ----
+U=$T/zc3-outra
+novo_repo "$U" Ana
+escrever "$U" a.txt
+commitar "$U" "outra historia"
+git init -q --bare "$T/origin-zc3.git"
+git -C "$U" push -q "$T/origin-zc3.git" HEAD:refs/heads/desenv 2> /dev/null
+R=$T/zc3
+novo_repo "$R" Caio
+plano_md 1 pendente > "$R/docs/plans/$P1.md"
+commitar "$R" "plano"
+git -C "$R" remote add origin "$T/origin-zc3.git"
+git -C "$R" fetch -q origin 2> /dev/null
+plano_md 1 pendente | sed 's/^- depende: -$/- depende: T-999/' > "$R/docs/plans/$P1.md"
+git -C "$R" add -- "docs/plans/$P1.md"
+git -C "$R" commit -q -m "erro novo sem base comum"
+saida=$(frentes "$R" faixa)
+confere faixa-sem-base-comum-passa 0 "$?"
+confere faixa-sem-base-comum-passa "" "$saida"
+
+# ---- frente-perdida-nao-commita: o arquivo da frente que outra pessoa assumiu não passa no commit (AC-3709) ----
+R=$T/zp1
+ex_dono_de "$R"
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere frente-perdida-nao-commita 1 "$?"
+confere frente-perdida-nao-commita "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
+
+# ---- faixa-frente-perdida-recusa: o envio do arquivo da frente perdida sai 1 com a frase (AC-3709) ----
+R=$T/zp2
+ex_dono_de "$R"
+commit_de "$R" "T-002 criar" src/pedidos/criar.ts
+saida=$(frentes "$R" faixa)
+confere faixa-frente-perdida-recusa 1 "$?"
+confere faixa-frente-perdida-recusa "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
+# A mesma frase quando a frente perdida é a única aberta: só a frente 1 tem trabalho em execução (T-001 e T-003
+# concluídas). O arquivo sem dono (src/livre.ts) passa em silêncio no mesmo repositório (AC-3709).
+unica() {
+  plano_p "$@" | sed -e 's/^### T-001 — Contrato \[pendente\]$/### T-001 — Contrato [concluida]/' -e 's/^### T-003 — Relatório \[pendente\]$/### T-003 — Relatório [concluida]/'
+}
+R=$T/zp4
+novo_repo "$R" Caio
+unica > "$R/docs/plans/$P.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+unica Ana > "$R/docs/plans/$P.md"
+commitar "$R" "Ana assume"
+git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+git -C "$R" fetch -q origin 2> /dev/null
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere frente-perdida-nao-commita 1 "$?"
+confere frente-perdida-nao-commita "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
+limpar "$R"
+staged "$R" src/livre.ts
+saida=$(frentes "$R" indice)
+confere frente-perdida-nao-commita 0 "$?"
+confere frente-perdida-nao-commita "" "$saida"
+limpar "$R"
+commit_de "$R" "T-002 criar" src/pedidos/criar.ts
+saida=$(frentes "$R" faixa)
+confere faixa-frente-perdida-recusa 1 "$?"
+confere faixa-frente-perdida-recusa "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
+
+# ---- faixa-busca-antes-de-ler-a-frente: a frente numerada busca antes de ler a própria frente (AC-3709) ----
+R=$T/zp3
+novo_repo "$R" Caio
+plano_p > "$R/docs/plans/$P.md"
+plano_2 > "$R/docs/plans/$P2.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+A=$T/zp3-ana
+git clone -q "$T/origin-zp3.git" "$A" 2> /dev/null
+git -C "$A" checkout -q -b desenv origin/desenv
+git -C "$A" config user.name Ana
+git -C "$A" config user.email "ana@exemplo.test"
+git -C "$A" config commit.gpgsign false
+plano_p Ana > "$A/docs/plans/$P.md"
+commitar "$A" "Ana assume"
+git -C "$A" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+commit_de "$R" "T-002 criar" src/pedidos/criar.ts
+saida=$(frentes "$R" faixa)
+confere faixa-busca-antes-de-ler-a-frente 1 "$?"
+confere faixa-busca-antes-de-ler-a-frente "$(m_perdida src/pedidos/criar.ts "$P.1" "$P" T-002 Ana)" "$saida"
+
+# ---- plano-e-arquivo-saem-juntos: a recusa do plano e a do arquivo saem no mesmo commit (D3) ----
+R=$T/zs1
+novo_repo "$R" Ana
+plano_p > "$R/docs/plans/$P.md"
+commitar "$R" "planos"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+plano_p | sed 's/^- depende: T-001$/- depende: T-999/' > "$R/docs/plans/$P.md"
+git -C "$R" add -- "docs/plans/$P.md"
+staged "$R" src/relatorio/relatorio.ts
+saida=$(frentes "$R" indice)
+confere plano-e-arquivo-saem-juntos 1 "$?"
+contem plano-e-arquivo-saem-juntos "docs/plans/$P.md traz erro novo" "$saida"
+contem plano-e-arquivo-saem-juntos "$(m_da src/relatorio/relatorio.ts "$P.2" "$P" T-003)" "$saida"
+contem plano-e-arquivo-saem-juntos "Conserte o plano e repita." "$saida"
+
+# ---- gancho-commit-caminho: pelo gancho de verdade, o commit com caminho, com -a e com --amend recusa o plano com erro novo, sem "fatal" e com o HEAD parado (D3) ----
+R=$T/zg1
+um_dev "$R"
+escrever "$R" src/livre.ts
+commitar "$R" "livre"
+printf '#!/bin/sh\nexec sh spec/_fontes/frentes.sh indice\n' > "$R/.git/hooks/pre-commit"
+chmod +x "$R/.git/hooks/pre-commit"
+plano_md 1 pendente | sed 's/^- depende: -$/- depende: T-999/' > "$R/docs/plans/$P1.md"
+h0=$(git -C "$R" rev-parse HEAD)
+saida=$(git -C "$R" commit -q -m "erro novo" -- "docs/plans/$P1.md" 2>&1)
+confere gancho-commit-caminho 1 "$?"
+contem gancho-commit-caminho "traz erro novo" "$saida"
+nao_contem gancho-commit-caminho "fatal" "$saida"
+confere gancho-commit-caminho "$h0" "$(git -C "$R" rev-parse HEAD)"
+# Com -a, o plano que mudou entra sozinho, e o gancho o recusa do mesmo jeito.
+saida=$(git -C "$R" commit -q -a -m "erro novo com -a" 2>&1)
+confere gancho-commit-caminho 1 "$?"
+contem gancho-commit-caminho "traz erro novo" "$saida"
+nao_contem gancho-commit-caminho "fatal" "$saida"
+confere gancho-commit-caminho "$h0" "$(git -C "$R" rev-parse HEAD)"
+# Com --amend, o erro novo continua recusado, e o HEAD não anda.
+git -C "$R" add -- "docs/plans/$P1.md"
+saida=$(git -C "$R" commit -q --amend -m "erro novo emendado" 2>&1)
+confere gancho-commit-caminho 1 "$?"
+contem gancho-commit-caminho "traz erro novo" "$saida"
+nao_contem gancho-commit-caminho "fatal" "$saida"
+confere gancho-commit-caminho "$h0" "$(git -C "$R" rev-parse HEAD)"
+limpar "$R"
+escrever "$R" src/livre.ts "novo"
+saida=$(git -C "$R" commit -q -a -m "livre de novo" 2>&1)
+confere gancho-commit-caminho 0 "$?"
+nao_contem gancho-commit-caminho "fatal" "$saida"
+saida=$(git -C "$R" commit -q --amend -m "livre emendado" 2>&1)
+confere gancho-commit-caminho 0 "$?"
+nao_contem gancho-commit-caminho "fatal" "$saida"
+
+# ---- portao-que-falta-barra: sem o planos.sh, o commit e o envio param (C3) ----
+R=$T/zq1
+montar "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+rm -f "$R/spec/_fontes/frentes/planos.sh"
+staged "$R" src/pedidos/criar.ts
+saida=$(frentes "$R" indice)
+confere portao-que-falta-barra 1 "$?"
+contem portao-que-falta-barra "indice.sh: falta o planos.sh ao lado dele; atualize o prumo por inteiro." "$saida"
+commit_de "$R" "T-002 criar" src/livre.ts
+saida=$(frentes "$R" faixa)
+confere portao-que-falta-barra 1 "$?"
+contem portao-que-falta-barra "falta o planos.sh ao lado dele" "$saida"
 
 printf '%d caso(s): %d passaram, %d falharam\n' "$((passou + falhou))" "$passou" "$falhou"
 [ "$falhou" -eq 0 ] && exit 0
