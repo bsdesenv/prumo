@@ -420,7 +420,7 @@ Etapa 1, em 31/12/2026: T-3801, T-3802 e T-3803, as três pelo `mecanico`, com o
 
 Etapa 2, em 31/12/2026: T-3800, pelo `mecanico`. `sh testar.sh` inteira num clone, com 203 harnesses verdes em 689 s, saída 0; o shellcheck do CI, sem aviso novo; o `git diff` da AC-3808 saiu 0. `ci: sem run (c0c1fb1)`.
 
-- As falhas do teste das telas eram do teste, e não do atalho: a instalação de prova não ficava pronta, sem as lacunas preenchidas e sem a escolha do `release`, e a mensagem para a equipe esperava; e a hora no nome do backup do `remover` entrava na comparação quando o segundo virava. As árvores dos dois projetos saíram iguais em toda rodada.
+- As falhas do teste das telas eram do teste, e não do atalho: a instalação de prova não ficava pronta, sem as lacunas preenchidas e sem a escolha do `release`, e a mensagem para a equipe esperava; e a hora no nome do backup do `remover` entrava na comparação quando o segundo virava. Na primeira rodada as árvores também diferiam, só porque a pasta de memória do Claude leva o nome da pasta de cada lado; com o caminho trocado por nome, saíram iguais em todas as seguintes.
 - Cinco mutações, cada uma pega pelo caso dela: a `PRUMO_ATALHO` também no `remover`, o `case` do ensaio, o assistente com a variável, a mensagem para a equipe com `./prumo` e um arquivo gravado com o texto da tela.
 
 ## Conferência
