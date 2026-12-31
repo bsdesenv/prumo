@@ -75,11 +75,13 @@ def encerrar(resultado, pendencias, kit, runtimes, segundos, destinos, envio, pr
     try:
         if not sum(contagem.values()):
             print(fim.feito(resultado, segundos, True))
+            fim.imprimir_comandos(proj)
             _pronto(lista, kit, painel)
         elif not terminal.disponivel():
             fim.imprimir_fim(*lista_de_hoje)
         elif "claude" in escolhidos and assistentes.no_editor():
             print(fim.feito(resultado, segundos, True))
+            fim.imprimir_comandos(proj)
             _passagem(fim.PELO_ICONE, kit, painel)
         else:
             _sem_editor(lista_de_hoje, escolhidos, proj, conferir)
@@ -126,6 +128,7 @@ def _nao_achei(runtimes):
 
 def _perguntar(resultado, segundos, abrir, avisos, kit, proj, conferir):
     print(fim.feito(resultado, segundos, True))
+    fim.imprimir_comandos(proj)
     print(ui.trilho())
     for aviso in avisos:
         _texto(aviso)

@@ -7,6 +7,7 @@ import json
 import os
 
 from instalador import assistentes
+from instalador import atalho as atalho_mod
 from instalador import copias as copias_mod
 from instalador import respostas as respostas_mod
 from instalador.borda import fonte
@@ -94,6 +95,8 @@ def pecas(proj):
     with open(os.path.join(fonte.KIT, "maquina.json"), encoding="utf-8") as f:
         manifesto = json.load(f)["pecas"]
     for p in manifesto:
+        if p["destino"] == atalho_mod.ATALHO and atalho_mod.ocupado(proj):
+            continue  # o nome é da pessoa: não se compara nem se copia
         destino = os.path.join(proj, p["destino"]) if not p["destino"].startswith("$MEM/") \
             else os.path.join(mem, p["destino"][5:])
         origem = os.path.join(fonte.KIT, p["origem"])

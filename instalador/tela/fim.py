@@ -14,7 +14,7 @@ Quem termina de instalar lê também, uma vez, como ver o painel, ou por que ele
 """
 import os
 
-from instalador import assistentes, com_painel, passos, problemas, ui
+from instalador import assistentes, atalho, com_painel, passos, problemas, ui
 
 AGENTE_TITULO = "O agente termina lendo o seu projeto:"
 LISTA_INTEIRA = "A lista inteira, sem escrever nada:"
@@ -96,6 +96,22 @@ def do_painel(resultado, proj, com_dica=True):
     if falha:
         return [falha]
     return com_painel.dica(proj) if com_dica else []
+
+
+def os_comandos(proj, tela):
+    """Como chamar o prumo neste projeto: a linha antes da chamada ao assistente. Com o nome prumo já da pessoa,
+    antes dela a linha que diz que o atalho não foi criado, e o caminho é o npx."""
+    if not atalho.ocupado(proj):
+        return ["Os comandos do prumo aqui: " + ui.acento("./prumo --help")]
+    aviso = ui.envolver(atalho.OCUPADO, largura=max(20, ui.largura() - ui.RECUO)) if tela else [atalho.OCUPADO]
+    return aviso + ["Os comandos do prumo aqui: " + ui.acento(problemas.comando(problemas.PACOTE + " --help"))]
+
+
+def imprimir_comandos(proj):
+    """As linhas de os_comandos no fio, para os fins que não passam pelo imprimir_fim."""
+    print(ui.trilho())
+    for linha in os_comandos(proj, True):
+        print(ui.trilho(linha))
 
 
 def feito(resultado, segundos, tela):
@@ -193,6 +209,8 @@ def imprimir_fim(resultado, pendencias, kit, runtimes, segundos, destinos, envio
     contagem, lista = passos.separar(pendencias, destinos, problemas.NPX, envio)
     painel = do_painel(resultado, proj, com_frase)
     corpo = _agente(contagem, runtimes) + falta(lista) + ([""] + painel if painel else [])
+    if com_frase:  # embutido no atualizar, quem fecha é ele
+        corpo += [""] + os_comandos(proj, tela)
     print(feito(resultado, segundos, tela))
     for linha in corpo:
         print(ui.trilho(linha) if tela else linha)

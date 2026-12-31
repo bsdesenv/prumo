@@ -48,7 +48,9 @@ import os
 import shlex
 
 from instalador import acoes as acoes_mod
+from instalador import atalho as atalho_mod
 from instalador import com_painel
+from instalador import git as git_do_kit
 from instalador import modelos as modelos_mod
 from instalador import destinos as destinos_mod
 from instalador.respostas import HOOKS_PATH, PADRAO_MODELO, kit_json_path, ler_kit_json
@@ -177,6 +179,8 @@ def planejar(ctx, opcoes):
     # --- peças e instâncias ---
     for peca in man.get("pecas", []):
         destino = peca["destino"]
+        if destino == atalho_mod.ATALHO and atalho_mod.ocupado(proj):
+            continue  # o nome é da pessoa: não se apaga nem se cita
         if destino.startswith("$MEM/"):
             for origem_rel in _arquivos_da_peca(kit, peca["origem"]):
                 memoria(destino, origem_rel)
@@ -469,6 +473,9 @@ def planejar(ctx, opcoes):
             # grupos do manifesto, ou GRUPOS_PADRAO); só a linha exata, e cada texto uma vez
             todas = destinos_mod.todas_as_linhas(man.get("grupos") or destinos_mod.GRUPOS_PADRAO)
             do_exclude = caminhos + [c for c in todas if c not in caminhos]
+            # as do ./prumo saem em par, como entraram: um /prumo sozinho é da pessoa
+            if all(c in linhas_de(rel) for c in git_do_kit.LINHAS_ATALHO):
+                do_exclude += git_do_kit.LINHAS_ATALHO
             for c in do_exclude:
                 if c in linhas_de(rel):
                     acoes.append({"tipo": "linha-fora", "arquivo": rel, "texto": c})

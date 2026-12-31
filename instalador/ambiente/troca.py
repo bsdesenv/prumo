@@ -20,6 +20,7 @@ from instalador import problemas as P
 from instalador import ui
 from instalador.ambiente import do_codigo as G
 from instalador.ambiente import junta as J
+from instalador.ambiente import no_projeto as NP
 from instalador.ambiente import pasta as A
 from instalador.ambiente import portao as O
 from instalador.ambiente import clonar as K
@@ -200,7 +201,7 @@ def _conferir_chegada(gitdir, projeto, head, sha):
     avisos = J.conferir_chegada(gitdir, projeto, head, sha, linhas)
     if nova:
         chegam = [d[-1] for d in J.diferencas(gitdir, projeto, head, sha) if d[1] != "000000"]
-        no_codigo = K.no_git_do_codigo(projeto, chegam)
+        no_codigo = NP.no_git_do_codigo(projeto, chegam)
         if no_codigo:
             raise _Recusa("o ambiente passou a guardar arquivo que nesta cópia ainda está no git do código, e não "
                           "mexi em nada:\n" + "\n".join("  " + A.legivel(c) for c in no_codigo)
@@ -571,7 +572,7 @@ class AmbienteTroca:
     @staticmethod
     def receber(projeto):
         """Devolve o código do contrato: 0, 1, 3 ou 4."""
-        return _executar(_receber, projeto, so_na_dona=True)
+        return _executar(lambda gitdir, real: NP.com_o_atalho(_receber(gitdir, real), real), projeto, so_na_dona=True)
 
     @staticmethod
     def buscar(projeto):

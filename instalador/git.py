@@ -16,11 +16,15 @@ import os
 import re
 import shlex
 
+from instalador import acoes as acoes_mod
+from instalador import atalho as atalho_mod
 from instalador import destinos as D
 from instalador.borda.settings import ler_settings
-from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json
+from instalador.respostas import IGNORAR, VERSIONAR, hooks_proprios, ler_kit_json, na_raiz_git
 from instalador.respostas import git as _git
 
+# As linhas do ./prumo no info/exclude, nesta ordem: o arquivo fica fora do git, e uma pasta prumo/ nunca some dele.
+LINHAS_ATALHO = ("/prumo", "!/prumo/")
 HOOKS_PATH = "spec/_fontes/hooks"
 GITIGNORE = ".gitignore"
 PRODUTO = "spec/produto.md"  # o roteiro a escreve: é o sinal de que a instalação terminou
@@ -139,6 +143,31 @@ def _anterior(proj, man, exclude, grupos, destinos_primeiro):
         except D.ErroDestinos:
             return {}
     return {}
+
+
+def atalho_no_exclude(proj):
+    """As ações que acertam o info/exclude do código para o ./prumo, lidas do git como está agora: onde ele ignora o
+    spec/_fontes, o atalho também; onde essa pasta vai no commit, ou com o nome já da pessoa, as linhas do kit saem.
+    Em dia, nenhuma."""
+    if not na_raiz_git(proj):
+        return []
+    exclude = _caminho_git(proj, "info/exclude")
+    ja = _linhas_exatas(proj, exclude)
+    if not atalho_mod.ocupado(proj) and _git(proj, "check-ignore", "-q", "spec/_fontes")[0] == 0:
+        return [{"tipo": "linha", "arquivo": exclude, "texto": c} for c in LINHAS_ATALHO if c not in ja]
+    if all(c in ja for c in LINHAS_ATALHO):  # só o par é do kit: um /prumo sozinho é da pessoa
+        return [{"tipo": "linha-fora", "arquivo": exclude, "texto": c} for c in LINHAS_ATALHO]
+    return []
+
+
+def acertar_atalho(proj, escreve, dizer=None):
+    """Depois que o atualizar, o clonar ou o receber mexeram no projeto: diz que o nome está ocupado, quando há a quem
+    dizer, e com escreve acerta o exclude."""
+    if dizer and atalho_mod.ocupado(proj):
+        dizer(atalho_mod.OCUPADO)
+    if escreve:
+        for falha in acoes_mod.executar(atalho_no_exclude(proj), proj)["falhou"]:
+            (dizer or print)(falha["motivo"])
 
 
 def _sai(proj, antes, desejados):

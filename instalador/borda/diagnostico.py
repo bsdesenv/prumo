@@ -42,26 +42,36 @@ def aposentadas_no_projeto(proj, vivos):
     return itens
 
 
+def estado_da_peca(p, tem, respostas):
+    """A peça do projeto contra a do kit: fora, falta, ok, modo, defasada (de uma versão anterior) ou editada."""
+    origem = os.path.join(fonte.KIT, p["origem"])
+    if not tem[p["sinal"]] or desligada(p, respostas):
+        return "fora"
+    if not os.path.exists(p["destino"]):
+        return "falta"
+    b = blob(p["destino"])
+    if b == blob(origem):
+        return "modo" if executavel(origem) and not executavel(p["destino"]) else "ok"
+    return "defasada" if b in historico(p["origem"]) else "editada"
+
+
+def repor(proj, respostas, destino):
+    """Uma peça só, pelo destino, pela mesma conta do atualizar: a que falta entra, a de uma versão anterior do kit é
+    trocada, a editada fica. Em dia, não escreve nada."""
+    tem = sinais(proj, respostas)
+    alvo = os.path.join(proj, destino)
+    for p in pecas(proj):
+        if p["destino"] == alvo and estado_da_peca(p, tem, respostas) in ("falta", "defasada", "modo"):
+            copiar(p)
+
+
 def diagnosticar(proj, respostas):
     tem = sinais(proj, respostas)
     itens, pastas = [], {}
     for p in pecas(proj):
-        origem = os.path.join(fonte.KIT, p["origem"])
         if p.get("pasta"):
             pastas.setdefault(p["pasta"], set()).add(p["destino"])
-        if not tem[p["sinal"]] or desligada(p, respostas):
-            estado = "fora"
-        elif not os.path.exists(p["destino"]):
-            estado = "falta"
-        else:
-            b = blob(p["destino"])
-            if b == blob(origem):
-                estado = "modo" if executavel(origem) and not executavel(p["destino"]) else "ok"
-            elif b in historico(p["origem"]):
-                estado = "defasada"
-            else:
-                estado = "editada"
-        itens.append(dict(p, estado=estado))
+        itens.append(dict(p, estado=estado_da_peca(p, tem, respostas)))
     aposentados = aposentadas_no_projeto(proj, {os.path.normpath(i["destino"]) for i in itens})
     itens += aposentados
     declarados = {os.path.normpath(i["destino"]) for i in aposentados}

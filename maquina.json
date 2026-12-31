@@ -41,6 +41,14 @@
    "core": true
   },
   {
+   "origem": "pecas/scripts/prumo",
+   "destino": "prumo",
+   "sinal": "spec",
+   "grupo": "pecas/scripts/prumo",
+   "executavel": true,
+   "core": true
+  },
+  {
    "origem": "pecas/scripts/instalar-review.sh",
    "destino": "spec/_fontes/instalar-review.sh",
    "sinal": "spec",

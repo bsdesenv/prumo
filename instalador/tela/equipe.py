@@ -277,6 +277,7 @@ def _fechar(kit, proj, runtimes, conferir):
         abrir.encerrar(resultado, pendencias, kit, usa, 0.0, destinos, envio, proj, sem_servidor)
         return
     print(fim.feito(resultado, 0.0, True))
+    fim.imprimir_comandos(proj)
     print(ui.trilho())
     print(ui.peso(ui.destaque(PRONTO)))
     for linha in ui.envolver(PRIMEIRA_TAREFA % " ou ".join(NO_ASSISTENTE[r] for r in fim.escolhidos(usa)),

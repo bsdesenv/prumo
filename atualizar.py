@@ -85,6 +85,7 @@ from instalador import acoes as acoes_mod  # noqa: E402
 from instalador.ajuda import AnalisadorPt  # noqa: E402
 from instalador import com_painel  # noqa: E402
 from instalador import copias as copias_mod  # noqa: E402
+from instalador import git as git_do_kit  # noqa: E402
 from instalador import pendencias as pendencias_mod  # noqa: E402
 from instalador import problemas as problemas_mod  # noqa: E402
 from instalador import versao as versao_mod  # noqa: E402
@@ -577,6 +578,7 @@ def main(argv=None, resultado=None):
     relatar_estados(a, proj, itens, parados, feitos, enfeita, ui_mod)
     ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod)
     saidas = itens + [{"destino": os.path.join(proj, c), "estado": "retirada"} for c in resultado.get("sairam", ())]
+    git_do_kit.acertar_atalho(proj, a.aplicar or a.escolhas, lambda s: imprimir_detalhe("  ", s, ui_mod))
     regravar_ambiente(proj, gravado, a.aplicar, avisos, ui_mod, saidas)  # o sobreposto ligado, só com --aplicar
     notas = conferir_ambiente(a, proj, gravado, avisos, ui_mod)
     resultado["esperam"] = [nome(proj, i["destino"]) for i in pendente  # paradas pela editada do mesmo grupo

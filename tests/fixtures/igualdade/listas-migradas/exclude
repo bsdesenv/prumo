@@ -11,3 +11,5 @@ CLAUDE.md
 AGENTS.md
 .mcp.json
 opencode.json
+/prumo
+!/prumo/

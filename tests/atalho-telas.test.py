@@ -37,6 +37,8 @@ VARIAVEL_BYTES = re.compile(VARIAVEL.encode())
 TITULO_EQUIPE = "Para a equipe usar o mesmo ambiente:"
 # Os comandos que ensinam o npx nos dois lados: o remover (sai com o atalho) e a dica da equipe no instalar de novo.
 EXCECOES = ("remover", "instalar de novo")
+# O fim da instalação ensina o atalho que ela acabou de pôr, por onde quer que tenha sido chamada.
+LINHA_DO_FIM = "Os comandos do prumo aqui: ./prumo --help"
 FALHAS = []
 TOTAL = [0]
 
@@ -338,7 +340,7 @@ def main():
             ta, td = s["atalho"][1], s["direto"][1]
             if not excecao(nome) and npx.search(td) and (npx.search(ta) or "./prumo" not in ta):
                 falhas_c.append(modo + " / " + nome)
-            if nome != "--help" and "./prumo" in td:
+            if nome != "--help" and "./prumo" in td.replace(LINHA_DO_FIM, ""):
                 falhas_d.append(modo + " / " + nome)
             if nome.startswith("remover") and (not npx.search(ta) or "./prumo" in ta):
                 falhas_r.append(modo + " / " + nome)

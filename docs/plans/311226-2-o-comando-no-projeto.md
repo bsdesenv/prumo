@@ -368,7 +368,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - verifica: sh testar.sh pecas/scripts/frentes/frentes.test.sh
 - executor: mecanico
 
-### T-3804 — O instalador põe, atualiza e tira [pendente]
+### T-3804 — O instalador põe, atualiza e tira [concluida]
 - refs: AC-3801, AC-3802, AC-3803, AC-3806, AC-3808
 - depende: T-3800
 - escreve: maquina.json, instalador/atalho.py, instalador/borda/projeto.py, instalador/copias.py, instalador/remocao.py, instalador/git.py, instalador/ambiente/clonar.py, instalador/ambiente/troca.py, instalador/tela/fim.py, atualizar.py, tests/atalho.test.py, tests/instalar-fim.test.py, tests/instalar-saida.test.py, tests/instalar-auditoria.test.py, tests/gerar-demonstracoes.test.py, docs/site/index.html, docs/site/img/instalador.png, docs/DOCUMENTACAO.md
@@ -422,6 +422,15 @@ Etapa 2, em 31/12/2026: T-3800, pelo `mecanico`. `sh testar.sh` inteira num clon
 
 - As falhas do teste das telas eram do teste, e não do atalho: a instalação de prova não ficava pronta, sem as lacunas preenchidas e sem a escolha do `release`, e a mensagem para a equipe esperava; e a hora no nome do backup do `remover` entrava na comparação quando o segundo virava. Na primeira rodada as árvores também diferiam, só porque a pasta de memória do Claude leva o nome da pasta de cada lado; com o caminho trocado por nome, saíram iguais em todas as seguintes.
 - Cinco mutações, cada uma pega pelo caso dela: a `PRUMO_ATALHO` também no `remover`, o `case` do ensaio, o assistente com a variável, a mensagem para a equipe com `./prumo` e um arquivo gravado com o texto da tela.
+
+Etapa 3, em 31/12/2026: T-3804, pelo `pleno`. `sh testar.sh` inteira num clone, com 204 harnesses verdes em 703 s, saída 0; o shellcheck do CI, sem aviso novo; o `git diff` da AC-3808 saiu 0. `ci: sem run (89f30f2)`.
+
+- No `receber`, o atalho se confere depois que o ambiente chegou, ainda na vez dele, e só com a saída 0: em dia, nada se escreve. A conta é a do `atualizar`, tirada do `diagnostico.py` para os três usarem a mesma.
+- As duas linhas do exclude se decidem no fim do `atualizar`, do `clonar` e do `receber`, pelo `git check-ignore` do `spec/_fontes`: antes disso as linhas da spec ainda não existem. Elas só saem em par, porque um `/prumo` sozinho é da pessoa.
+- A primeira rodada da suíte reprovou o `tests/igualdade-escolhas.test.py`, que o plano não previa: o exclude dos nove casos em que o git ignora o `spec/_fontes` ganhou as duas linhas da D4. O gabarito foi regravado com o `--gravar`, e o diff dele são só essas linhas.
+- A linha do fim da instalação diz `./prumo --help` também a quem chamou pelo `npx`, como a tarefa manda, e o AC-3806 só abria exceção para a ajuda. O caso do `tests/atalho-telas.test.py` desconta essa linha exata, e nenhuma outra.
+- Quatro mutações, cada uma pega pelo caso dela: sem a linha `!/prumo/`, o nome ocupado sempre falso, o `receber` sem o atalho e a cópia editada trocada.
+- Menores, sem correção: um `instalar --etapa` sem as peças mostra a linha do `./prumo` antes de ele existir; o `ambiente clonar` direto, com o nome ocupado, pula o atalho sem dizer; um arquivo `prumo` da pessoa que ela não pode ler derruba a conta do nome ocupado.
 
 ## Conferência
 

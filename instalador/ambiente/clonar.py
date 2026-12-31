@@ -31,11 +31,12 @@ from instalador import respostas
 from instalador import ui
 from instalador.ambiente import do_codigo as G
 from instalador.ambiente.guardados import Guardados, imprimivel, livre
+from instalador.ambiente import no_projeto as NP
 from instalador.ambiente import pasta as A
 from instalador.ambiente import sobreposto as S
 from instalador.ambiente import varredura as V
 from instalador.ambiente.vez import vez
-from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
+from instalador.ambiente.contrato import ContratoAmbiente
 from instalador.ambiente.ponte import SHA_RE, Ponte
 from instalador.ambiente.varredura import endereco_colado, host_da_url
 from instalador.borda.fonte import ler_manifesto
@@ -65,15 +66,6 @@ class _Recusa(S.ErroSobreposto):
 def _limpo(texto):
     """O texto que veio do servidor, sem caracteres de controle e com limite, para imprimir."""
     return imprimivel(texto)[:200]
-
-
-def _env_limpo():
-    return {k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}
-
-
-def _git_do_projeto(projeto, *args):
-    return subprocess.run(["git", "-C", projeto, *args], env=_env_limpo(), capture_output=True, text=True,
-                          check=False)
 
 
 def ler_recebido(bruto):
@@ -167,12 +159,6 @@ def aplicar_lista(gitdir, projeto, nova):
               + (", com ganchos e configurações que o assistente roda." if "agente" in novos else "."))
 
 
-def no_git_do_codigo(projeto, caminhos):
-    """Os caminhos que o git do código ainda versiona nesta cópia."""
-    r = _git_do_projeto(projeto, "--literal-pathspecs", "ls-files", "-z", "--", *caminhos) if caminhos else None
-    return sorted(filter(None, r.stdout.split("\0"))) if r and not r.returncode else []
-
-
 def aplicar_no_projeto(real, destinos, trava, grupos, avisar):
     """O exclude e a trava do projeto, pelo planejar do instalador, com as respostas do kit.json recebido.
     Sem pergunta, e só estas duas etapas. O que o planejar deixa como pendência vira aviso."""
@@ -229,7 +215,7 @@ class _Clonagem:
     # ---------------------------------------------------------------- o que se confere antes de escrever
 
     def preparar(self):
-        r = _git_do_projeto(self.real, "rev-parse", "--show-toplevel")
+        r = NP.git_do_projeto(self.real, "rev-parse", "--show-toplevel")
         if r.returncode or os.path.realpath(r.stdout.strip()) != self.real:
             raise _Recusa(C.SAIDA_RECUSADO, f"{self.real} não é a raiz de um repositório git: rode o clonar na "
                           "raiz do projeto clonado da forja")
@@ -256,7 +242,7 @@ class _Clonagem:
         os.makedirs(C.BASE, exist_ok=True)
         self.guardar_o_antigo()
         self.criou_gitdir = True
-        r = subprocess.run(["git", "init", "--bare", "-q", self.gitdir], env=_env_limpo(), capture_output=True,
+        r = subprocess.run(["git", "init", "--bare", "-q", self.gitdir], env=NP.env_limpo(), capture_output=True,
                            text=True, check=False)
         self.exigir(r, "não deu para criar o repositório do ambiente")
         self.exigir(self.sob("symbolic-ref", "HEAD", REF_LOCAL), "não deu para pôr o ramo no repositório do ambiente")
@@ -274,7 +260,7 @@ class _Clonagem:
 
     def no_codigo(self, caminho):
         """O git do projeto tem o caminho (ou algo dentro dele) nos commits ou no índice."""
-        r = _git_do_projeto(self.real, "ls-files", "-z", "--", ":(literal)" + caminho)
+        r = NP.git_do_projeto(self.real, "ls-files", "-z", "--", ":(literal)" + caminho)
         return r.returncode == 0 and bool(r.stdout)
 
     def conferir_prumo_proprio(self):
@@ -288,7 +274,7 @@ class _Clonagem:
             igual = r.stdout == f.read()
         if r.returncode == 0 and not igual:
             raise _Recusa(C.SAIDA_RECUSADO, f"este projeto já tem o prumo instalado aqui. Rode `{P.NPX} remover`, "
-                          f'depois `{P.NPX} instalar`, e escolha "Usar o ambiente da equipe"')
+                          f'depois `{P.PACOTE} instalar`, e escolha "Usar o ambiente da equipe"')
 
     def trailer(self, chave):
         r = self.sob("log", "-1", REF_LOCAL, f"--format=%(trailers:key={chave},valueonly)")
@@ -310,7 +296,7 @@ class _Clonagem:
             return
         if not SHA_RE.fullmatch(head):
             self.avisar("a ponte do último commit do ambiente (Codigo-HEAD) não é um sha: ignorada")
-        elif _git_do_projeto(self.real, "cat-file", "-e", f"{head}^{{commit}}").returncode:
+        elif NP.git_do_projeto(self.real, "cat-file", "-e", f"{head}^{{commit}}").returncode:
             self.avisar(f"o commit {head[:12]} do código, que o ambiente registra, não existe aqui: "
                         "baixe o código (`git fetch`) para conferir")
 
@@ -594,7 +580,7 @@ class AmbienteClonar:
             return C.SAIDA_USO
         if os.path.isdir(url):  # um servidor local dado por caminho relativo vale de qualquer pasta
             url = os.path.realpath(url)
-        return _Clonagem(projeto, url, saida, erro, guardar).executar()
+        return NP.com_o_atalho(_Clonagem(projeto, url, saida, erro, guardar).executar(), projeto)
 
 
 clonar = AmbienteClonar.clonar

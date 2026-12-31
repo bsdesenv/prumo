@@ -6,6 +6,8 @@ cuida das pecas do manifesto. Quem aplica e o acoes.executar.
 """
 import os
 
+from instalador import atalho as atalho_mod
+
 
 RUNTIMES = ("claude", "opencode")
 
@@ -81,6 +83,8 @@ def planejar(ctx):
         if not _requer_vale(p, valor):
             continue
         destino = p["destino"]
+        if destino == atalho_mod.ATALHO and atalho_mod.ocupado(ctx["proj"]):
+            continue  # o nome é da pessoa: não se prevê nem se conta
         if destino.startswith("$MEM/"):  # a memoria do Claude Code fica fora do projeto
             destino = ctx["mem"] + "/" + destino[len("$MEM/"):]
         previstas.append(destino)

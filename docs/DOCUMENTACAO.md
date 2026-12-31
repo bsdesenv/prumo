@@ -2722,7 +2722,7 @@ mostra uma coisa só:
 Um fim de instalação com passos do dev, no pipe e sem cor:
 
 ```tela
-Instalado  247 arquivos, nada sobrescrito
+Instalado  248 arquivos, nada sobrescrito
 
 O agente termina lendo o seu projeto:
   escreve a spec/ e o CLAUDE.md             4 documentos
@@ -2769,6 +2769,8 @@ Para responder tudo com o padrão, rode de novo com --recomendado:
 
 Para ver num lugar só o que está pronto, o que anda e o que falta:
   npx @bsdesenv/prumo painel
+
+Os comandos do prumo aqui: ./prumo --help
 
 Abra o Claude Code nesta pasta e cole:
 continue a instalação do prumo
