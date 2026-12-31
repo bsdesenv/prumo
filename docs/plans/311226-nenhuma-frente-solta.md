@@ -160,12 +160,12 @@ Verificação:
 #### AC-3707 — O plano em execução não some calado
 
 - **Dado** um plano em execução
-- **Quando** uma edição estraga a linha do status, some com o bloco `plano` ou deixa uma cerca perdida que esvazia o bloco
+- **Quando** uma edição estraga a linha do status ou a palavra dele, some com o bloco `plano` ou deixa uma cerca perdida que esvazia o bloco
 - **Então** o portão recusa e diz o que falta
 - **E** apagar o plano passa
 
 Verificação:
-1. `grep -qF -e 'status-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-sem-tarefa-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
+1. `grep -qF -e 'status-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'status-desconhecido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-perdido-recusa' pecas/scripts/frentes/planos.test.sh && grep -qF -e 'bloco-sem-tarefa-recusa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 2. `grep -qF -e 'apagar-plano-passa' pecas/scripts/frentes/planos.test.sh && sh testar.sh pecas/scripts/frentes/planos.test.sh`
 
 ### US-3702 — Uma pessoa sai e o trabalho segue
@@ -288,7 +288,8 @@ Verificação:
   - `proposto`: o cabeçalho diz `proposto` ou `pronta`;
   - `execucao`: o cabeçalho diz `aprovado` ou `em-implementacao`, e há tarefa aberta ou tarefa nenhuma que se leia (sem o bloco `plano`, ou com ele esvaziado por uma cerca perdida);
   - `concluido`: o cabeçalho diz que fechou, ou todas as tarefas estão concluídas;
-  - `fora`: outro status; `sem`: nenhum status no cabeçalho.
+  - `fora`: um status que o prumo conhece e não conta (`arquivado`, `absorvido`, `substituido`, `pendente` ou `rascunho`); `sem`: nenhum status no cabeçalho, ou uma palavra que o prumo não conhece, como `aprovadp` ou `em execução`.
+  As palavras moram numa função só, `familia`, no trecho comum dos dois awk do validador. O painel conhece as mesmas, e o `tests/painel-produto.test.py` confere palavra por palavra.
   A função `situacao_de` serve ao modo e ao `conferir_alvo`, que hoje extrai a situação na mão; no arquivo sem bloco, de que o registro não diz nada, ela lê o cabeçalho pela `status_do_cabecalho`, que já existe.
 - **`PRUMO_RAIZ`**, variável de ambiente: preenchida, é a raiz do projeto para o `raiz_do_plano`, no lugar da busca pelas pastas de cima. Existe para conferir uma cópia do plano fora do projeto.
 
@@ -317,7 +318,7 @@ com: <nome de quem está com ela>
 
 | antes | depois | o que faz |
 |---|---|---|
-| execução | sem | recusa: `o plano <caminho> estava em execução, e o status sumiu do cabeçalho.` |
+| execução | sem | recusa: `o plano <caminho> estava em execução, e o cabeçalho não diz mais um status que o prumo conhece: aprovado, em-implementacao, proposto, concluido ou arquivado.` |
 | qualquer | execução | confere; é o validador quem diz que falta o bloco ou as tarefas |
 | execução | proposto | confere |
 | o resto | o resto | passa |
@@ -376,7 +377,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 ### T-3700 — O validador segura o dono, marca o erro e diz a situação [concluida]
 - refs: AC-3700
 - depende: -
-- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/frentes/faixa.sh
+- escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/frentes/faixa.sh, tests/painel-produto.test.py
 - possui: ContratoValidador
 - le: -
 - contexto: leia antes "Para quem executa", D1 e C1. No segundo passo em sh, a função `conjunto()` guarda os campos da linha `plano` (`nome`, `sit`, `val`, `depois`, `comp`, `propria`) e hoje ignora o 5º, o `devs`: guarde-o. O modo `donos` fica no `END` dela, e `espera()` e `aberta()` já existem. A linha `plano` sai no trecho `if (dados == 2)` do primeiro awk, onde `ciclo` já está calculado. O `conferir_alvo` extrai a situação com um awk: vira a função `situacao_de`, que o modo `--situacao` também usa; o `case` dos modos fica no fim do arquivo, e o cabeçalho lista os modos. `raiz_do_plano()` ganha a primeira linha do `PRUMO_RAIZ`. Os casos novos moram junto dos `plano-invalido-donos` e `donos-reprova-sozinho-avisa`, com o `ab_igual`; esses dois casos têm planos de um dev e continuam como estão. A quinta coluna sai no `print` do `END`, só nas linhas do plano que ficou com erro. Some os casos `situacao-diz-uma-palavra` (os cinco valores, com o plano aprovado sem bloco e o sem tarefa como `execucao`) e `prumo-raiz-vale` (o plano copiado para uma pasta fora do projeto, com `PRUMO_RAIZ`, dá a mesma saída que no lugar). No `faixa.sh`, só a condição do `não conferi`: ela passa a olhar o `$TMP/donos.bruto`, e barra quando o plano desta frente não aparece ou aparece com a quinta coluna. Sem isso, o caso `d6 com um erro de digitação` do `tests/frentes-aparte-ataques.test.py` fica vermelho; esse teste não muda. O resto do `faixa.sh` é da T-3704
@@ -520,6 +521,12 @@ Aceitos: do desenho, o `faixa` que compara desde a base comum, o plano velho esq
 Rebatidos: do desenho, barrar quem apaga ou renomeia um plano em execução: é ato explícito, e aparece no diff.
 Ao dono: o que o fechamento deixou, com a decisão da sessão pela regra dele de não criar artifício para caso extraordinário: o plano aprovado por script já sem o bloco passou a barrar (C1), e a cerca perdida no meio do bloco ficou como limite.
 Fechamento: juiz-medio · não fecha, com 0 BLOQUEIA e 2 CORRIGE, os do item de cima.
+- trava e segurança (T-3700, T-3703, T-3706) · juiz-forte, depois da T-3703 · 0 BLOQUEIA, 3 CORRIGE, 1 NOTA
+
+Em 31 cenários da trava, velha contra nova, nenhum ficou mais frouxo; passaram a barrar o ex-dono e o arquivo em duas frentes.
+Aceitos: as duas leituras novas do mapa que viaja só abrem arquivo comum, porque um link para um dispositivo prendia o commit e o painel (T-3706); e a palavra de status errada, que soltava o plano calado, com a emenda abaixo (T-3700). A nota, o nome de pessoa em outra codificação, vai com a T-3802 do 311226-2, que já grava o mesmo arquivo da trava.
+Limites que ficam: as leituras antigas do mapa (`assumir`, medidor e ambiente) seguem como eram; e um plano velho ainda `aprovado` e de bloco vazio conta como em execução, e com ele o repartido com erro deixa de ser o único da D1. O portão barra o erro na porta.
+Emenda de 31/12/2026, decidida pela sessão: a etapa 2 e o juiz acharam que uma palavra errada no status (`aprovadp`) dava `fora`, passava pelo portão e tirava o plano da proteção, contra o AC-3707. A palavra que o prumo não conhece passou a valer `sem`, no validador, e o portão não mudou de regra. O repasse dos 584 commits com a função nova deu as mesmas 16 recusas.
 O falso bloqueio, que os dois juízes deixaram sem sonda: um protótipo do portão, com a regra final do C1, repassou os 584 commits do histórico que tocam plano e recusou 16, todos de aprovação ou emenda com erro. Nenhum que só marca tarefa.
 
 ## Aprovação

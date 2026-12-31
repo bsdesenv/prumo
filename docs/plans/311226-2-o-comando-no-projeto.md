@@ -350,8 +350,8 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: pecas/claude/hooks/prumo_frente/regra.py, pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - possui: -
 - le: -
-- contexto: leia antes "Para quem executa" e D8. O trecho que compara o nome do programa com `SCRIPTS_DA_FRENTE` ganha o atalho: programa de nome `prumo` com o primeiro argumento `frentes` vale como `frentes.sh` com o resto, também dentro de `sh ./prumo ...` e com caminho antes do nome. O `prumo` com outro primeiro argumento passa
-- prova: num subagente, `./prumo frentes assumir x.1`, `sh ./prumo frentes frente x 1` e `cd sub && ../prumo frentes assumir x.1` barram; `./prumo frentes comunicados` e `./prumo painel` passam; os três primeiros passavam no `regra.py` de antes
+- contexto: leia antes "Para quem executa" e D8. O trecho que compara o nome do programa com `SCRIPTS_DA_FRENTE` ganha o atalho: programa de nome `prumo` com o primeiro argumento `frentes` vale como `frentes.sh` com o resto, também dentro de `sh ./prumo ...` e com caminho antes do nome. O `prumo` com outro primeiro argumento passa. Na mesma gravação, dois restos do juiz do 311226: `rodar_sh` lê a saída com `encoding="utf-8", errors="replace"`, como a leitura dos comunicados já faz, e as duas leituras de linha da saída (`donos` e `frente_da_sessao`) separam só por `\n`, não por `splitlines()`. O gancho desta pasta roda este arquivo: prove a versão inteira numa cópia do kit e grave aqui de uma vez, nunca em partes
+- prova: num subagente, `./prumo frentes assumir x.1`, `sh ./prumo frentes frente x 1` e `cd sub && ../prumo frentes assumir x.1` barram; `./prumo frentes comunicados` e `./prumo painel` passam; os três primeiros passavam no `regra.py` de antes. Com `dev_1` em Latin-1, o ex-dono lê com quem a frente está, e não que a trava falhou; um nome com U+2028 seguido de `perdida:` não vira outra linha
 - verifica: sh testar.sh pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
 
