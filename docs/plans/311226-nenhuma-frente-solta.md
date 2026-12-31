@@ -41,10 +41,15 @@ O que já funciona e não muda: quem termina a sua frente roda `assumir <frente>
 - O commit de merge não é conferido, porque traz o trabalho dos outros, e nenhum gancho chama o `faixa`: quem roda é o assistente, pelos prompts da frente. Um merge seguido de `git push` à mão passa por fora do portão, e um `git push` à mão no repositório do ambiente à parte também.
 - Quem edita o plano pode mudar o dono de um arquivo num plano que continua válido, e pode apagar ou renomear o plano: são atos explícitos, e aparecem no diff.
 - O primeiro commit e o primeiro envio não têm árvore de antes, e não são conferidos.
-- O plano com ciclo entre as tarefas, com o `devs:` ilegível ou sem o bloco sai dos donos no computador de quem o quebrou, até o conserto, e a linha `escreve:` que não se lê deixa só aquele arquivo sem dono. O portão não deixa nenhum deles chegar aos outros.
+- O portão só confere o plano que tem, ou tinha, o bloco `plano`, a mesma regra da `trava-aprovacao`. O plano datado que nunca teve o bloco conta o porquê, com o grafo na feature ou dispensado pela tarefa, e se aprova e se commita como sempre. Quem perde o bloco continua recusado.
+- A falha que o validador só mostra depois que a anterior sai conta como nova: é o segundo arquivo em choque entre as mesmas duas tarefas.
+- Renomear um plano em execução que já tinha erro pede o conserto, ou a volta do status para `proposto`: o nome novo não tem árvore de antes.
+- Plano com quebra de linha no nome do arquivo barra o commit que toca plano.
+- O commit que não toca plano não muda de tempo. O que toca leva cerca de 0,1 s a mais com 1 plano na pasta e 1,2 s a mais com 80.
+- O plano com ciclo entre as tarefas, com o `devs:` ilegível ou que perdeu o bloco sai dos donos no computador de quem o quebrou, até o conserto, e a linha `escreve:` que não se lê deixa só aquele arquivo sem dono. O portão não deixa nenhum deles chegar aos outros.
 - Quem perdeu a frente só fica sabendo depois de um `git fetch` ou de um `ambiente receber`; o `faixa` busca sozinho antes do envio.
 - Dois planos em execução na mesma pasta já reprovam hoje (um plano ativo por vez); nesse estado o erro continua tirando o dono, e trocar o status de um deles conta como erro novo.
-- Com dois planos em execução só neste computador, passar o ambiente à parte para dentro do projeto deixa o primeiro commit recusado até fechar um: um plano ativo por vez. A saída é concluir ou arquivar um dos dois.
+- Com dois planos em execução só neste computador, passar o ambiente à parte para dentro do projeto deixa o primeiro commit recusado até fechar um: um plano ativo por vez. A saída é concluir, arquivar ou voltar para `proposto` um dos dois.
 - Uma cerca perdida no meio do bloco, logo depois das tarefas concluídas e antes das abertas, faz o plano parecer fechado, e o portão o deixa passar. Aparece na hora: toda sessão daquele plano passa a ler `sem frente gravada`.
 
 ## Para quem executa

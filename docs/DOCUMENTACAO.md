@@ -883,17 +883,21 @@ Com a mensagem neutra o rodapé não é gravado.
 
 ### O plano com erro não sai do computador
 
-Você commita ou roda a `faixa`, e a tela recusa assim:
+Você aprova um plano que tem erro, commita ou roda a `faixa`, e a tela recusa assim:
 
 ```text
 o plano docs/plans/meu-plano.md traz erro novo, e plano em execução não sai assim:
 FALHA  meu-plano.md: <o erro>
-Conserte o plano e repita.
+Conserte o plano, ou volte o status dele para proposto, e repita.
 ```
 
-Leia as linhas `FALHA`, conserte o plano e repita. Para ver o erro inteiro, rode
-`sh spec/_fontes/verificar-plano.sh docs/plans/meu-plano.md`. Com o plano no ambiente à parte, a recusa aparece no
-envio, com `recusado:` na frente, e a ordem é consertar, salvar e enviar:
+Leia as linhas `FALHA` e escolha: conserte o plano, ou volte o `status:` dele para `proposto` e conserte com calma.
+As duas saídas valem para o plano que está entrando em execução: o que você acabou de aprovar, o arquivo novo, o
+renomeado e o que veio de outro lugar. O plano que já estava em execução só tem a primeira, e a última linha dele é
+`Conserte o plano e repita.`
+
+Para ver o erro inteiro, rode `sh spec/_fontes/verificar-plano.sh docs/plans/meu-plano.md`. Com o plano no ambiente à
+parte, a recusa aparece no envio, com `recusado:` na frente, e a ordem é acertar o plano, salvar e enviar:
 
 ```sh
 npx @bsdesenv/prumo ambiente salvar
@@ -902,6 +906,11 @@ npx @bsdesenv/prumo ambiente enviar
 
 A conferência é feita no commit, na `faixa` (antes de enviar o código) e no `ambiente enviar`. O `ambiente salvar`
 não recusa: ele fica só no seu computador, e recusar ali faria perder trabalho.
+
+**Que plano é conferido.** Só o que tem a lista de tarefas (o bloco `plano`), ou que tinha e perdeu: quem perde o
+bloco é recusado. O plano com data que nunca teve o bloco conta o porquê, e as tarefas dele moram na feature
+(`spec/features/`) ou nem foram precisas. Esse você aprova e commita como sempre. É a mesma regra da
+`trava-aprovacao`, que confere a aprovação feita pelo assistente.
 
 Só o erro novo barra. O que o plano em execução já tinha passa, e o conserto de uma parte também. Vale também com
 um dev só. São erros novos, por exemplo:
@@ -923,7 +932,11 @@ Apagar o plano passa. As palavras são:
 | fora da conta | `arquivado`, `absorvido`, `substituído`, `pendente`, `rascunho` |
 
 Palavra escrita errada (`aprovadp`, `em execução`) vale como sem status. O plano antigo que ficou `aprovado` com
-tarefa aberta, com o bloco de tarefas vazio ou sem o bloco conta como em execução: conclua ou arquive.
+tarefa aberta, com o bloco de tarefas vazio ou sem o bloco conta como em execução para os outros da mesma pasta, que
+só aceita um por vez: conclua ou arquive.
+
+**Quanto demora.** O commit que não toca plano leva o mesmo tempo de antes. O que toca leva cerca de 0,1 s a mais com
+1 plano na pasta, e 1,2 s a mais com 80.
 
 **Para quem quer rodar à mão.** `sh spec/_fontes/frentes.sh planos <antes> <depois>` compara dois commits ou duas
 árvores do git do projeto; com `--ambiente`, do repositório do ambiente. Sai 0 quando passa, 1 com a recusa e 2 no
@@ -943,11 +956,16 @@ cada plano (`verificar-plano.sh --situacao <plano>`) e confere uma cópia dele n
   repositório do ambiente também.
 - O primeiro commit e o primeiro envio não têm com que comparar, e não são conferidos.
 - Com dois planos em execução só neste computador, passar o ambiente para dentro do projeto faz o primeiro commit
-  ser recusado até você concluir ou arquivar um dos dois.
+  ser recusado até você concluir, arquivar ou voltar para `proposto` um dos dois.
 - Quem edita o plano pode mudar o dono de um arquivo num plano que continua válido, e pode apagar ou renomear o
   plano. Tudo aparece no diff.
-- O plano com ciclo entre as tarefas, com `devs:` que não se lê ou sem o bloco deixa de ter donos no computador de
-  quem o quebrou, até o conserto. A linha `escreve:` que não se lê deixa só aquele arquivo sem dono. A conferência
+- Renomear um plano em execução que já tinha erro pede o conserto, ou a volta para `proposto`: com o nome novo, ele
+  conta como plano que está entrando, e o erro antigo vale como novo.
+- Às vezes um erro antigo só aparece depois que você conserta outro, e conta como novo. É o caso de duas tarefas que
+  escrevem os mesmos dois arquivos: o validador mostra um arquivo por vez. Conserte os dois juntos.
+- Plano com quebra de linha no nome do arquivo barra todo commit que toca plano. Troque o nome do arquivo.
+- O plano com ciclo entre as tarefas, com `devs:` que não se lê ou que perdeu o bloco deixa de ter donos no
+  computador de quem o quebrou, até o conserto. A linha `escreve:` que não se lê deixa só aquele arquivo sem dono. A conferência
   não deixa nenhum desses erros chegar aos outros.
 - Com dois planos em execução na mesma pasta, o plano com erro não segura os arquivos, e trocar o status de um
   deles conta como erro novo.
