@@ -54,10 +54,14 @@ fi
 
 ler_donos
 frente_da_sessao
-# O plano desta frente que o servidor não tem, ou que o validador deixa fora dos donos, não diz de quem é cada arquivo:
-# calar seria dizer que conferiu. O nome sai da coluna da frente: a do plano diz `compartilhado` no arquivo dos dois.
+# O plano desta frente que o servidor não tem, ou que o validador deixa fora dos donos ou com erro (a quinta coluna),
+# não diz de quem é cada arquivo: calar seria dizer que conferiu. Lê o donos.bruto, como o validador o imprimiu; o nome
+# sai da coluna da frente (a do plano diz `compartilhado` no arquivo dos dois).
 if [ -d "$TMP/servidor" ] && [ -n "$ATUAL" ] &&
-  ! cut -f 4 "$TMP/donos" | sed 's/\.[0-9]*$//' | grep -qxF -- "${ATUAL%.*}"; then
+  ! awk -F '\t' -v p="${ATUAL%.*}" '
+    { f = $4; sub(/\.[0-9]*$/, "", f) }
+    f == p { if ($5 == "erro") ruim = 1; else bom = 1 }
+    END { exit (bom && !ruim ? 0 : 1) }' "$TMP/donos.bruto"; then
   echo "faixa: não conferi: o plano ${ATUAL%.*}, como está no servidor do ambiente, não diz de quem é cada arquivo: falta lá, está quebrado ou briga com outro plano aberto. Rode npx @bsdesenv/prumo ambiente receber; sh spec/_fontes/verificar-plano.sh --donos diz a causa. Acerte o plano, salve, envie e repita a faixa." >&2
   exit 1
 fi

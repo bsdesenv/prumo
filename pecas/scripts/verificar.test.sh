@@ -817,6 +817,82 @@ AVISO  a.md: ids repetidos com o plano concluido c: T-001"
   ab_igual donos-reprova-sozinho-avisa "$(printf 'src/a.ts\ta\tT-001\ta')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
   ab_fim
 
+  # ab_tarefa_dep <id> <status> <escreve> <frente> <depende>: a tarefa de ab_tarefa, com `depende:` dado.
+  ab_tarefa_dep() {
+    printf '### %s — Tarefa %s [%s]\n- refs: AC-001\n- depende: %s\n- escreve: %s\n- possui: -\n- le: -\n- contexto: -\n- prova: ok\n- verifica: sh teste.sh\n- executor: mecanico\n- frente: %s\n\n' "$1" "$1" "$2" "$5" "$3" "$4"
+  }
+  # repartido-com-erro-segue-dono (AC-3700, D1): o plano repartido com erro, unico em execucao, segue dono. Os donos
+  # sao os do plano sem o erro, com a quinta coluna `erro`, e a causa vai ao stderr: reprova sozinho (depende de
+  # tarefa que nao existe), e reprova na conferencia conjunta (depois: de um plano proposto que ja comecou).
+  ab_novo
+  ab_plano a em-implementacao "devs: 2" "$(ab_tarefa_dep T-001 pendente src/a.ts 1 T-999; ab_tarefa T-101 pendente src/b.ts 2)"
+  ab_igual repartido-com-erro-segue-dono "$(printf 'src/a.ts\ta\tT-001\ta.1\terro\nsrc/b.ts\ta\tT-101\ta.2\terro')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_igual repartido-com-erro-segue-dono "com erro, e segue dono: o plano a reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_fim
+  ab_novo
+  ab_plano a em-implementacao "devs: 2
+depois: b" "$(ab_tarefa T-001 em-andamento src/a.ts 1; ab_tarefa T-101 pendente src/b.ts 2)"
+  ab_plano b proposto "" "$(ab_tarefa T-201 pendente src/c.ts)"
+  ab_igual repartido-com-erro-segue-dono "$(printf 'src/a.ts\ta\tT-001\ta.1\terro\nsrc/b.ts\ta\tT-101\ta.2\terro')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_igual repartido-com-erro-segue-dono "com erro, e segue dono: o plano a reprova na conferencia conjunta: depois: b esta aberto (proposto) e este plano ja comecou: so comeca depois que b concluir" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_fim
+  # repartido-com-outro-em-execucao-fora (AC-3700): com outro plano em execucao na pasta, o repartido com erro fica fora.
+  ab_novo
+  ab_plano a em-implementacao "devs: 2" "$(ab_tarefa_dep T-001 pendente src/a.ts 1 T-999; ab_tarefa T-101 pendente src/b.ts 2)"
+  ab_plano b em-implementacao "" "$(ab_tarefa T-201 pendente src/c.ts)"
+  ab_igual repartido-com-outro-em-execucao-fora "src/c.ts	b	T-201	b" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_igual repartido-com-outro-em-execucao-fora "fora do --donos: o plano a reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_fim
+  # repartido-com-ciclo-fora (AC-3700): o repartido com ciclo entre as tarefas fica fora, mesmo sozinho em execucao.
+  ab_novo
+  ab_plano a em-implementacao "devs: 2" "$(ab_tarefa_dep T-001 pendente src/a.ts 1 T-101; ab_tarefa_dep T-101 pendente src/b.ts 2 T-001)"
+  ab_igual repartido-com-ciclo-fora "" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_igual repartido-com-ciclo-fora "fora do --donos: o plano a reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_fim
+  # devs-1-com-erro-fora-sozinho (D1): o plano de um dev so, com erro e unico em execucao, fica fora do --donos.
+  ab_novo
+  ab_plano a em-implementacao "" "$(ab_tarefa_dep T-001 pendente src/a.ts 1 T-999)"
+  ab_igual devs-1-com-erro-fora-sozinho "" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_igual devs-1-com-erro-fora-sozinho "fora do --donos: o plano a reprova sozinho; rode o verificar-plano.sh nele para ver a causa" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>&1 >/dev/null)"
+  ab_fim
+  # repartido-tarefa-sem-frente (AC-3700): a tarefa sem frente de um plano repartido nao sai na lista; o plano segue dono.
+  ab_novo
+  ab_plano a em-implementacao "devs: 2" "$(ab_tarefa T-001 pendente src/a.ts 1; ab_tarefa T-101 pendente src/b.ts)"
+  ab_igual repartido-tarefa-sem-frente "$(printf 'src/a.ts\ta\tT-001\ta.1\terro')" "$(sh "$DIR"/verificar-plano.sh --donos "$ab_d/docs/plans" 2>/dev/null)"
+  ab_fim
+  # situacao-diz-uma-palavra (D1, C1): o --situacao sai com uma palavra por plano; uso errado sai 2.
+  ab_novo
+  ab_plano p1 proposto "" "$(ab_tarefa T-001 pendente src/p1.ts)"
+  ab_plano p2 aprovado "" "$(ab_tarefa T-101 pendente src/p2.ts)"
+  ab_plano p3 concluido "" "$(ab_tarefa T-201 concluida src/p3.ts)"
+  ab_plano p4 arquivado "" "$(ab_tarefa T-301 pendente src/p4.ts)"
+  ab_plano p5 - "" "$(ab_tarefa T-401 pendente src/p5.ts)"
+  ab_plano p6 aprovado "" ""
+  printf '# Feature: p7\n\n> status: aprovado\n' > "$ab_d/docs/plans/p7.md"
+  printf '# Feature: p8\n\n> status: concluido\n' > "$ab_d/docs/plans/p8.md"
+  ab_igual situacao-diz-uma-palavra proposto "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p1.md")"
+  ab_igual situacao-diz-uma-palavra execucao "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p2.md")"
+  ab_igual situacao-diz-uma-palavra concluido "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p3.md")"
+  ab_igual situacao-diz-uma-palavra fora "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p4.md")"
+  ab_igual situacao-diz-uma-palavra sem "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p5.md")"
+  ab_igual situacao-diz-uma-palavra execucao "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p6.md")"
+  ab_igual situacao-diz-uma-palavra execucao "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p7.md")"
+  ab_igual situacao-diz-uma-palavra concluido "$(sh "$DIR"/verificar-plano.sh --situacao "$ab_d/docs/plans/p8.md")"
+  ab_igual situacao-diz-uma-palavra 2 "$(sh "$DIR"/verificar-plano.sh --situacao >/dev/null 2>&1; echo $?)"
+  ab_fim
+  # prumo-raiz-vale (C1): o plano copiado para uma pasta fora do projeto, com PRUMO_RAIZ, sai igual ao do lugar. O
+  # arquivo `src/a.ts` traz a marca de gerado: a raiz e que o acha; sem ela o plano nao reprova.
+  ab_novo
+  mkdir -p "$ab_d/src"
+  printf '<!-- Gerado por x a partir de src/fonte.ts -->\nconteudo\n' > "$ab_d/src/a.ts"
+  ab_plano a em-implementacao "" "$(ab_tarefa T-001 pendente src/a.ts)"
+  ab_pr_fora=$(mktemp -d "${TMPDIR:-/tmp}/prumo-pr.XXXXXX")
+  mkdir -p "$ab_pr_fora/docs/plans"
+  cp "$ab_d/docs/plans/a.md" "$ab_pr_fora/docs/plans/a.md"
+  ab_igual prumo-raiz-vale "1" "$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" >/dev/null 2>&1; echo $?)"
+  ab_igual prumo-raiz-vale "$(sh "$DIR"/verificar-plano.sh "$ab_d/docs/plans/a.md" 2>&1)" "$(PRUMO_RAIZ="$ab_d" sh "$DIR"/verificar-plano.sh "$ab_pr_fora/docs/plans/a.md" 2>&1)"
+  rm -r "$ab_pr_fora"
+  ab_fim
   # donos-imprime e ids-imprime: o contrato do --donos (`<arquivo> <plano> <T-NNN> <frente>`, so tarefa
   # pendente ou em-andamento de plano em execucao, `compartilhado` no lugar do plano) e do --ids.
   ab_novo

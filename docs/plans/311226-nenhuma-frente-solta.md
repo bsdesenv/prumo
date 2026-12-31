@@ -373,7 +373,7 @@ devs: 1
 justificativa: quatro começos independentes (validador, registro, mapa e assumir); depois o portão é o gargalo, porque as três portas dependem dele, e a revisão absorve quatro por vez
 parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à sessão antes de qualquer outra tarefa
 
-### T-3700 — O validador segura o dono, marca o erro e diz a situação [pendente]
+### T-3700 — O validador segura o dono, marca o erro e diz a situação [concluida]
 - refs: AC-3700
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/frentes/faixa.sh
