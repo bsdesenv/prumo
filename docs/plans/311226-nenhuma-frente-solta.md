@@ -1,6 +1,6 @@
 # Nenhuma frente solta
 
-> 31/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 31/12/2026 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Fecha as brechas do trabalho de frentes cobradas pelo dono em 31/12/2026, com a regra dele: a frente é indivisível, e quem fica assume a de quem saiu, inteira, depois de terminar a sua.
 > Lema: um erro no plano não solta o arquivo de ninguém, e ninguém fica sem saber com quem está a frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
@@ -534,6 +534,11 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 T-3710, em 31/12/2026: `sh testar.sh` inteira, com 201 harnesses verdes em 352 s, saída 0; o `git diff` da AC-3715 saiu 0.
 
 T-3711, em 31/12/2026, pelo `mecanico`, com o diff conferido pela sessão: `sh testar.sh` inteira num clone, com 201 harnesses verdes, saída 0; o `git diff` da AC-3715 saiu 0. Sem a linha do `faixa.sh`, o caso novo falha com o plano à parte.
+
+Fecho, em 31/12/2026:
+
+- `ci: não enviado (c40bebb)`, de `frentes.sh ci --fechar`: o `desenv` está 25 commits à frente do `origin/desenv`, e o envio é do dono. A sessão fecha o plano assim porque o [311226-2](311226-2-o-comando-no-projeto.md) sai na mesma versão: o CI do Linux e o do macOS conferem o conjunto depois do envio e antes da tag.
+- `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 38421 chamadas, US$ 2583.46; delegação 72.9% (meta 50%); lote 71.6% de respostas com uma ferramenta (meta abaixo de 60%, violada).
 
 Nas etapas 1 e 4, a suíte falhou uma vez cada no `tests/instalar-equipe.test.py`, em casos diferentes. A causa não é do produto: um commit no kit no meio da suíte muda a versão que o `instalar` grava no projeto, e aí há mesmo o que enviar. Provado com um commit vazio entre duas rodadas do instalar; sem ele, 36 repetições verdes. Desde a etapa 4 a suíte inteira roda num clone próprio.
 
