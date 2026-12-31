@@ -1,5 +1,5 @@
-"""O que os testes das frentes no ambiente à parte dividem: a cena em que Ana e Beto repartem um plano, com o código
-num servidor local e o plano num repositório à parte, noutro. Sem rede.
+"""O que os testes das frentes no ambiente à parte dividem: a cena em que Ana e Beto (e, pedindo, Sandro) repartem um
+plano, com o código num servidor local e o plano num repositório à parte, noutro. Sem rede.
 
 Cada pessoa tem casa, git e TMPDIR próprios e um npx de mentira no PATH, que chama o ambiente.py do kit: o real nunca
 roda. O kit usado é uma cópia commitada do daqui: o instalar recusa kit com mudança sem commit, e quem muda uma peça
@@ -96,6 +96,30 @@ def plano():
     orientacao = "".join("### Frente %d\nobjetivo: a frente %d.\nda fundação: o contrato do pedido.\ncuidado: -\n\n" % (n, n)
                          for n in (1, 2))
     return texto.replace("## Comunicados", "## Orientação por frente\n\n" + orientacao + "## Comunicados")
+
+
+def plano_de_tres():
+    """O mesmo plano com três frentes. A 1 ganha uma segunda tarefa: quem sai no meio dela deixa uma feita e outra
+    aberta."""
+    mais = "".join("""
+### T-%03d — %s [pendente]
+- refs: AC-%03d
+- depende: T-001
+- escreve: %s
+- possui: -
+- le: ContratoPedido
+- contexto: -
+- prova: %s existe
+- verifica: npm test -- t-%03d
+- executor: mecanico
+- frente: %d
+""" % (t, nome, ac, arquivo, nome.lower(), t, frente)
+                   for t, nome, ac, arquivo, frente in ((4, "Listar", 2, "src/pedidos/listar.ts", 1),
+                                                        (5, "Saldo", 3, "src/estoque/saldo.ts", 3)))
+    texto = plano().replace("devs: 2", "devs: 3").replace("- frente: 2\n```", "- frente: 2\n" + mais + "```")
+    orientacao = "### Frente 3\nobjetivo: a frente 3.\nda fundação: o contrato do pedido.\ncuidado: -\n\n"
+    texto = texto.replace("## Comunicados", orientacao + "## Comunicados")
+    return texto.replace("\n## Execução", "### Frente 3\n\n## Execução") + "\n### Frente 3\n"
 
 
 def de_um_dev(plano):
@@ -206,35 +230,48 @@ class Pessoa:
 
 class Cena:
     """Ana com o código no servidor e o ambiente à parte instalado, o plano escrito e enviado sem os textos das
-    frentes; Beto com o código e o ambiente clonados. Os dois com a trava do commit ligada."""
+    frentes; Beto com o código e o ambiente clonados. Os dois com a trava do commit ligada. Com `tres`, o plano tem
+    três frentes e há o Sandro, como o Beto."""
 
-    def __init__(self, tmp):
+    def __init__(self, tmp, tres=False):
         self.kit = _copiar_kit(os.path.join(tmp, "kit"))
         self.raiz = os.path.join(tmp, "cena")
         self.codigo, self.ambiente = os.path.join(self.raiz, "codigo.git"), os.path.join(self.raiz, "ambiente.git")
         self.ana, self.beto = Pessoa(self, "Ana"), Pessoa(self, "Beto")
+        self.devs, self.texto, self.arquivos = (self.ana, self.beto), plano(), ARQUIVOS
+        if tres:
+            self.sandro = Pessoa(self, "Sandro")
+            self.devs, self.texto = self.devs + (self.sandro,), plano_de_tres()
+            self.arquivos = ARQUIVOS + ("src/pedidos/listar.ts", "src/estoque/saldo.ts")
         self._montar()
 
-    def _montar(self):
-        ana, beto = self.ana, self.beto
-        for alvo, ramo in ((self.codigo, "desenv"), (self.ambiente, "main")):
-            exigir(ana.rodar("git", "init", "-q", "--bare", "-b", ramo, alvo, pasta=self.raiz), "criar " + alvo)
+    def _instalar(self, onde):
+        """O código no servidor e na pasta da Ana, o kit instalado nela e o plano escrito. `onde`: o atalho do
+        `--ambiente`."""
+        ana = self.ana
+        exigir(ana.rodar("git", "init", "-q", "--bare", "-b", "desenv", self.codigo, pasta=self.raiz), "criar o código")
         os.makedirs(ana.raiz)
-        for rel in ARQUIVOS:
+        for rel in self.arquivos:
             gravar(ana.raiz, rel, "// começo\n")
         for a in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "código"), ("remote", "add", "origin", self.codigo),
                   ("push", "-q", "origin", "desenv")):
             exigir(ana.rodar("git", *a), "git " + a[0])
         exigir(ana.rodar(sys.executable, os.path.join(self.kit, "instalar.py"), "--projeto", ana.raiz, "--runtimes",
-                         "claude,opencode", "--ambiente", "aparte", "--sem-perguntas"), "instalar")
+                         "claude,opencode", "--ambiente", onde, "--sem-perguntas"), "instalar")
         gravar(ana.raiz, "spec/convencoes.md", "# Convenções\n\nintegracao: desenv\n")
-        gravar(ana.raiz, PLANO, plano())
+        gravar(ana.raiz, PLANO, self.texto)
+
+    def _montar(self):
+        ana = self.ana
+        exigir(ana.rodar("git", "init", "-q", "--bare", "-b", "main", self.ambiente, pasta=self.raiz), "criar ambiente")
+        self._instalar("aparte")
         exigir(I.responder_sim(ana.env, ana.raiz, sys.executable, os.path.join(self.kit, "ambiente.py"), "remoto",
                                self.ambiente), "ambiente remoto")
         ana.salvar_e_enviar()
-        exigir(beto.rodar("git", "clone", "-q", self.codigo, beto.raiz, pasta=self.raiz), "clonar o código")
-        exigir(beto.amb("clonar", self.ambiente), "ambiente clonar")
-        for quem in (ana, beto):
+        for quem in self.devs[1:]:
+            exigir(quem.rodar("git", "clone", "-q", self.codigo, quem.raiz, pasta=self.raiz), "clonar o código")
+            exigir(quem.amb("clonar", self.ambiente), "ambiente clonar")
+        for quem in self.devs:
             quem.git("config", "core.hooksPath", "spec/_fontes/hooks")
 
     def publicar(self):

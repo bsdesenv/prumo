@@ -465,7 +465,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/scripts/frentes/assumir.test.sh pecas/scripts/frentes/prompts.test.sh
 - executor: mecanico
 
-### T-3708 — Três pessoas, uma sai e volta [pendente]
+### T-3708 — Três pessoas, uma sai e volta [concluida]
 - refs: AC-3708, AC-3709
 - depende: T-3703, T-3704, T-3705, T-3707
 - escreve: tests/frentes-saida.test.py, tests/frentes-aparte/apoio.py
