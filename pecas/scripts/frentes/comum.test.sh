@@ -66,6 +66,44 @@ com_conteudo com-barra 'integracao: release/1.0\n' release/1.0
 r=$(sh -c '. "$1"; RAIZ=/a/b; rel /a/b/c/d; printf "|"; rel /a/bc/d; printf "|"; rel /a/b' sh "$COMUM")
 confere rel-sob-a-raiz-e-fora "c/d|/a/bc/d|/a/b" "$r"
 
+# ---- do_projeto e copiar_planos ----
+(
+  export HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+  mkdir -p "$HOME" "$T/repo/docs/plans/sub"
+  cd "$T/repo" || exit 1
+  git init -q .
+  echo um > docs/plans/um.md
+  echo acento > "docs/plans/plano de férias.md"
+  echo fundo > docs/plans/sub/fundo.md
+  echo nota > docs/plans/nota.txt
+  git add -A
+)
+# copiar <função do git> <árvore> <destino>: roda o copiar_planos num sh novo, com a raiz no repositório.
+copiar() {
+  HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null sh -c '
+    . "$1"; RAIZ=$2
+    falso() {
+      case $1 in
+        ls-tree) printf "docs/plans/../fora.md\0docs/plans/some.md\0" ;;
+        show) case $2 in *some.md) return 1 ;; *) echo x ;; esac ;;
+      esac
+    }
+    copiar_planos "$3" "$4" docs/plans "$5"' sh "$COMUM" "$T/repo" "$1" "$2" "$3"
+}
+ARV=$(HOME="$T/home" GIT_CONFIG_GLOBAL=/dev/null git -C "$T/repo" write-tree)
+echo mudado > "$T/repo/docs/plans/um.md"
+mkdir -p "$T/copia/docs/plans"
+echo velho > "$T/copia/docs/plans/velho.md"
+copiar do_projeto "$ARV" "$T/copia"
+confere copiar-planos-sai 0 "$?"
+confere copiar-planos-so-o-primeiro-nivel "plano de férias.md|um.md|" "$(cd "$T/copia/docs/plans" && LC_ALL=C ls | tr '\n' '|')"
+confere copiar-planos-da-arvore-e-nao-da-pasta um "$(cat "$T/copia/docs/plans/um.md" 2> /dev/null)"
+copiar do_projeto nao-existe "$T/sem-lista" 2> /dev/null
+confere copiar-planos-sem-lista 1 "$?"
+copiar falso qualquer "$T/falso/copia"
+confere copiar-planos-arquivo-que-nao-se-leu 2 "$?"
+confere copiar-planos-nome-com-barra-recusado "" "$(find "$T/falso" -name '*.md')"
+
 # ---- carregar não muda o ambiente ----
 amb=$(sh -c '
   RAIZ=/x; INTEG=abc; TMP=/t; AQUI=/q; v=vv; p=pp; sub=ss
@@ -82,7 +120,7 @@ fora=$(awk '/^[a-z_]+\(\) \{$/ { dentro = 1; next } dentro && /^}$/ { dentro = 0
 confere comum-so-define-funcoes "" "$fora"
 
 # ---- cada módulo carrega a biblioteca e não guarda cópia da regra ----
-for m in assumir comunicados prompts readme registro indice; do
+for m in assumir comunicados prompts readme registro indice planos; do
   grep -q '^\. "\$AQUI/comum.sh"$' "$DIR/$m.sh" && ok || falha "usa-comum-$m" "não carrega o comum.sh"
   if grep -q '\^integracao:' "$DIR/$m.sh"; then falha "sem-copia-$m" "ainda lê a linha integracao: por conta própria"; else ok; fi
 done
@@ -92,7 +130,7 @@ done
 
 # ---- sem o comum.sh ao lado: sai 2, com a ordem de atualizar ----
 mkdir -p "$T/sem-comum"
-for m in assumir comunicados prompts readme registro indice; do
+for m in assumir comunicados prompts readme registro indice planos; do
   cp "$DIR/$m.sh" "$T/sem-comum/$m.sh"
   saida=$(cd "$T" && sh "$T/sem-comum/$m.sh" x 2>&1)
   confere "sem-comum-$m" 2 "$?"

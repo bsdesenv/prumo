@@ -15,6 +15,7 @@ uso: frentes.sh <subcomando> [argumentos]
   comunicados                                 imprime os casos novos endereçados a esta frente
   ci [--esperar | --fechar]                   linha do CI do commit
   faixa                                       arquivos do que vai ao push que são de outra frente
+  planos [--ambiente] <antes> <depois>        confere os planos que mudaram: erro novo em execução não sai
   pode-sair                                   o portão do lançamento
   prompts [--conferir] <plano>; prompt <alvo>
   assumir <alvo> [--nome <nome>] [--de <nome atual>]

@@ -1,8 +1,8 @@
 #!/bin/sh
 # As regras que mais de um módulo do frentes.sh usa, numa fonte só. É biblioteca: quem a carrega (`.`)
 # recebe as funções e nada mais. O arquivo só define funções: não muda o ambiente, não arma trap, não
-# grava variável de quem o carrega (o `rel`, o `plano_a_parte` e o `amb` leem $RAIZ), e por isso pode ser lido de
-# qualquer módulo, sem a guarda que o indice.sh pede. Ele vai ao projeto junto com a pasta frentes/ (uma entrada só
+# grava variável de quem o carrega (o `rel`, o `plano_a_parte`, o `do_projeto` e o `amb` leem $RAIZ), e por isso pode
+# ser lido de qualquer módulo, sem a guarda que o indice.sh pede. Ele vai ao projeto junto com a pasta frentes/ (uma entrada só
 # no maquina.json).
 #
 #   integracao_de <raiz>   imprime a branch de integração: a linha `integracao:` do
@@ -15,12 +15,16 @@
 #   por_salvar <caminho>...   o ambiente à parte tem mudança por salvar nesses caminhos, que o git do código
 #                          não vê. Arquivo que o ambiente nunca salvou não conta.
 #   do_ambiente <args>...  o git no repositório do ambiente à parte, na raiz do projeto.
+#   do_projeto <args>...   o git do projeto, na raiz; o par do do_ambiente.
 #   sem_git_do_projeto     tira do shell as variáveis que o git do código deixa num gancho.
 #   link_no_caminho <caminho> [<raiz>]   imprime o trecho do caminho (a partir da raiz, $RAIZ sem ela) que é link: o
 #                          arquivo ou uma pasta acima dele; 1 sem link. Por um link nada se apaga nem se grava.
 #   ref_servidor           o commit do main do servidor do ambiente como o computador o conhece (o `receber` o
 #                          atualiza, mesmo quando a pasta não pode receber); 1 sem ele.
 #   plano_servidor <caminho> [<commit>]   o plano como o servidor o tem; sem a ref, o da pasta. 1 sem o plano.
+#   copiar_planos <do_projeto|do_ambiente> <árvore> <pasta de planos> <destino>
+#                          grava em <destino>/<pasta de planos>/ os .md do primeiro nível, como a árvore os tem.
+#                          1 sem a lista; 2 quando o git não mostra algum deles, que fica de fora.
 #   planos_servidor <pasta> <commit>   copia para <pasta> os .md de docs/plans e spec/features que moram no
 #                          ambiente à parte, como o commit os tem; o que o git não mostra fica de fora. 1 sem a lista.
 #   amb <subcomando> [...]  o `prumo ambiente`, na raiz do projeto, na versão do kit instalado ou na que estas
@@ -104,16 +108,32 @@ plano_servidor() {
 }
 
 # shellcheck disable=SC2154
+do_projeto() {
+  git -C "$RAIZ" "$@"
+}
+
+copiar_planos() {
+  mkdir -p "$4/$3" && rm -f "$4/$3"/*.md &&
+    "$1" ls-tree -z --name-only "$2" -- "$3/" > "$4/lista.z" &&
+    tr '\0' '\n' < "$4/lista.z" > "$4/lista" || return 1
+  _c_falta=0
+  while IFS= read -r _c_p; do
+    # o git mostra o nome que o servidor tiver, até um com ../, que gravaria fora da pasta
+    case ${_c_p#"$3"/} in */*) continue ;; *.md) ;; *) continue ;; esac
+    "$1" show "$2:$_c_p" > "$4/$_c_p" 2> /dev/null < /dev/null || {
+      rm -f "$4/$_c_p"
+      _c_falta=2
+    }
+  done < "$4/lista"
+  return "$_c_falta"
+}
+
 planos_servidor() {
   for _c_d in docs/plans spec/features; do
     plano_a_parte "$_c_d/_.md" || continue
-    mkdir -p "$1/$_c_d" && rm -f "$1/$_c_d"/*.md &&
-      do_ambiente ls-tree --name-only "$2" -- "$_c_d/" > "$1/lista" || return 1
-    while IFS= read -r _c_p; do
-      # o git mostra o nome que o servidor tiver, até um com ../, que gravaria fora da pasta
-      case ${_c_p#"$_c_d"/} in */*) continue ;; *.md) ;; *) continue ;; esac
-      plano_servidor "$_c_p" "$2" > "$1/$_c_p" || rm -f "$1/$_c_p"
-    done < "$1/lista"
+    # o 2 é o arquivo que o git não mostra: fica de fora, e os outros seguem
+    copiar_planos do_ambiente "$2" "$_c_d" "$1"
+    [ $? -ne 1 ] || return 1
   done
 }
 

@@ -18,6 +18,7 @@ case "$sub" in
   pode-sair) mod=pode-sair.sh ;;
   indice) mod=indice.sh ;;
   faixa) mod=faixa.sh ;;
+  planos) mod=planos.sh ;;
   *) mod=uso.sh ;;
 esac
 

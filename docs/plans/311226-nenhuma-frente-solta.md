@@ -396,7 +396,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/scripts/frentes/registro.test.sh pecas/scripts/frentes/frentes.test.sh pecas/scripts/frentes/assumir.test.sh
 - executor: mecanico
 
-### T-3702 — O portão dos planos [pendente]
+### T-3702 — O portão dos planos [concluida]
 - refs: AC-3703, AC-3704, AC-3707
 - depende: T-3700
 - escreve: pecas/scripts/frentes/planos.sh, pecas/scripts/frentes/planos.test.sh, pecas/scripts/frentes/comum.sh, pecas/scripts/frentes/comum.test.sh, pecas/scripts/frentes.sh, pecas/scripts/frentes/uso.sh
