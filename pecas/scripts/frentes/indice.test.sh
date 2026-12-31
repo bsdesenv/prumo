@@ -659,7 +659,7 @@ plano_p Ana > "$R/docs/plans/$P.md"
 commitar "$R" "Ana assume"
 git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
 git -C "$R" fetch -q origin 2> /dev/null
-confere indice-ex-dono-barra "sem frente gravada" "$(frentes "$R" frente)"
+confere indice-ex-dono-barra "$(printf 'sem frente gravada\nperdida: %s\ncom: Ana' "$P.1")" "$(frentes "$R" frente)"
 staged "$R" src/pedidos/criar.ts
 saida=$(frentes "$R" indice)
 confere indice-ex-dono-barra 1 "$?"

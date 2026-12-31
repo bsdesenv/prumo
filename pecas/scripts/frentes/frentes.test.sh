@@ -511,6 +511,27 @@ vivo 1 concluida > "$R/docs/plans/051226-8-um-dev-so.md"
 saida=$(frentes "$R" comunicar todas "nenhum aberto")
 confere comunicar-nenhum-plano-aberto 1 "$?"
 
+# ---- o ex-dono: comunicados e comunicar dizem com quem a frente está, com uma frente aberta só (C2) ----
+R=$T/c-exdono
+novo_repo "$R" Caio
+vivo 2 pendente pendente pendente > "$R/docs/plans/$P.md"
+commitar "$R" "plano"
+origin_de "$R"
+frentes "$R" frente "$P" 1 > /dev/null
+vivo 2 concluida pendente concluida > "$R/docs/plans/$P.md"
+awk '{ print } /^devs: 2$/ { print "dev_1: Ana" }' "$R/docs/plans/$P.md" > "$R/docs/plans/$P.novo" && mv -f "$R/docs/plans/$P.novo" "$R/docs/plans/$P.md"
+commitar "$R" "Ana assume"
+git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
+git -C "$R" fetch -q origin 2> /dev/null
+saida=$(frentes "$R" comunicados)
+confere comunicados-ex-dono 1 "$?"
+confere comunicados-ex-dono "sem frente gravada: a frente $P.1 está com Ana" "$saida"
+antes=$(cat "$R/docs/plans/$P.md")
+saida=$(frentes "$R" comunicar todas "x")
+confere comunicar-ex-dono 1 "$?"
+confere comunicar-ex-dono "sem frente gravada: a frente $P.1 está com Ana" "$saida"
+confere comunicar-ex-dono "$antes" "$(cat "$R/docs/plans/$P.md")"
+
 # ---- um dev só não é exigido; a frente é o plano e a entrada fica direto sob ## Comunicados ----
 R=$T/c7
 P1=051226-8-um-dev-so

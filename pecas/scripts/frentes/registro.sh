@@ -2,9 +2,12 @@
 # Registro da frente da sessão (D4): grava e mostra a frente deste checkout.
 # Chamado pela casca frentes.sh, que passa o subcomando ("frente") como primeiro argumento.
 #
-#   frente <plano> [<n>] [--nome <nome>]   grava e imprime "frente <frente> (plano <plano>)", saída 0
+#   frente <plano> [<n>] [--nome <nome>]   grava e imprime "frente <frente> (plano <plano>)", saída 0; numa
+#                                          frente ocupada, imprime "frente <frente> está com <nome>" com a frase
+#                                          de assumir, e saída 1
 #   frente                                 mostra o registro que vale (plano, frente e dev), saída 0, ou
-#                                          "sem frente gravada" e saída 1
+#                                          "sem frente gravada" e saída 1; de ex-dono, mais as linhas
+#                                          "perdida: <frente>" e "com: <nome>", ainda saída 1
 #
 # O registro é o arquivo `prumo-frente` no caminho de `git rev-parse --git-path prumo-frente`:
 # por checkout e por worktree, fora da árvore e fora do git. Quatro chaves, uma por linha:
@@ -168,6 +171,9 @@ ler_registro() {
   return 0
 }
 
+# Frente perdida e quem está com ela, quando o registro lido é de ex-dono (C2); vazios nos outros motivos.
+EX_PERDIDA=""
+EX_COM=""
 # O registro lido vale (item 3 de ## Contratos)? 0 quando sim.
 registro_vale() {
   [ -f "$RAIZ/$R_PLANO" ] || return 1
@@ -195,6 +201,8 @@ registro_vale() {
   if [ -n "$rn" ] && [ "$rn" -ge 1 ]; then
     od=$(dono_em_origem "$R_PLANO" "$rn")
     if [ -n "$od" ] && [ "$od" != "$R_DEV" ]; then
+      EX_PERDIDA=$R_FRENTE
+      EX_COM=$od
       return 1
     fi
   fi
@@ -208,6 +216,9 @@ if [ "$np" -eq 0 ]; then
     exit 0
   fi
   echo "sem frente gravada"
+  if [ -n "$EX_COM" ]; then
+    printf 'perdida: %s\ncom: %s\n' "$EX_PERDIDA" "$EX_COM"
+  fi
   exit 1
 fi
 
@@ -254,7 +265,7 @@ fi
 if [ -n "$n" ] && [ "$n" -ge 1 ]; then
   od=$(dono_em_origem "$PLANO_REL" "$n")
   if [ -n "$od" ] && [ "$od" != "$nome" ]; then
-    echo "frente $FRENTE está com $od"
+    echo "frente $FRENTE está com $od. Se a frente inteira passou para você: frentes.sh assumir $FRENTE --de \"$od\"."
     exit 1
   fi
 fi

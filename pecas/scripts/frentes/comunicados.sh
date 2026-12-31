@@ -7,7 +7,8 @@
 #   comunicar --fechado <id> <texto>   grava "fechado" num caso que já existe
 #   comunicados                        mostra dos casos o que esta frente ainda não viu
 #
-# Saídas do comunicar: 1 sem frente gravada e sem a ref origin/<integracao> (então escreva
+# Saídas do comunicar: 1 sem frente gravada (de ex-dono, a frase `sem frente gravada: a frente <frente> está
+# com <nome>`, como o comunicados) e sem a ref origin/<integracao> (então escreva
 # `integracao:` no convencoes.md), 2 para destino que não é frente aberta nem `todas`, id que não
 # existe e uso errado. Nada é gravado em nenhum dos erros.
 #
@@ -153,8 +154,17 @@ fi
 # ---- a frente da sessão, pelo frentes.sh frente (item 3 de ## Contratos) ----
 R_PLANO=""
 R_FRENTE=""
+R_PERDIDA=""
+R_COM=""
 sessao_ler() {
-  saida=$(sh "$CASCA" frente 2> /dev/null) || return 1
+  R_PERDIDA=""
+  R_COM=""
+  # De ex-dono, o `frente` traz a frente perdida e quem está com ela (C2); nos outros motivos, nada.
+  saida=$(sh "$CASCA" frente 2> /dev/null) || {
+    R_PERDIDA=$(printf '%s\n' "$saida" | sed -n 's/^perdida:[ ]*//p' | head -1)
+    R_COM=$(printf '%s\n' "$saida" | sed -n 's/^com:[ ]*//p' | head -1)
+    return 1
+  }
   R_PLANO=$(printf '%s\n' "$saida" | sed -n 's/^plano:[ ]*//p' | head -1)
   R_FRENTE=$(printf '%s\n' "$saida" | sed -n 's/^frente:[ ]*//p' | head -1)
   [ -n "$R_PLANO" ] && [ -n "$R_FRENTE" ]
@@ -288,6 +298,10 @@ ler_casos() {
 # ---- comunicados: o que há de novo para esta frente ----
 if [ "$sub" = "comunicados" ]; then
   if ! sessao_ler; then
+    if [ -n "$R_COM" ]; then
+      echo "sem frente gravada: a frente $R_PERDIDA está com $R_COM"
+      exit 1
+    fi
     # Um dev só e um plano aberto: não há outra frente a quem ouvir, e a frente não é exigida (AC-912).
     listar_planos pasta
     contar_abertas
@@ -349,6 +363,10 @@ fi
 
 # ---- comunicar ----
 sessao_ler || {
+  if [ -n "$R_COM" ]; then
+    echo "sem frente gravada: a frente $R_PERDIDA está com $R_COM" >&2
+    exit 1
+  fi
   listar_planos pasta
   # Um dev só e exatamente um plano aberto: a frente é o plano, e não há registro a exigir.
   contar_abertas

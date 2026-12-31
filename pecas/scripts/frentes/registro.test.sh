@@ -269,11 +269,13 @@ git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
 git -C "$R" fetch -q origin
 saida=$(frentes "$R" frente)
 cod=$?
-confere registro-de-ex-dono "sem frente gravada" "$saida"
-confere registro-de-ex-dono 1 "$cod"
+confere ex-dono-diz-com-quem "sem frente gravada
+perdida: $P.1
+com: Ana" "$saida"
+confere ex-dono-diz-com-quem 1 "$cod"
 saida=$(frentes "$R" frente "$P" 1)
 cod=$?
-confere registro-de-ex-dono "frente $P.1 está com Ana" "$saida"
+confere registro-de-ex-dono "frente $P.1 está com Ana. Se a frente inteira passou para você: frentes.sh assumir $P.1 --de \"Ana\"." "$saida"
 confere registro-de-ex-dono 1 "$cod"
 # A outra frente, que não tem dono em origin, grava e vale.
 saida=$(frentes "$R" frente "$P" 2)
@@ -295,6 +297,16 @@ confere registro-de-ex-dono 0 "$?"
 frentes "$R" frente > /dev/null
 confere registro-de-ex-dono 0 "$?"
 
+# ---- sem registro nenhum: a primeira linha só, byte a byte como antes ----
+R=$T/r11
+novo_repo "$R" Caio
+plano_md 2 pendente pendente pendente > "$R/docs/plans/$P.md"
+commitar "$R" "plano"
+saida=$(frentes "$R" frente)
+cod=$?
+confere sem-registro-so-a-primeira "sem frente gravada" "$saida"
+confere sem-registro-so-a-primeira 1 "$cod"
+
 # ---- frente-com-nome: --nome grava e compara por esse nome ----
 R=$T/r7
 novo_repo "$R" Caio
@@ -303,7 +315,7 @@ commitar "$R" "plano com Ana"
 origin_de "$R"
 saida=$(frentes "$R" frente "$P" 1)
 cod=$?
-confere frente-com-nome "frente $P.1 está com Ana" "$saida"
+confere frente-com-nome "frente $P.1 está com Ana. Se a frente inteira passou para você: frentes.sh assumir $P.1 --de \"Ana\"." "$saida"
 confere frente-com-nome 1 "$cod"
 saida=$(frentes "$R" frente "$P" 1 --nome Ana)
 cod=$?
@@ -336,7 +348,7 @@ confere registro-de-ex-dono-main "frente $P.1 (plano $P)" "$saida"
 git -C "$R" push -q origin HEAD:refs/heads/main 2> /dev/null
 git -C "$R" fetch -q origin 2> /dev/null
 saida=$(frentes "$R" frente "$P" 1)
-confere registro-de-ex-dono-main "frente $P.1 está com Ana" "$saida"
+confere registro-de-ex-dono-main "frente $P.1 está com Ana. Se a frente inteira passou para você: frentes.sh assumir $P.1 --de \"Ana\"." "$saida"
 frentes "$R" frente > /dev/null
 confere registro-de-ex-dono-main 1 "$?"
 
@@ -357,7 +369,7 @@ for v in traco vazio outra sem; do
   git -C "$R" push -q origin HEAD:refs/heads/desenv 2> /dev/null
   git -C "$R" fetch -q origin 2> /dev/null
   saida=$(frentes "$R" frente "$P" 1)
-  confere "registro-de-ex-dono-neutra-$v" "frente $P.1 está com Ana" "$saida"
+  confere "registro-de-ex-dono-neutra-$v" "frente $P.1 está com Ana. Se a frente inteira passou para você: frentes.sh assumir $P.1 --de \"Ana\"." "$saida"
 done
 
 # ---- o vistos: sobrevive a regravar a mesma frente, e outra frente começa vazia ----

@@ -384,7 +384,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - verifica: sh testar.sh pecas/scripts/verificar.test.sh pecas/claude/hooks/prumo_frente/trava-frente.test.py pecas/scripts/frentes/indice.test.sh tests/frentes-aparte-ataques.test.py
 - executor: mecanico
 
-### T-3701 — O registro diz com quem a frente está [pendente]
+### T-3701 — O registro diz com quem a frente está [concluida]
 - refs: AC-3709
 - depende: -
 - escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, pecas/scripts/frentes/comunicados.sh, pecas/scripts/frentes/frentes.test.sh
