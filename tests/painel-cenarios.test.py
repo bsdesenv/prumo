@@ -220,7 +220,7 @@ def varias_frentes():
         p = m.projeto("loja")
         for devs, (ident, primeira) in planos.items():
             p.plano(ident, titulo="Plano de %d" % devs, devs=devs, tarefas=devs + 1, nomes=NOMES[:devs],
-                    primeira=primeira)
+                    primeira=primeira, de_antes=devs != 2)
         painel(p)
         roteiro(p, "281222-sete", "T-021", frente=0)
         frentes = painel(p, "frentes")
@@ -303,7 +303,7 @@ def de_um_para_dois():
                             "atualizar", "--escolhas")
         p.lugar = "junto"
         p.git("add", "-A")
-        p.guardar("chore: o ambiente passa a ir com o projeto")
+        p.guardar("chore: o ambiente passa a ir com o projeto", de_antes=True)
         p.enviar()
         painel(p)
         conferir(guarda, "planos no projeto" in pagina(p) and feito() == antes, (antes, feito()))

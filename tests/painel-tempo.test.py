@@ -109,7 +109,7 @@ def grande():
             p.escrever("docs/plans/2812%02d-p%02d.md" % (i % 28 + 1, i), banca.texto_do_plano(
                 "Plano %d" % i, tarefas=10, prontas=10 if i < 70 else 3, primeira=i * 10 + 1,
                 status="concluído" if i < 70 else "em-implementacao"))
-        p.guardar("docs(plans): os planos")
+        p.guardar("docs(plans): os planos", de_antes=True)
         painel = g.Painel(p)
 
         def redesenho():

@@ -1100,10 +1100,6 @@ def commitar(q, rel):
     A.exigir(q.rodar("git", "commit", "-q", "--no-verify", "-m", "feat: muda"), "commit")
 
 
-def de_um_dev(plano):
-    return re.sub(r"(?m)^- frente: \d\n", "", plano.replace("devs: 2", "devs: 1"))
-
-
 def faixa_le_o_servidor_sem_escrever_na_pasta(cena):
     ana, beto = cena.ana, cena.beto
     do_beto, da_ana = "src/relatorio/relatorio.ts", "src/pedidos/criar.ts"
@@ -1141,7 +1137,7 @@ def faixa_nao_se_cala_com_o_plano_quebrado_no_servidor(cena):
         A.exigir(ana.amb("receber"), "receber")
         commitar(ana, "src/relatorio/relatorio.ts")
         mudar()
-        beto.salvar_e_enviar()
+        beto.salvar_e_enviar_por_fora()
         c, o, e = ana.frentes("faixa")
         A.conferir("d6 %s: a faixa sai 1 (saída %s), e diz que não conferiu e o que fazer" % (rotulo, c),
                    c == 1 and "não conferi" in e and "ambiente receber" in e, o + e)
@@ -1159,13 +1155,13 @@ def faixa_nao_recusa_plano_bom(cena):
     A.gravar(beto.raiz, "docs/plans/%s.md" % outro, copia)
     A.gravar(beto.raiz, A.PLANO, plano.replace("Relatório [pendente]", "Relatório [concluida]")
              .replace("- escreve: src/pedidos/criar.ts, src/comum.ts", "- escreve: src/comum.ts"))
-    beto.salvar_e_enviar()
+    beto.salvar_e_enviar_por_fora()
     donos = beto.rodar("sh", "spec/_fontes/verificar-plano.sh", "--donos", "docs/plans")[1]
     c, o, e = ana.frentes("faixa")
     A.conferir("d7 só arquivo compartilhado: a faixa confere (saída %s)" % c,
                c == 0 and "src/comum.ts\tcompartilhado\t" in donos and "\t%s\t" % A.P not in donos, donos + o + e)
     novo_caso(cena, "(d7) um dev só, num plano com ponto e número no fim do nome")
-    A.gravar(ana.raiz, "docs/plans/%s.md" % nome, de_um_dev(ana.ler()).replace(A.P, nome))
+    A.gravar(ana.raiz, "docs/plans/%s.md" % nome, A.de_um_dev(ana.ler()).replace(A.P, nome))
     A.exigir(ana.amb("salvar", "--apagar", A.PLANO), "apagar")
     ana.salvar_e_enviar()
     A.exigir(ana.frentes("frente", nome, "--nome", "Ana"), "frente")
@@ -1187,6 +1183,16 @@ def anotacao_a_mao_segura_o_recado(cena):
                and "RECADO-DOIS" not in cena.plano_no_servidor(), o + e)
     A.conferir("t3: sem marca de conflito", "anotação minha" in beto.ler() and sem_marca_de_conflito(beto.ler()),
                beto.ler())
+    c, s = beto.amb("salvar")
+    A.conferir("t3: com a anotação à mão em Comunicados, o salvar sai 0 (saída %s)" % c, c == 0, s)
+    antes = ponta(cena)
+    c, s = beto.amb("enviar")
+    A.conferir("t3: o enviar recusa o comunicado fora do formato e o servidor não anda (saída %s)" % c,
+               c == 1 and "recusado: " in s and "comunicado fora do formato" in s and ponta(cena) == antes, s)
+    sem = re.sub(r"(?m)^- anotação minha, à mão\n", "", beto.ler())
+    fim = sem.find("\n## ", sem.index("## Execução") + 1)  # a seção que vem depois de Execução, se houver
+    fim = len(sem) if fim < 0 else fim  # Execução é a última: a anotação vai ao fim do arquivo
+    A.gravar(beto.raiz, A.PLANO, sem[:fim].rstrip("\n") + "\n- anotação minha, à mão\n" + sem[fim:])
     beto.salvar_e_enviar()
     la = cena.plano_no_servidor()
     A.conferir("t3: salvar e enviar leva a anotação e o recado, sem marca de conflito",
@@ -1232,7 +1238,7 @@ def conflito_em_outro_arquivo_nao_segura_o_recado(cena):
 def um_dev_sem_servidor_comunica_calado(cena):
     beto = cena.beto
     novo_caso(cena, "(t5) um dev só, plano à parte e sem servidor ligado")
-    A.gravar(beto.raiz, A.PLANO, de_um_dev(beto.ler()))
+    A.gravar(beto.raiz, A.PLANO, A.de_um_dev(beto.ler()))
     beto.sobreposto("remote", "remove", "ambiente")
     c, o, e = beto.frentes("comunicar", "todas", "SOZINHO")
     A.conferir("t5: grava aqui (saída %s) e sai sem aviso nenhum" % c,
@@ -1242,10 +1248,10 @@ def um_dev_sem_servidor_comunica_calado(cena):
 def um_dev_conta_so_os_planos_da_pasta(cena):
     ana, outro = cena.ana, "docs/plans/241224-outro.md"
     novo_caso(cena, "(t6) um dev só, com um plano fechado aqui e não enviado")
-    um = de_um_dev(ana.ler())
+    um = A.de_um_dev(ana.ler())
     A.gravar(ana.raiz, A.PLANO, um)
     A.gravar(ana.raiz, outro, um.replace(A.P, "241224-outro").replace("src/", "lib/").replace("T-00", "T-90"))
-    ana.salvar_e_enviar()
+    ana.salvar_e_enviar_por_fora()
     A.gravar(ana.raiz, A.PLANO, um.replace("[pendente]", "[concluida]"))
     A.exigir(ana.amb("salvar"), "salvar")
     c, o, e = ana.frentes("comunicados")

@@ -177,7 +177,7 @@ def caso_de_um_para_dois():
 
         antes = feito(ler(p))
         p.plano(P, titulo="Catálogo de fotos", devs=2, tarefas=3, prontas=1, nomes=("Ana", "Beto"))
-        p.plano("281228-outro", titulo="Outro", tarefas=2, primeira=11)
+        p.plano("281228-outro", titulo="Outro", tarefas=2, primeira=11, de_antes=True)
         r = ler(p)
         conferir("o plano que passa a dois devs guarda hora, autor e commit do que já foi feito",
                  all(antes) and feito(r) == antes, (antes, feito(r)))
@@ -188,7 +188,7 @@ def caso_de_um_para_dois():
 
 def caso_guardado():
     with projeto() as p:
-        p.plano("281228-outro", titulo="Outro", tarefas=2, primeira=11)
+        p.plano("281228-outro", titulo="Outro", tarefas=2, primeira=11, de_antes=True)
         validador, chamadas = validador_que_conta(p)
         primeira = ler(p, validador)
         conferir("a primeira leitura roda o validador em cada plano", chamadas() == 2)
@@ -260,7 +260,7 @@ def caso_outro_plano():
         outro = "281228-outro"
         parada = RECADO % ("", "1000", "loja.1", " → todas", "MONTAGEM nova: a T-002 pede um arquivo que não há")
         p.plano(P, titulo="Catálogo de fotos", tarefas=3, prontas=1, comunicados=parada)
-        p.plano(outro, titulo="Outro", tarefas=2, primeira=11)
+        p.plano(outro, titulo="Outro", tarefas=2, primeira=11, de_antes=True)
         r = ler(p)
         parou = tarefa(r, "T-002")
         conferir("o recado MONTAGEM para a tarefa que ele cita, com o motivo",
@@ -282,7 +282,7 @@ def caso_outro_plano():
         conferir("fechado no arquivo de outro plano, a tarefa volta a andar",
                  r["mensagens"][0]["estado"] == "fechada" and tarefa(r, "T-002")["estado"] == "pendente")
 
-        p.plano(outro, titulo="Outro", tarefas=2, primeira=11, comunicados=fecho.replace("1000", "2359"))
+        p.plano(outro, titulo="Outro", tarefas=2, primeira=11, comunicados=fecho.replace("1000", "2359"), de_antes=True)
         limites = [x["texto"] for x in ler(p)["limites"] if "recado" in x["texto"]]
         conferir("a resposta a um recado que não existe aparece nos limites",
                  limites == ["1 resposta a um recado que não está em plano nenhum"], limites)
@@ -338,7 +338,7 @@ def caso_desta_maquina():
         assert codigo == 0, saida[-600:]
         registro = os.path.join(p.pasta, p.git("rev-parse", "--git-path", "prumo-frente"))
         # depois dos assumir: com dois planos em execução, o validador recusa o envio do nome
-        p.plano(segundo, titulo="Segundo", devs=2, tarefas=5, nomes=("Ana", "Beto"), primeira=11)
+        p.plano(segundo, titulo="Segundo", devs=2, tarefas=5, nomes=("Ana", "Beto"), primeira=11, de_antes=True)
 
         def longe():
             return sorted((x["plano"], x["frente"], x["quem"]) for x in ler(p)["longe"])

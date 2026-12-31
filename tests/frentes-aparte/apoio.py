@@ -9,6 +9,7 @@ A cena se monta uma vez por arquivo de teste: guardar() tira a cópia dela, e re
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,11 @@ def plano():
     return texto.replace("## Comunicados", "## Orientação por frente\n\n" + orientacao + "## Comunicados")
 
 
+def de_um_dev(plano):
+    """O mesmo plano com um dev só: sem `frente:` nas tarefas e com `devs: 1` no cabeçalho."""
+    return re.sub(r"(?m)^- frente: \d\n", "", plano.replace("devs: 2", "devs: 1"))
+
+
 def _copiar_kit(destino):
     """O kit daqui como está no disco, num repositório próprio com um commit só."""
     shutil.copytree(KIT, destino, symlinks=True,
@@ -150,6 +156,13 @@ class Pessoa:
     def salvar_e_enviar(self):
         exigir(self.amb("salvar"), "salvar de " + self.nome)
         exigir(self.amb("enviar"), "enviar de " + self.nome)
+
+    def salvar_e_enviar_por_fora(self):
+        """O envio que não passa pelo portão dos planos (o `git push` à mão, as peças de antes dele): é por aqui que
+        um plano reprovado ainda chega ao servidor."""
+        exigir(self.amb("salvar"), "salvar de " + self.nome)
+        exigir(self.rodar("git", "--git-dir", self.gd(), "--work-tree", self.raiz, "push", "-q", "ambiente",
+                          "HEAD:refs/heads/main"), "push à mão de " + self.nome)
 
     def frentes(self, *args, env=None):
         return self.rodar("/bin/sh", FR, *args, env=env)

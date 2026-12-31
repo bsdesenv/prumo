@@ -134,18 +134,24 @@ class Projeto:
         assert codigo == 0, tela[-600:]
         return self.ambiente("enviar")
 
-    def plano(self, ident, **campos):
-        """Grava (ou regrava) docs/plans/<ident>.md e o guarda no lugar dele, sem mexer em código."""
+    def plano(self, ident, de_antes=False, **campos):
+        """Grava (ou regrava) docs/plans/<ident>.md e o guarda no lugar dele, sem mexer em código.
+        `de_antes` vai ao guardar."""
         campos.setdefault("titulo", ident)
         self.escrever("docs/plans/%s.md" % ident, texto_do_plano(**campos))
-        self.guardar("docs(plans): %s" % ident)
+        self.guardar("docs(plans): %s" % ident, de_antes=de_antes)
 
-    def guardar(self, mensagem):
+    def guardar(self, mensagem, de_antes=False):
         """O que o roteiro do kit manda depois de mexer num plano: commit com o projeto, `salvar` à parte, e nada
-        com ele só na máquina."""
+        com ele só na máquina.
+
+        `de_antes` leva --no-verify, que pula o pre-commit (o portão dos planos) e o commit-msg (spec, mensagem e
+        rodapé de frente). O painel também mostra o plano reprovado que já estava no projeto antes do portão, como dois
+        em execução na mesma pasta, e hoje esse commit é recusado: só os commits que criam esse estado o usam."""
         if self.lugar == "junto":
             self.git("add", "-A", "docs", "spec")
-            codigo, saida = self.rodar("git", "commit", "-q", "--allow-empty", "-m", mensagem,
+            pular = ["--no-verify"] if de_antes else []
+            codigo, saida = self.rodar("git", "commit", "-q", "--allow-empty", *pular, "-m", mensagem,
                                        mais={"SPEC_OK": "bancada do painel, sem spec de verdade"})
             assert codigo == 0, saida[-600:]
         elif self.lugar == "aparte":

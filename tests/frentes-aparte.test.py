@@ -370,7 +370,7 @@ def um_dev_so(cena):
     variáveis que o git do código deixa num gancho."""
     ana = cena.ana
     prompts, readme = [PROMPT % f for f in (1, 2)], A.PASTA + "/README.md"
-    A.gravar(ana.raiz, A.PLANO, tres_frentes(ana).replace("devs: 2", "devs: 1"))
+    A.gravar(ana.raiz, A.PLANO, A.de_um_dev(tres_frentes(ana)))
     A.exigir(ana.amb("salvar"), "salvar o plano de um dev")
     c, o, e = ana.frentes("prompts", "--conferir", A.PLANO)
     A.conferir("com um dev só, o --conferir reprova os prompts e o README que sobraram",
@@ -395,7 +395,7 @@ def duas_para_um(cena):
     ana = cena.ana
     A.exigir(ana.frentes("prompts", A.PLANO), "prompts de duas frentes")
     A.exigir(ana.amb("salvar"), "salvar as duas frentes")
-    A.gravar(ana.raiz, A.PLANO, ana.ler().replace("devs: 2", "devs: 1"))
+    A.gravar(ana.raiz, A.PLANO, A.de_um_dev(ana.ler()))
     return ana
 
 
