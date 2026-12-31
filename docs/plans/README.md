@@ -86,7 +86,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | concluído em 30/12/2026; saiu na 1.12.0 |
 | 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto, com o sim do dono de 28/12/2026: começa depois do comando no projeto |
 | 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | concluído em 31/12/2026: fecha as brechas das frentes que o dono cobrou; sai na mesma versão do comando no projeto, e o CI espera o envio |
-| 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | proposto, com o sim do dono de 31/12/2026: começa quando as frentes fecharem |
+| 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | aprovado em 31/12/2026, em execução: o `./prumo` no projeto, com a ajuda por seção |
 
 ## Em andamento
 

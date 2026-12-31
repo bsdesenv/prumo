@@ -1,7 +1,7 @@
 # O comando dentro do projeto
 
-> 31/12/2026 · kit `prumo` · plano · status: proposto · devs: 1 ·
-> Pedido do dono em 31/12/2026: uma ajuda por seção, com as frentes, e um jeito de chamar o prumo no projeto sem o `npx`, sem gambiarra. Ele deu o sim no mesmo dia (ver Aprovação); o status muda quando o [311226](311226-nenhuma-frente-solta.md) fechar, porque só há um plano ativo por vez.
+> 31/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> Pedido do dono em 31/12/2026: uma ajuda por seção, com as frentes, e um jeito de chamar o prumo no projeto sem o `npx`, sem gambiarra. Ele deu o sim no mesmo dia (ver Aprovação), e o plano começou quando o [311226](311226-nenhuma-frente-solta.md) fechou.
 > Lema: a pessoa digita `./prumo` e acha tudo o que pode fazer dali.
 
 pode sair: não — vai na mesma versão do 311226, com o aval do dono.
@@ -164,7 +164,7 @@ Verificação:
 Verificação:
 1. `grep -qF -e 'chamado pelo atalho, a tela diz ./prumo' tests/atalho-telas.test.py && sh testar.sh tests/atalho-telas.test.py`
 2. `grep -qF -e 'chamado pelo npx, o texto é o de sempre' tests/atalho-telas.test.py && sh testar.sh tests/atalho-telas.test.py`
-3. `grep -qF -e 'no remover e depois dele, a tela diz o npx' tests/atalho-telas.test.py && sh testar.sh tests/atalho-telas.test.py`
+3. `grep -qF -e 'no remover e depois dele, a tela diz o npx' tests/atalho-telas.test.py && grep -qF -e 'a recusa do clonar manda instalar pelo npx' tests/atalho.test.py && sh testar.sh tests/atalho-telas.test.py tests/atalho.test.py`
 4. `grep -qF -e 'nenhum arquivo muda, e a equipe recebe o npx' tests/atalho-telas.test.py && sh testar.sh tests/atalho-telas.test.py`
 5. `grep -qF -e 'o assistente aberto não herda a variável do atalho' tests/atalho-telas.test.py && sh testar.sh tests/atalho-telas.test.py`
 
@@ -319,12 +319,12 @@ O assistente e os ganchos do git chamam
 limite: 4
 devs: 1
 depois: 311226-nenhuma-frente-solta
-justificativa: o atalho com as telas, a ajuda do pacote, a trava e a ajuda das frentes começam juntos; o instalador espera o atalho, e os textos esperam as telas prontas
+justificativa: a ajuda do pacote, a trava e a ajuda das frentes começam juntas; o atalho com as telas espera as duas últimas, o instalador espera o atalho, e os textos esperam as telas prontas
 parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à sessão
 
 ### T-3800 — O atalho, e a tela que responde por ele [pendente]
 - refs: AC-3800, AC-3805, AC-3806
-- depende: -
+- depende: T-3802, T-3803
 - escreve: pecas/scripts/prumo, pecas/scripts/prumo.test.sh, instalador/problemas.py, instalador/tela/abrir.py, instalar.py, tests/atalho-telas.test.py
 - possui: ContratoAtalho
 - le: -
@@ -332,6 +332,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - prova: com o `kit.json` em `v1.12.0-3-gabc`, roda a 1.12.0; com um `spec/_fontes` só com o `kit.json` e o `frentes.sh`, os dois caminhos funcionam; com o PATH sem `npx` nem `node`, o `frentes` funciona e o `painel` diz o que falta; sem o `spec/_fontes`, o `frentes` sai 2 com a linha de C1 e o `atualizar` roda; com a `PRUMO_ATALHO` exportada também no `remover`, o caso dele falha
 - verifica: sh testar.sh pecas/scripts/prumo.test.sh tests/atalho-telas.test.py tests/instalar-abrir.test.py tests/instalar-equipe.test.py tests/problemas.test.py
 - executor: mecanico
+- motivo_depende: a prova roda a ajuda das frentes pelo atalho, e os testes que instalam do kit recusam peça mudada e não commitada, que é o que as duas deixam enquanto andam
 
 ### T-3801 — A ajuda por seção, no pacote [pendente]
 - refs: AC-3804
@@ -350,7 +351,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: pecas/claude/hooks/prumo_frente/regra.py, pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - possui: -
 - le: -
-- contexto: leia antes "Para quem executa" e D8. O trecho que compara o nome do programa com `SCRIPTS_DA_FRENTE` ganha o atalho: programa de nome `prumo` com o primeiro argumento `frentes` vale como `frentes.sh` com o resto, também dentro de `sh ./prumo ...` e com caminho antes do nome. O `prumo` com outro primeiro argumento passa. Na mesma gravação, dois restos do juiz do 311226: `rodar_sh` lê a saída com `encoding="utf-8", errors="replace"`, como a leitura dos comunicados já faz, e as duas leituras de linha da saída (`donos` e `frente_da_sessao`) separam só por `\n`, não por `splitlines()`. O gancho desta pasta roda este arquivo: prove a versão inteira numa cópia do kit e grave aqui de uma vez, nunca em partes
+- contexto: leia antes "Para quem executa" e D8. O trecho que compara o nome do programa com `SCRIPTS_DA_FRENTE` ganha o atalho: programa de nome `prumo` com o primeiro argumento `frentes` vale como `frentes.sh` com o resto, também dentro de `sh ./prumo ...` e com caminho antes do nome. O `prumo` com outro primeiro argumento passa. Na mesma gravação, dois restos do juiz do 311226: `rodar_sh` lê a saída com `encoding="utf-8", errors="replace"`, como a leitura dos comunicados já faz, e as duas leituras de linha da saída (`donos` e `frente_da_sessao`) separam só por `\n`, não por `splitlines()`. No comentário do topo, a frase que diz que o validador deixa de fora o plano inválido ganha a exceção que ele já descreve: o repartido com erro fica. O gancho desta pasta roda este arquivo: prove a versão inteira numa cópia do kit e grave aqui de uma vez, nunca em partes
 - prova: num subagente, `./prumo frentes assumir x.1`, `sh ./prumo frentes frente x 1` e `cd sub && ../prumo frentes assumir x.1` barram; `./prumo frentes comunicados` e `./prumo painel` passam; os três primeiros passavam no `regra.py` de antes. Com `dev_1` em Latin-1, o ex-dono lê com quem a frente está, e não que a trava falhou; um nome com U+2028 seguido de `perdida:` não vira outra linha
 - verifica: sh testar.sh pecas/claude/hooks/prumo_frente/trava-frente.test.py
 - executor: mecanico
@@ -367,14 +368,14 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - executor: mecanico
 
 ### T-3804 — O instalador põe, atualiza e tira [pendente]
-- refs: AC-3801, AC-3802, AC-3803, AC-3808
+- refs: AC-3801, AC-3802, AC-3803, AC-3806, AC-3808
 - depende: T-3800
-- escreve: maquina.json, instalador/atalho.py, instalador/borda/projeto.py, instalador/copias.py, instalador/remocao.py, instalador/git.py, instalador/ambiente/clonar.py, instalador/ambiente/troca.py, instalador/tela/fim.py, atualizar.py, tests/atalho.test.py, tests/instalar-fim.test.py, tests/instalar-auditoria.test.py, tests/gerar-demonstracoes.test.py, docs/site/index.html, docs/DOCUMENTACAO.md
+- escreve: maquina.json, instalador/atalho.py, instalador/borda/projeto.py, instalador/copias.py, instalador/remocao.py, instalador/git.py, instalador/ambiente/clonar.py, instalador/ambiente/troca.py, instalador/tela/fim.py, atualizar.py, tests/atalho.test.py, tests/instalar-fim.test.py, tests/instalar-saida.test.py, tests/instalar-auditoria.test.py, tests/gerar-demonstracoes.test.py, docs/site/index.html, docs/site/img/instalador.png, docs/DOCUMENTACAO.md
 - possui: -
 - le: ContratoAtalho
-- contexto: leia antes "Para quem executa", D1 a D4, C2 e C5. O ensaio mostra os pontos do instalador que pedem mudança, e as duas diferenças estão em "Para quem executa". A tela do fim da instalação ganha uma linha antes da chamada ao assistente: `Os comandos do prumo aqui: ./prumo --help`, ou com o `npx` quando o nome está ocupado. A recusa do `clonar.py` passa ao `PACOTE`. As duas linhas do exclude vão pela função que o `git.py` já usa para escrever nele. A conta de arquivos instalados sobe em um nos testes que a trazem, na tela do fim da instalação em `docs/DOCUMENTACAO.md` e na do site, que se regrava pelo script que a gera
+- contexto: leia antes "Para quem executa", D1 a D4, C2 e C5. O ensaio mostra os pontos do instalador que pedem mudança, e as duas diferenças estão em "Para quem executa". A tela do fim da instalação ganha uma linha antes da chamada ao assistente: `Os comandos do prumo aqui: ./prumo --help`, ou com o `npx` quando o nome está ocupado. A recusa do `clonar.py` passa ao `PACOTE`, com o caso dela no `tests/atalho.test.py`. As duas linhas do exclude vão pela função que o `git.py` já usa para escrever nele. A conta de arquivos instalados sobe em um nos testes que a trazem, na tela do fim da instalação em `docs/DOCUMENTACAO.md` e na do site, que se regrava pelo script que a gera. Depois dela, a imagem do README, que traz as mesmas contas: `python3 manutencao/gerar-instalador-png.py`, que pede o Chrome ou o Chromium. O gabarito da saída mora no próprio `tests/instalar-saida.test.py` e se regrava com `--gravar`, com o diff na mão
 - prova: os casos do ensaio passam com os nomes dos AC, mais o da instalação antiga sem o destino gravado, o de quem só recebe e o de quem editou um arquivo das frentes; a cópia de uma versão anterior é trocada no `receber`, e a editada fica; tirada a segunda linha do exclude, o caso da pasta da pessoa falha
-- verifica: sh testar.sh tests/atalho.test.py tests/atualizar.test.py tests/atualizar-ambiente.test.py tests/remover.test.py tests/ambiente-clonar.test.py tests/ambiente-dois-devs.test.py tests/atualizacao-pacote.test.sh tests/arquitetura.test.py tests/manifesto.test.py tests/instalar-fim.test.py tests/instalar-auditoria.test.py tests/gerar-demonstracoes.test.py tests/doc-telas.test.py
+- verifica: sh testar.sh tests/atalho.test.py tests/atualizar.test.py tests/atualizar-ambiente.test.py tests/atualizar-sem-escrita.test.py tests/remover.test.py tests/ambiente-clonar.test.py tests/ambiente-dois-devs.test.py tests/atualizacao-pacote.test.sh tests/arquitetura.test.py tests/manifesto.test.py tests/instalar-fim.test.py tests/instalar-saida.test.py tests/instalar-auditoria.test.py tests/gerar-demonstracoes.test.py tests/doc-telas.test.py tests/site.test.sh
 - executor: pleno
 - decidir: código não lido: em que ponto do `ambiente receber` o atalho se confere sem somar escrita quando nada mudou, e como a conta do exclude se faz sem repetir o que o `git.py` já faz
 - justificativa_pleno: a peça passa pelos cinco comandos do instalador, e a regra do nome ocupado tem de ser uma só para todos
@@ -398,7 +399,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: docs/plans/311226-2-o-comando-no-projeto.md, docs/plans/311226-2-o-comando-no-projeto/ensaio.patch
 - possui: -
 - le: -
-- contexto: leia antes "Para quem executa" e D9. À mão, com a tag `v1.12.0` de verdade: três projetos descartáveis (o ambiente no projeto, só na máquina e à parte com dois devs), atualizados com esta árvore. Em cada um, a ajuda, um comando de frente e um do ambiente pelo `./prumo`, no terminal, num subagente do Claude Code e no OpenCode, por meio das travas de cada um. O remendo do ensaio já cumpriu o papel dele, e a pasta sai
+- contexto: leia antes "Para quem executa" e D9. À mão, com a tag `v1.12.0` de verdade: três projetos descartáveis (o ambiente no projeto, só na máquina e à parte com dois devs), atualizados com esta árvore. Em cada um, a ajuda, um comando de frente e um do ambiente pelo `./prumo`, no terminal, num subagente do Claude Code e no OpenCode, por meio das travas de cada um. O remendo do ensaio já cumpriu o papel dele, e a pasta sai. O `frentes.sh ci --fechar` deste plano confere também o 311226, que fechou antes do envio
 - prova: a saída dos três vai para a `## Execução`; a suíte inteira passa; o `git diff` da AC-3808 é vazio
 - verifica: sh testar.sh
 - executor: pleno
@@ -419,6 +420,15 @@ Painel, até aqui: 1 juiz · direção, em 31/12/2026, porque o plano espera na 
 Aceitos: o atalho dependia de um módulo das frentes que uma versão anterior não tem, e passou a ler a versão sozinho (C1); a resposta ao `frentes` pelo `npx` mandava rodar o `./prumo` onde esse nome é da pessoa (C3); faltavam na ajuda o comando que escolhe o servidor e o que traz o ambiente num computador novo (C3); e a nota, o grupo de atualização, que passou a ser só dele (D1).
 Aceito em parte: levar o `./prumo` a toda mensagem custava mais do que valia. Ficou o valor único de C5, e saíram a troca nas mensagens das frentes, nas do painel e na ajuda de cada comando, com uma tarefa inteira.
 Depois do juiz, a prova em pares do C5 achou o que ninguém tinha visto: no fim do `remover` a tela mandava rodar o arquivo que acabava de sair, e a variável chegava ao assistente aberto no fim da instalação. Os dois estão em C1 e C5.
+Sem fechamento: não houve BLOQUEIA.
+
+Painel: 2 juízes · coerência e execução · trava e segurança, em 31/12/2026. A trava roda sobre o diff da T-3802, depois da etapa 1.
+
+- coerência e execução · juiz-medio · 0 BLOQUEIA, 4 CORRIGE, 0 NOTA
+
+Aceitos: a T-3800 passa a esperar a T-3802 e a T-3803, porque a prova dela mostra a ajuda das frentes e instala do kit, que recusa peça mudada e não commitada; e a imagem do README, que traz a conta de arquivos e não estava em tarefa nenhuma.
+Aceito em parte: a linha do `clonar.py` estava sem prova. O juiz a levava para a T-3800; ela ficou na T-3804, com um caso próprio no teste dela, porque quem lê um contrato não escreve arquivo do dono dele.
+O que o juiz deixou sem conferir, que testes o desenho muda, a sessão fechou com a suíte inteira numa cópia com o ensaio aplicado: 196 verdes e 4 vermelhos, todos pela conta de arquivos e pela linha do exclude. Três já estavam na T-3804; o gabarito do `tests/instalar-saida.test.py` entrou.
 Sem fechamento: não houve BLOQUEIA.
 
 ## Aprovação
