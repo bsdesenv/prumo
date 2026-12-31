@@ -21,7 +21,7 @@ O ensaio, com o instalador de verdade em projetos descartáveis, mostrou:
 - com o arquivo no ambiente à parte, quem ainda está na 1.12.0 trava no `receber` e no `enviar` (`o servidor traz arquivo que o ambiente não pode ter`);
 - a pasta `prumo/` de código na raiz do projeto derruba o `instalar` e o `atualizar` com `Is a directory`, e um `/prumo` sozinho no exclude esconderia código da pessoa;
 - com a peça fora dos grupos do ambiente, e pulada quando o nome já é da pessoa, os casos passam: instalar, atualizar da 1.12.0, clonar, remover, dois devs em versões diferentes, e o nome ocupado por arquivo ou pasta;
-- a safety-net deixa o `./prumo` passar como está. A trava das frentes barra o subagente no `sh spec/_fontes/frentes.sh assumir` e não o barra no `./prumo frentes assumir`: é o furo da D8;
+- a safety-net deixa o `./prumo` passar como está. No Claude Code, a trava das frentes barra o subagente no `sh spec/_fontes/frentes.sh assumir` e não o barra no `./prumo frentes assumir`: é o furo da D8;
 - chamado pelo atalho, cada comando do pacote muda na tela só o começo do que manda rodar: 85 comandos em par, nos três modos de ambiente, e nenhum dos arquivos gravados difere;
 - com um arquivo das frentes editado pela pessoa, o atalho chega do mesmo jeito na atualização da 1.12.0, porque o grupo é só dele.
 
@@ -40,7 +40,7 @@ O ensaio, com o instalador de verdade em projetos descartáveis, mostrou:
 - **D5 — As frentes rodam do projeto, sem rede; o resto é o pacote, na versão do projeto.** Só o `atualizar` busca a mais nova, e por isso conserta também a instalação em que faltam arquivos.
 - **D6 — Uma ajuda só, que olha a pasta.** Num projeto com o prumo, mostra o dia a dia por seção; fora dele, como começar. `--help`, `-h`, `-help`, `help` e `ajuda` valem o mesmo, e `ajuda <comando>` vale `<comando> --help`.
 - **D7 — A tela do pacote responde com o que a pessoa digitou.** Chamado pelo atalho, o que ela manda rodar começa por `./prumo`. É um valor só, decidido num lugar só (C5). O que vai a outra pessoa ou a um arquivo segue com o `npx`, porque lá o atalho pode não existir. As telas do `remover` também, porque o atalho sai com ele.
-- **D8 — O atalho não é um desvio da trava.** O subagente que não pode rodar `frentes.sh assumir` nem gravar uma frente também não pode pelo `./prumo frentes`.
+- **D8 — O atalho não é um desvio da trava.** O subagente que não pode rodar `frentes.sh assumir` nem gravar uma frente também não pode pelo `./prumo frentes`. Vale onde a trava lê o terminal, que é o Claude Code.
 - **D9 — A safety-net não muda uma linha,** com a lista da D8 do 311226.
 
 ## Limites aceitos
@@ -50,6 +50,7 @@ O ensaio, com o instalador de verdade em projetos descartáveis, mostrou:
 - Quem está no ambiente à parte e só recebe ganha o atalho no primeiro `ambiente receber` feito com a versão nova do pacote.
 - As mensagens das frentes seguem dizendo `frentes.sh`, e as do painel, o `npx`: o painel diz a mesma frase no terminal e no README, que é um arquivo.
 - As telas dizem `./prumo` também a quem chamou de uma subpasta: o comando vale na raiz.
+- No OpenCode a trava das frentes só olha a escrita de arquivo, hoje como antes: ela não barra o `assumir` de um subagente por nenhum dos dois caminhos. Quem a chama lá é o plugin da safety-net, que não muda.
 - Quem recebe um ambiente ainda na 1.12.0 roda o pacote nessa versão, e ali `./prumo frentes --help` sai 2, com a ajuda antiga.
 
 ## Para quem executa
@@ -173,7 +174,7 @@ Como quem usa o prumo com vários assistentes, quero que o atalho obedeça às m
 
 #### AC-3807 — O subagente não assume frente pelo atalho
 
-- **Dado** um subagente
+- **Dado** um subagente do Claude Code
 - **Quando** ele roda `./prumo frentes assumir <frente>` ou `./prumo frentes frente <plano> <n>`
 - **Então** a trava barra, com a mensagem do `frentes.sh`
 - **E** `./prumo frentes frente`, sem argumento, e os outros comandos passam
@@ -384,7 +385,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: README.md, docs/DOCUMENTACAO.md, CHANGELOG.md, docs/plans/README.md
 - possui: -
 - le: -
-- contexto: leia antes "Para quem executa", as Decisões, os Limites aceitos e C1 a C4. No README, a seção "Comandos" passa a ter as seções da ajuda, com o `./prumo`; o que se roda antes de instalar segue com o `npx`. O trecho que lista o que usa a internet diz que o `./prumo` busca o pacote no npm, como o `npx`, e que as frentes não. Na documentação: "O comando", "O contrato da linha de comando", as seções das frentes e "Problemas comuns", com o caso do nome ocupado
+- contexto: leia antes "Para quem executa", as Decisões, os Limites aceitos e C1 a C4. No README, a seção "Comandos" passa a ter as seções da ajuda, com o `./prumo`; o que se roda antes de instalar segue com o `npx`. O trecho que lista o que usa a internet diz que o `./prumo` busca o pacote no npm, como o `npx`, e que as frentes não. Na documentação: "O comando", "O contrato da linha de comando", as seções das frentes e "Problemas comuns", com o caso do nome ocupado; onde ela fala da `trava-frente`, o que cada assistente cobre
 - prova: cada comando citado no README roda num projeto recém-instalado, e nenhuma linha diz que o prumo só se chama pelo `npx`
 - verifica: sh testar.sh tests/doc-ambiente.test.py tests/doc-comandos.test.py tests/doc-rede.test.py tests/doc-telas.test.py tests/indice-planos.test.py
 - executor: pleno
@@ -397,7 +398,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - escreve: docs/plans/311226-2-o-comando-no-projeto.md, docs/plans/311226-2-o-comando-no-projeto/ensaio.patch
 - possui: -
 - le: -
-- contexto: leia antes "Para quem executa" e D9. À mão, com a tag `v1.12.0` de verdade: três projetos descartáveis (o ambiente no projeto, só na máquina e à parte com dois devs), atualizados com esta árvore. Em cada um, a ajuda, um comando de frente e um do ambiente pelo `./prumo`, no terminal e num subagente do Claude Code e do OpenCode, por meio das travas. O remendo do ensaio já cumpriu o papel dele, e a pasta sai
+- contexto: leia antes "Para quem executa" e D9. À mão, com a tag `v1.12.0` de verdade: três projetos descartáveis (o ambiente no projeto, só na máquina e à parte com dois devs), atualizados com esta árvore. Em cada um, a ajuda, um comando de frente e um do ambiente pelo `./prumo`, no terminal, num subagente do Claude Code e no OpenCode, por meio das travas de cada um. O remendo do ensaio já cumpriu o papel dele, e a pasta sai
 - prova: a saída dos três vai para a `## Execução`; a suíte inteira passa; o `git diff` da AC-3808 é vazio
 - verifica: sh testar.sh
 - executor: pleno
