@@ -34,6 +34,9 @@ from .plano import ESTADOS_DO_VALIDADOR, RE_COM, RE_TAREFA
 
 # Menos que os 10 s que a pessoa espera, contando o que o resto do comando gasta
 PRAZO_DA_BUSCA = 9
+# O mapa que viaja com o projeto, publicado pelo ambiente. É o ContratoAmbiente.MAPA_TAREFAS do instalador, que o
+# painel não importa: ele só usa o próprio contrato, e lugar.py repete os caminhos do mesmo jeito.
+MAPA_DO_PROJETO = "docs/plans/mapa-tarefas.tsv"
 CAMPOS = ("%H", "%P", "%at", "%aI", "%an", "%D", "%s", "%(trailers:key=Plano,valueonly,separator=%x2C)",
           "%(trailers:key=Frente,valueonly,separator=%x2C)", "%(trailers:key=Codigo-HEAD,valueonly,separator=%x2C)")
 NOMES = ("sha", "pais", "ordem", "quando", "pessoa", "refs", "assunto", "plano", "frente", "codigo")
@@ -220,16 +223,21 @@ def _dono(commit, planos, marcados):
 
 
 def _mapa(lugar):
-    """{sha: [tarefas]} do mapa que o post-commit grava quando a mensagem não cita a tarefa."""
+    """{sha: [tarefas]} dos dois mapas, do mesmo formato (`<T-NNN>`, tabulação, `<sha>`): o local, que o post-commit
+    grava quando a mensagem não cita a tarefa, e o que viaja com o projeto, na pasta principal de onde saem os planos,
+    com as tarefas que a equipe concluiu. Arquivo que falta não é erro, e a mesma linha nos dois não repete a tarefa."""
     mapa = {}
-    try:
-        with open(os.path.join(lugar.comum, "prumo", "mapa"), encoding="utf-8", errors="replace") as f:
-            for linha in f:
-                tarefa, _, sha = linha.strip().partition("\t")
-                if fatos.TAREFA.fullmatch(tarefa):
-                    mapa.setdefault(sha, []).append(tarefa)
-    except OSError:
-        pass
+    for caminho in (os.path.join(lugar.comum, "prumo", "mapa"), os.path.join(lugar.principal, MAPA_DO_PROJETO)):
+        try:
+            with open(caminho, encoding="utf-8", errors="replace") as f:
+                for linha in f:
+                    tarefa, _, sha = linha.strip().partition("\t")
+                    if fatos.TAREFA.fullmatch(tarefa):
+                        lista = mapa.setdefault(sha, [])
+                        if tarefa not in lista:
+                            lista.append(tarefa)
+        except OSError:
+            pass
     return mapa
 
 

@@ -58,10 +58,12 @@ plano_pede_tarefa() {
     [ -f "$f" ] && [ "${f##*/}" != README.md ] && set -- "$@" "$f"
   done
   [ $# -gt 0 ] || return 1
-  # O mapa vai primeiro, e e o unico arquivo fora de docs/ e spec/: vazio, o awk nem o le.
+  # Os dois mapas vao primeiro, o que viaja (docs/plans/mapa-tarefas.tsv) e o local: nenhum termina em .md, e
+  # o awk os reconhece por isso. Vazio ou ilegivel, o awk nem os le.
+  [ -r docs/plans/mapa-tarefas.tsv ] && set -- docs/plans/mapa-tarefas.tsv "$@"
   m=$(caminho_git --git-common-dir) && [ -r "$m/prumo/mapa" ] && set -- "$m/prumo/mapa" "$@"
   awk '
-    FILENAME !~ /^(docs|spec)\// { no_mapa[$1] = 1; next }
+    FILENAME !~ /\.md$/ { no_mapa[$1] = 1; next }
     FNR == 1 { bloco = 0; cerca = 0; status = "" }
     !bloco && status == "" && /^>/ && match($0, /status: [a-z-]+/) { status = substr($0, RSTART + 8, RLENGTH - 8) }
     cerca { if (/^```+[ \t\r]*$/ && match($0, /^`+/) && RLENGTH >= cerca) cerca = 0; next }

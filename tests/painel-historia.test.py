@@ -189,6 +189,20 @@ with banca.Maquina() as m:
         conferir("o commit que chega no meio da leitura não a derruba",
                  h["tarefas"][(P, "T-001")] == dois and h["limites"] == [], h["limites"])
 
+# -- o mapa que viaja: o commit do outro dev, sem a tarefa no texto, liga pelo docs/plans/mapa-tarefas.tsv ------------
+
+with banca.Maquina() as m:
+    p = banca.montar(m, "junto")
+    with na(m):
+        p.escrever("src/cor.py", "x = 5\n")
+        sha = commit(p, "style(loja): troca a cor do botão", "2027-03-12", GIT_AUTHOR_NAME="Beto", GIT_COMMITTER_NAME="Beto")
+        p.escrever("docs/plans/mapa-tarefas.tsv", "T-002\t%s\n" % sha)
+        h = ler(p)
+        c = next((c for c in h["commits"] if c["sha"] == sha), {})
+        conferir("os commits do outro dev entram pelo mapa que viaja",
+                 (c.get("pessoa"), c.get("plano"), c.get("tarefa")) == ("Beto", P, "T-002")
+                 and h["tarefas"][(P, "T-002")]["commits"] == [sha], (c, h["tarefas"][(P, "T-002")]))
+
 # -- só na máquina: sem história dos planos, e o plano fechado com o mesmo número de tarefa -------------------------
 
 with banca.Maquina() as m:

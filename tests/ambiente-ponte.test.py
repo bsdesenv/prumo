@@ -6,11 +6,13 @@ O HOME e o GIT_CONFIG_GLOBAL ficam num tempdir, e nada toca o $HOME real. O git 
 repositórios de prova dentro desse mesmo tempdir. A credencial de prova é montada em tempo de execução, para
 que nenhum literal dela fique no arquivo. O ambiente do processo é restaurado no fim.
 """
+import errno
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, AQUI)
@@ -68,6 +70,11 @@ def escrever(caminho, texto):
 
 def ler(caminho):
     with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def ler_bytes(caminho):
+    with open(caminho, "rb") as f:
         return f.read()
 
 
@@ -153,6 +160,20 @@ def provas(tmp):
     conferir("a pendente entra quando o sha chega ao remoto, sem repetir a outra",
              Ponte.publicar_mapa(app, True) == [f"T-2302\t{c2}"]
              and ler(destino) == f"T-2301\t{c1}\nT-2302\t{c2}\n")
+
+    # A publicação que cai no meio não corta o mapa: o de antes fica inteiro, e não sobra temporário na pasta
+    c3 = commit(app, "c.txt", "tres\n")
+    escrever(mapa_local, texto_local + f"T-2303\t{c3}\n")
+    git(app, "update-ref", "refs/remotes/origin/main", c3)
+    antes = ler_bytes(destino)
+    interrompeu = False
+    with mock.patch("os.replace", side_effect=OSError(errno.ENOSPC, "disco cheio")):
+        try:
+            Ponte.publicar_mapa(app, True)
+        except OSError:
+            interrompeu = True
+    conferir("a publicação interrompida não corta o mapa",
+             interrompeu and ler_bytes(destino) == antes and os.listdir(os.path.dirname(destino)) == ["mapa-tarefas.tsv"])
 
 
 def main():

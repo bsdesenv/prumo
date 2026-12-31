@@ -10,8 +10,14 @@
 
 set -u
 orig=$(cd "$(dirname "$0")" && pwd)
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/prumo-mapa.XXXXXX")
 trap 'chmod -R u+w "$tmp"; rm -r "$tmp"' EXIT
+# A casa e a configuração do git são deste teste: nada do HOME de quem roda entra nos repositórios.
+mkdir "$tmp/casa"
+: >"$tmp/casa/gitconfig"
+HOME="$tmp/casa"
+GIT_CONFIG_GLOBAL="$tmp/casa/gitconfig"
+export HOME GIT_CONFIG_GLOBAL
 
 hooks="$tmp/hooks"
 mkdir "$hooks"
@@ -195,6 +201,18 @@ plano "$r" spec/features/f.md em-implementacao pendente
 avisa "feature em implementacao com tarefa aberta"
 plano "$r" spec/features/f.md aprovado concluida
 calado "feature aprovada com todas concluidas"
+
+echo "o mapa que viaja cala o aviso"
+r=$(novo_repo viaja neutra sem)
+plano "$r" docs/plans/p.md aprovado concluida
+commitar "$r" v1.txt ""
+conferir "sem o mapa que viaja, o commit comum avisa" 1 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
+printf 'T-001\t%s\n' "$(git -C "$r" rev-parse HEAD)" >"$r/docs/plans/mapa-tarefas.tsv"
+commitar "$r" v2.txt ""
+conferir "a tarefa só no mapa que viaja cala o aviso do commit comum" "" "$(cat "$tmp/err")"
+rm "$r/docs/plans/mapa-tarefas.tsv"
+commitar "$r" v3.txt ""
+conferir "sem o mapa que viaja, o aviso volta" 1 "$(grep -c 'não diz de que tarefa' "$tmp/err")"
 
 echo "durante o rebase e o git am, sem aviso"
 r="$tmp/neutra"

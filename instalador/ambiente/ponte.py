@@ -1,8 +1,8 @@
 """A ponte do prumo ambiente (AC-2314, AC-2316): os trailers de cada commit do salvar e o mapa publicado.
 
-Só a biblioteca padrão e o contrato. Nada aqui grava no projeto, exceto publicar_mapa, que grava o
-docs/plans/mapa-tarefas.tsv do próprio projeto (a árvore de trabalho do sobreposto) e só quando o grupo
-planos está em aparte. O git do código roda com o ambiente limpo, como o do sobreposto, para não cruzar
+Só a biblioteca padrão, o contrato e a gravação atômica da borda. Nada aqui grava no projeto, exceto
+publicar_mapa, que grava o docs/plans/mapa-tarefas.tsv do próprio projeto (a árvore de trabalho do sobreposto)
+e só quando o grupo planos está em aparte. O git do código roda com o ambiente limpo, como o do sobreposto, para não cruzar
 com o git de um hook.
 
 Vazio quer dizer "sem código ainda": sem commit o Codigo-HEAD sai vazio; sem origin o Codigo-Origem e o
@@ -14,6 +14,7 @@ import re
 import subprocess
 
 from instalador.ambiente.contrato import ContratoAmbiente, VARIAVEIS_DO_PROJETO
+from instalador.borda.gravacao import gravar_texto
 
 SHA_RE = re.compile(r"[0-9a-f]{7,40}")
 TAREFA_RE = re.compile(r"T-[0-9]+")
@@ -174,6 +175,5 @@ class Ponte:
                 novas.append(linha)
         if novas:
             os.makedirs(os.path.dirname(destino), exist_ok=True)
-            with open(destino, "w", encoding="utf-8", newline="\n") as f:
-                f.write("".join(linha + "\n" for linha in existentes + novas))
+            gravar_texto(destino, "".join(linha + "\n" for linha in existentes + novas), newline="\n")
         return novas

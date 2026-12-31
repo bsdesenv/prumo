@@ -442,7 +442,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - executor: pleno
 - decidir: código não lido: como o `troca.py` acha a raiz do projeto e que variáveis de ambiente do git ele tira ao chamar outro programa
 
-### T-3706 — O mapa de tarefas de todos [pendente]
+### T-3706 — O mapa de tarefas de todos [concluida]
 - refs: AC-3711, AC-3712
 - depende: -
 - escreve: pecas/hooks/post-commit, pecas/hooks/mapa.test.sh, instalador/painel/historia.py, tests/painel-historia.test.py, instalador/ambiente/ponte.py, tests/ambiente-ponte.test.py
