@@ -21,6 +21,9 @@
 # sem mexer na pasta, e lê os donos de lá; sem resposta, avisa e segue; com o plano dela ausente ou quebrado lá, sai 1
 # e diz que não conferiu, com o caminho do plano para o verificar-plano.sh.
 #
+# Quem terminou a frente (`concluida:`, sem tarefa aberta) continua dona dela no envio, porque o servidor ainda a vê
+# aberta até a marca chegar lá.
+#
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `mktemp` sem molde, caminhos físicos, nomes lidos com
 # `-z`, e a rede só no `git fetch` (sem prompt: GIT_TERMINAL_PROMPT=0).
 set -u
@@ -76,6 +79,9 @@ fi
 
 ler_donos
 frente_da_sessao
+# No envio, a frente que esta pasta terminou continua dela: com o plano à parte, o servidor ainda a vê aberta
+# até a marca chegar lá.
+[ -n "$ATUAL" ] || ATUAL=$CONCLUIDA
 # O plano desta frente que o servidor não tem, ou que o validador deixa fora dos donos ou com erro (a quinta coluna),
 # não diz de quem é cada arquivo: calar seria dizer que conferiu. Lê o donos.bruto, como o validador o imprimiu; o nome
 # sai da coluna da frente (a do plano diz `compartilhado` no arquivo dos dois).

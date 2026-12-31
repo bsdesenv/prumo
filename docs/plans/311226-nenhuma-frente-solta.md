@@ -514,10 +514,10 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 - decidir: código não lido: como os testes de atualização montam um projeto na versão anterior sem baixar nada
 - motivo_depende: é a prova do conjunto, e só vale com o código e os textos prontos
 
-### T-3711 — Quem terminou a frente envia o que falta [pendente]
+### T-3711 — Quem terminou a frente envia o que falta [concluida]
 - refs: AC-3705, AC-3715
 - depende: T-3710
-- escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, pecas/scripts/frentes/indice.sh, pecas/scripts/frentes/faixa.sh, tests/frentes-saida.test.py, docs/DOCUMENTACAO.md
+- escreve: pecas/scripts/frentes/registro.sh, pecas/scripts/frentes/registro.test.sh, pecas/scripts/frentes/indice.sh, pecas/scripts/frentes/faixa.sh, tests/frentes-saida.test.py, docs/DOCUMENTACAO.md, CHANGELOG.md
 - possui: -
 - le: -
 - contexto: leia antes "Para quem executa", C2 e C3. Com o plano à parte, quem marca a última tarefa da frente antes do `git push` é barrado nos próprios arquivos: o registro deixa de valer aqui, e o dono sai do servidor, onde a tarefa ainda está aberta. A tela manda gravar a frente, e gravar não resolve. No `registro_vale`, o ex-dono se confere antes da conta das tarefas abertas; sem tarefa aberta e com o dono igual, o `frente` diz `concluida:`. O `frente_da_sessao` do `indice.sh` a lê, e só o `faixa` a usa, no lugar da frente que não vale. O commit e a trava de edição não mudam. Na documentação, em "Quando alguém sai no meio do plano", sai a frase que manda desmarcar a tarefa; a ordem de marcar depois do envio fica, porque a marca diz aos outros que o código já está lá
@@ -532,6 +532,8 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C6) volta à ses
 ## Execução
 
 T-3710, em 31/12/2026: `sh testar.sh` inteira, com 201 harnesses verdes em 352 s, saída 0; o `git diff` da AC-3715 saiu 0.
+
+T-3711, em 31/12/2026, pelo `mecanico`, com o diff conferido pela sessão: `sh testar.sh` inteira num clone, com 201 harnesses verdes, saída 0; o `git diff` da AC-3715 saiu 0. Sem a linha do `faixa.sh`, o caso novo falha com o plano à parte.
 
 Nas etapas 1 e 4, a suíte falhou uma vez cada no `tests/instalar-equipe.test.py`, em casos diferentes. A causa não é do produto: um commit no kit no meio da suíte muda a versão que o `instalar` grava no projeto, e aí há mesmo o que enviar. Provado com um commit vazio entre duas rodadas do instalar; sem ele, 36 repetições verdes. Desde a etapa 4 a suíte inteira roda num clone próprio.
 

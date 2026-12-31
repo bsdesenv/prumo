@@ -63,6 +63,7 @@ INTEG=desenv
 ATUAL=""
 PERDIDA=""
 COM=""
+CONCLUIDA=""
 ATUAL_LIDA=0
 NFR=0
 UNICA=""
@@ -139,13 +140,14 @@ ler_donos() {
 
 # A frente da sessão, por `frentes.sh frente` (item 3): ATUAL, vazio sem frente gravada. Da frente que a sessão perdeu
 # para quem assumiu depois (C2), a saída 1 traz `perdida:` e `com:`; PERDIDA e COM só valem com as duas e sem ATUAL
-# (ver frente_perdida). Lê uma vez.
+# (ver frente_perdida). CONCLUIDA, a frente terminada (`concluida:`, C2), só o faixa.sh a usa. Lê uma vez.
 frente_da_sessao() {
   [ "$ATUAL_LIDA" -eq 0 ] || return 0
   ATUAL_LIDA=1
   ATUAL=""
   PERDIDA=""
   COM=""
+  CONCLUIDA=""
   [ -f "$CASCA" ] || return 0
   s=$(sh "$CASCA" frente 2> /dev/null)
   cod=$?
@@ -153,6 +155,7 @@ frente_da_sessao() {
   ATUAL=$(printf '%s\n' "$s" | sed -n 's/^frente:[ ]*//p' | head -1)
   PERDIDA=$(printf '%s\n' "$s" | sed -n 's/^perdida:[ ]*//p' | head -1)
   COM=$(printf '%s\n' "$s" | sed -n 's/^com:[ ]*//p' | head -1)
+  CONCLUIDA=$(printf '%s\n' "$s" | sed -n 's/^concluida:[ ]*//p' | head -1)
 }
 
 # 0 quando a sessão não tem frente gravada e a frente que ela gravou foi perdida para quem assumiu depois: a frente

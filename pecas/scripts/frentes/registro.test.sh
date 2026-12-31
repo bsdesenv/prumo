@@ -239,8 +239,9 @@ commitar "$R" "plano"
 frentes "$R" frente "$P" 1 > /dev/null
 saida=$(frentes "$R" frente)
 cod=$?
-confere registro-frente-sem-tarefa-aberta "sem frente gravada" "$saida"
-confere registro-frente-sem-tarefa-aberta 1 "$cod"
+confere frente-terminada-diz-qual "sem frente gravada
+concluida: $P.1" "$saida"
+confere frente-terminada-diz-qual 1 "$cod"
 frentes "$R" frente "$P" 2 > /dev/null
 frentes "$R" frente > /dev/null
 confere registro-frente-aberta-vale 0 "$?"
@@ -296,6 +297,17 @@ frentes "$R" frente "$P" 1 > /dev/null
 confere registro-de-ex-dono 0 "$?"
 frentes "$R" frente > /dev/null
 confere registro-de-ex-dono 0 "$?"
+
+# Terminada e assumida por outra: a frente toda concluída no plano local, com Ana em origin, diz perdida e com,
+# e não concluida.
+git -C "$R" fetch -q origin
+plano_md 2 pendente concluida pendente Ana > "$R/docs/plans/$P.md"
+saida=$(frentes "$R" frente)
+cod=$?
+confere terminada-e-assumida-diz-perdida "sem frente gravada
+perdida: $P.1
+com: Ana" "$saida"
+confere terminada-e-assumida-diz-perdida 1 "$cod"
 
 # ---- sem registro nenhum: a primeira linha só, byte a byte como antes ----
 R=$T/r11

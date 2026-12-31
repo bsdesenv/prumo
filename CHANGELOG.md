@@ -10,7 +10,7 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **Plano em andamento com erro novo não sai do computador.** O commit, a conferência antes do envio (`faixa`) e o `ambiente enviar` recusam e mostram o erro. Se você acabou de aprovar o plano, a tela dá duas saídas: consertar, ou voltar o status para `proposto`. Só o erro novo barra: o que o plano já tinha passa. Vale também com um dev só. O plano em andamento também não perde o status nem a lista de tarefas por engano. O plano que nunca teve a lista de tarefas (o bloco `plano`) se aprova e se commita como sempre. (plano 311226-nenhuma-frente-solta)
 
-- **Quem fica sabe como assumir a frente de quem saiu.** A frente é inteira de uma pessoa: você termina a sua e assume a outra. A tela diz o comando, que ali só está o que a pessoa enviou e como ver o que ficou pelo meio. O passo a passo está na documentação, em "Quando alguém sai no meio do plano". (plano 311226-nenhuma-frente-solta)
+- **Quem fica sabe como assumir a frente de quem saiu.** A frente é inteira de uma pessoa: você termina a sua e assume a outra. A tela diz o comando, que ali só está o que a pessoa enviou e como ver o que ficou pelo meio. O passo a passo está na documentação, em "Quando alguém sai no meio do plano". Quem termina a frente e marca a última tarefa antes de enviar não é mais barrado nos próprios arquivos. (plano 311226-nenhuma-frente-solta)
 
 - **Quem volta lê com quem a frente está.** Antes, quem tinha perdido a frente podia trabalhar nela sem saber. A edição, o commit e a `faixa` recusam os arquivos dela e dizem o nome de quem ficou. (plano 311226-nenhuma-frente-solta)
 

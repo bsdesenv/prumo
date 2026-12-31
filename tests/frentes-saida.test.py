@@ -27,6 +27,7 @@ FUNDACAO = "a fundação de quem saiu segue com outra pessoa"
 VOLTA = "quem volta lê com quem a frente está"
 INDIVISIVEL = "a frente é indivisível: com a sua aberta, não se assume outra"
 SEM_ERRO = "o plano aprovado por script com erro não chega a quem não o escreveu"
+TERMINADA = "frente terminada antes do envio não barra os próprios arquivos"
 
 TIPOS, CRIAR, LISTAR = "src/types/pedido.ts", "src/pedidos/criar.ts", "src/pedidos/listar.ts"
 RELATORIO, SALDO, LIVRE = "src/relatorio/relatorio.ts", "src/estoque/saldo.ts", "src/livre.ts"
@@ -283,6 +284,22 @@ def beto_termina(cena, modo):
                "[pendente]" not in plano and "dev_1: Beto" in plano and "T-004: feita por Beto." in plano, plano)
 
 
+def terminada_antes_do_envio(cena, modo):
+    """Quem termina a frente marca a última tarefa antes de enviar: o código dela passa na faixa, e o arquivo de outra
+    frente aberta barra."""
+    ana, n = cena.ana, "%s (%s): " % (TERMINADA, modo)
+    A.exigir(ana.assumir(1), "Ana assume a 1")
+    fazer(cena, ana, CRIAR, "T-002", 1)
+    A.exigir(commitar(ana, LISTAR, tarefa="T-004"), "o código da última tarefa da Ana")
+    concluir(ana, "T-004", 1, "T-004: feita por Ana.")
+    c, o, e = ana.frentes("faixa")
+    A.conferir(n + "marcada e por enviar, a faixa passa", c == 0, o + e)
+    A.exigir(commitar(ana, SALDO, "--no-verify"), "commit com o arquivo da frente 3")
+    c, o, e = ana.frentes("faixa")
+    A.conferir(n + "um arquivo de outra frente aberta barra a faixa e aparece na saída",
+               c != 0 and "%s é da frente %s.3" % (SALDO, A.P) in o + e, o + e)
+
+
 def historias(modo):
     def rodar(tmp):
         cena = CENAS[modo](tmp, tres=True)
@@ -293,6 +310,7 @@ def historias(modo):
         ana_sai(cena)
         for passo in (beto_assume, quem_nao_saiu, ana_volta, beto_termina):
             passo(cena, modo)
+        terminada_antes_do_envio(CENAS[modo](os.path.join(tmp, "terminada"), tres=True), modo)
     return rodar
 
 

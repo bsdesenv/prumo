@@ -1042,8 +1042,8 @@ sh spec/_fontes/frentes.sh faixa
 git push origin HEAD:desenv
 ```
 
-Enviado o código, marque `[concluida]` na sua última tarefa. Marcada antes, a `faixa` recusa com `não há frente
-gravada`: volte a tarefa para `[pendente]`, envie o código e marque de novo. Depois da marca:
+Enviado o código, marque `[concluida]` na sua última tarefa: a marca diz aos outros que o código já está lá. Depois da
+marca:
 
 ```sh
 npx @bsdesenv/prumo ambiente salvar

@@ -7,7 +7,9 @@
 #                                          de assumir, e saída 1
 #   frente                                 mostra o registro que vale (plano, frente e dev), saída 0, ou
 #                                          "sem frente gravada" e saída 1; de ex-dono, mais as linhas
-#                                          "perdida: <frente>" e "com: <nome>", ainda saída 1
+#                                          "perdida: <frente>" e "com: <nome>", ainda saída 1; de frente
+#                                          terminada (sem tarefa aberta e que ninguém assumiu), mais a linha
+#                                          "concluida: <frente>", ainda saída 1
 #
 # O registro é o arquivo `prumo-frente` no caminho de `git rev-parse --git-path prumo-frente`:
 # por checkout e por worktree, fora da árvore e fora do git. Quatro chaves, uma por linha:
@@ -171,9 +173,11 @@ ler_registro() {
   return 0
 }
 
-# Frente perdida e quem está com ela, quando o registro lido é de ex-dono (C2); vazios nos outros motivos.
+# Frente perdida e quem está com ela, quando o registro lido é de ex-dono (C2); a frente terminada, sem tarefa aberta e
+# que ninguém assumiu, vai a CONCLUIDA. Vazios nos outros motivos.
 EX_PERDIDA=""
 EX_COM=""
+CONCLUIDA=""
 # O registro lido vale (item 3 de ## Contratos)? 0 quando sim.
 registro_vale() {
   [ -f "$RAIZ/$R_PLANO" ] || return 1
@@ -190,13 +194,6 @@ registro_vale() {
     [ "$R_FRENTE" = "$rp" ] || return 1
     rn=""
   fi
-  # Tarefa aberta da frente: o status mora no título da tarefa no plano, não no --dados.
-  status_de "$RAIZ/$R_PLANO" > "$TMP/status.tsv"
-  abertas=$(awk -F'\t' -v n="$rn" '
-    NR == FNR { st[$1] = $2; next }
-    $1 == "tarefa" && (n == "" || $5 == n) && st[$2] != "concluida" { c++ }
-    END { print c + 0 }' "$TMP/status.tsv" "$TMP/reg.d")
-  [ "$abertas" -gt 0 ] || return 1
   # Ex-dono: o dev: gravado difere do dev_<n> de origin/<integracao>.
   if [ -n "$rn" ] && [ "$rn" -ge 1 ]; then
     od=$(dono_em_origem "$R_PLANO" "$rn")
@@ -205,6 +202,16 @@ registro_vale() {
       EX_COM=$od
       return 1
     fi
+  fi
+  # Tarefa aberta da frente: o status mora no título da tarefa no plano, não no --dados.
+  status_de "$RAIZ/$R_PLANO" > "$TMP/status.tsv"
+  abertas=$(awk -F'\t' -v n="$rn" '
+    NR == FNR { st[$1] = $2; next }
+    $1 == "tarefa" && (n == "" || $5 == n) && st[$2] != "concluida" { c++ }
+    END { print c + 0 }' "$TMP/status.tsv" "$TMP/reg.d")
+  if [ "$abertas" -eq 0 ]; then
+    CONCLUIDA=$R_FRENTE
+    return 1
   fi
   return 0
 }
@@ -218,6 +225,8 @@ if [ "$np" -eq 0 ]; then
   echo "sem frente gravada"
   if [ -n "$EX_COM" ]; then
     printf 'perdida: %s\ncom: %s\n' "$EX_PERDIDA" "$EX_COM"
+  elif [ -n "$CONCLUIDA" ]; then
+    printf 'concluida: %s\n' "$CONCLUIDA"
   fi
   exit 1
 fi
