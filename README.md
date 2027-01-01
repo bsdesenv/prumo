@@ -26,7 +26,7 @@ e confere cada entrega. Para Claude Code e OpenCode.
 </div>
 
 ```bash
-npx @bsdesenv/prumo@1.12.0 instalar
+npx @bsdesenv/prumo@1.13.0 instalar
 ```
 
 ---
@@ -89,7 +89,7 @@ O instalador confere o Node, o Python e o git antes de perguntar, e diz o que fa
 depois que você confirma:
 
 ```bash
-npx @bsdesenv/prumo@1.12.0 instalar
+npx @bsdesenv/prumo@1.13.0 instalar
 ```
 
 O instalador pergunta **Como você quer instalar?**. No **Recomendado**, não há mais o que escolher: a spec vai junto com o projeto e o resto do ambiente fica só nesta máquina. Quem chega a um projeto cuja equipe guardou o ambiente num repositório à parte escolhe **Usar o ambiente da equipe**.
@@ -178,7 +178,7 @@ projeto usa. Aqui estão os do dia a dia; `./prumo --help` mostra todos.
 | `./prumo problemas` | Lista os problemas conhecidos e como resolver cada um |
 | `./prumo remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
 
-Antes de instalar, o comando é o `npx @bsdesenv/prumo@1.12.0`. Ele também vale no lugar do `./prumo`
+Antes de instalar, o comando é o `npx @bsdesenv/prumo@1.13.0`. Ele também vale no lugar do `./prumo`
 quando o arquivo não existe: num projeto instalado por uma versão anterior, ou quando você já tem
 algo seu chamado `prumo`. Nas frentes, ali, use `sh spec/_fontes/frentes.sh`.
 
@@ -239,7 +239,8 @@ enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber
 instalar também usa), só com o servidor que você escolheu.
 
 Além disso, o `./prumo` busca o pacote do prumo no npm, como o `npx` faz. O `./prumo frentes` não:
-ele roda dos arquivos que já estão no projeto.
+ele roda dos arquivos que já estão no projeto, e só chama o pacote quando o ambiente fica num
+repositório à parte, para falar com o servidor dele.
 
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
@@ -254,7 +255,7 @@ Sim. Com tudo junto com o projeto, o colega recebe o ambiente junto com o códig
 
 A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `./prumo ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `./prumo ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
 
-O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.12.0 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
+O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.13.0 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
 
 Daí em diante os dois mudam o que precisarem: o assistente recebe no começo da conversa e envia ao fechar a tarefa, e o prumo junta o que os dois mudaram. Se os dois mudaram o mesmo trecho de um texto, o assistente mostra as duas versões e a pessoa escolhe. A [documentação técnica](docs/DOCUMENTACAO.md#o-repositório-à-parte-o-comando-prumo-ambiente) traz o resto.
 

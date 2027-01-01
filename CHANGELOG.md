@@ -4,9 +4,9 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
-## Não lançado
+## v1.13.0 (01/01/2027)
 
-- **O prumo agora tem um comando dentro do projeto.** Na raiz, `./prumo painel`, `./prumo atualizar` e os outros rodam na versão que o projeto usa. Só o `atualizar` busca a mais nova. As frentes (`./prumo frentes`) rodam dos arquivos do projeto, sem buscar o pacote. O que a tela manda rodar começa por `./prumo`; a mensagem para a equipe segue com o `npx`. (plano 311226-2-o-comando-no-projeto)
+- **O prumo agora tem um comando dentro do projeto.** Na raiz, `./prumo painel`, `./prumo atualizar` e os outros rodam na versão que o projeto usa. Só o `atualizar` busca a mais nova. As frentes (`./prumo frentes`) rodam dos arquivos do projeto, e só chamam o pacote quando o ambiente fica num repositório à parte, para falar com o servidor. O que a ajuda, o `instalar` e o `atualizar` mandam rodar começa por `./prumo`. O painel, as frentes, o `remover` e a mensagem para a equipe ficam como estavam. (plano 311226-2-o-comando-no-projeto)
 
 - **A ajuda sai por seção.** `./prumo --help` mostra Frentes, Equipe e Projeto. Fora de um projeto, o `npx` mostra como começar. `-h`, `-help`, `help` e `ajuda` valem o mesmo, e `ajuda <comando>` vale `<comando> --help`. A ajuda das frentes (`./prumo frentes --help`) separa o que você usa do que o assistente e os ganchos chamam. (plano 311226-2-o-comando-no-projeto)
 
@@ -14,19 +14,17 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 - **No Claude Code, o assistente auxiliar não assume frente pelo comando novo.** A trava das frentes barra o `./prumo frentes assumir` de um subagente, como já barrava o do `frentes.sh`. No OpenCode ela só olha a escrita de arquivo, como antes. (plano 311226-2-o-comando-no-projeto)
 
-- **Para quem já usa:** o `./prumo` chega com o `atualizar --aplicar`, ainda pelo `npx`. Onde o git ignora o `spec/_fontes`, o `.git/info/exclude` ganha as duas linhas dele. Com o ambiente à parte, ele não vai ao servidor: cada computador ganha o seu, também no `ambiente receber` e no `ambiente clonar`. (plano 311226-2-o-comando-no-projeto)
+- **Um erro no plano de dois devs não solta o arquivo do outro.** Antes, uma linha errada no plano deixava um dev editar o arquivo do outro. Um acento gravado em outra codificação fazia o mesmo, sem aviso. O plano de dois devs ou mais, quando é o único em andamento, segue dono mesmo com erro. Três erros ainda soltam os arquivos até o conserto: uma tarefa que espera por ela mesma, a linha `devs:` que não se lê e o plano que perdeu a lista de tarefas. O plano com um deles não passa no commit nem no envio. O arquivo que o plano dá a duas frentes fica recusado para as duas até o acerto. (plano 311226-nenhuma-frente-solta)
 
-- **Um erro no plano não solta o arquivo de ninguém.** Antes, uma linha errada no plano deixava um dev editar o arquivo do outro. Um acento gravado em outra codificação fazia o mesmo, sem aviso. O plano de dois devs ou mais, o único em andamento, segue dono mesmo com erro. O arquivo que o plano dá a duas frentes fica recusado para as duas até o acerto. (plano 311226-nenhuma-frente-solta)
+- **Plano em andamento com erro novo é barrado no commit e no envio.** O commit, a conferência antes do envio (`faixa`) e o `ambiente enviar` recusam e mostram o erro. Se você acabou de aprovar o plano, a tela dá duas saídas: consertar, ou voltar o status para `proposto`. Só o erro novo barra: o que o plano já tinha passa. Vale também com um dev só. O commit só é conferido com os ganchos do git do prumo ligados, e o de merge não é. O plano em andamento também não perde o status nem a lista de tarefas por engano. O plano que nunca teve a lista de tarefas (o bloco `plano`) se aprova e se commita como sempre. (plano 311226-nenhuma-frente-solta)
 
-- **Plano em andamento com erro novo não sai do computador.** O commit, a conferência antes do envio (`faixa`) e o `ambiente enviar` recusam e mostram o erro. Se você acabou de aprovar o plano, a tela dá duas saídas: consertar, ou voltar o status para `proposto`. Só o erro novo barra: o que o plano já tinha passa. Vale também com um dev só. O plano em andamento também não perde o status nem a lista de tarefas por engano. O plano que nunca teve a lista de tarefas (o bloco `plano`) se aprova e se commita como sempre. (plano 311226-nenhuma-frente-solta)
+- **Quem fica sabe como assumir a frente de quem saiu.** A frente é inteira de uma pessoa: você termina a sua e assume a outra. Ao assumir, a tela avisa que no seu computador só está o que a pessoa enviou, e mostra como ver o que ficou pelo meio. O passo a passo está na documentação, em "Quando alguém sai no meio do plano". Quem termina a frente e marca a última tarefa antes de enviar não é mais barrado nos próprios arquivos. (plano 311226-nenhuma-frente-solta)
 
-- **Quem fica sabe como assumir a frente de quem saiu.** A frente é inteira de uma pessoa: você termina a sua e assume a outra. A tela diz o comando, que ali só está o que a pessoa enviou e como ver o que ficou pelo meio. O passo a passo está na documentação, em "Quando alguém sai no meio do plano". Quem termina a frente e marca a última tarefa antes de enviar não é mais barrado nos próprios arquivos. (plano 311226-nenhuma-frente-solta)
-
-- **Quem volta lê com quem a frente está.** Antes, quem tinha perdido a frente podia trabalhar nela sem saber. A edição, o commit e a `faixa` recusam os arquivos dela e dizem o nome de quem ficou. (plano 311226-nenhuma-frente-solta)
+- **Quem volta lê com quem a frente está.** Antes, quem tinha perdido a frente podia trabalhar nela sem saber. Depois que o computador dela recebe a troca, a edição, o commit e a `faixa` recusam os arquivos da frente e dizem o nome de quem ficou. A `faixa` busca a troca sozinha. (plano 311226-nenhuma-frente-solta)
 
 - **O que o outro concluiu conta no seu computador.** Com os planos no ambiente à parte, o aviso do commit deixa de pedir a tarefa que o outro já fez, e o painel mostra os commits dele. Uma falha no meio da publicação não corta o mapa de tarefas. (plano 311226-nenhuma-frente-solta)
 
-- **Para quem já usa:** vale depois do `atualizar --aplicar`, sem gancho novo e sem passo seu. O plano que já estava em andamento com erro segue passando no commit. (plano 311226-nenhuma-frente-solta)
+- **Para quem já usa:** o `atualizar --aplicar`, ainda pelo `npx`, traz tudo, sem gancho novo. Se você editou uma peça das frentes ou da conferência do plano, todas elas esperam juntas até você escolher, e a tela diz o comando. Se o `spec/_fontes` vai no commit do projeto, o arquivo `prumo` vai também; onde o git o ignora, o `.git/info/exclude` ganha as duas linhas do `./prumo`. O plano que já estava em andamento com erro segue passando no commit, e o de dois devs ou mais passa a guardar os arquivos de cada frente. Com o ambiente à parte, o `./prumo` não vai ao servidor: cada computador ganha o seu, também no `ambiente receber` e no `ambiente clonar`. (planos 311226-2-o-comando-no-projeto e 311226-nenhuma-frente-solta)
 
 ## v1.12.0 (30/12/2026)
 

@@ -4,7 +4,7 @@
 > Pedido do dono em 31/12/2026: uma ajuda por seção, com as frentes, e um jeito de chamar o prumo no projeto sem o `npx`, sem gambiarra. Ele deu o sim no mesmo dia (ver Aprovação), e o plano começou quando o [311226](311226-nenhuma-frente-solta.md) fechou.
 > Lema: a pessoa digita `./prumo` e acha tudo o que pode fazer dali.
 
-pode sair: não — vai na mesma versão do 311226, com o aval do dono.
+pode sair: sim — é a 1.13.0, com o 311226, preparada em 01/01/2027 com o sim do dono; o envio e a publicação são dele.
 
 ## Contexto
 
