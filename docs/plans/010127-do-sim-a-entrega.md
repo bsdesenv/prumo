@@ -4,7 +4,7 @@
 > Pedido do dono em 01/01/2027: o prumo ainda depende muito do dev depois do sim. Ele leu o parecer sobre o laço e pediu o plano sem o item de atualizar os projetos, que fica para quando ele escolher.
 > Lema: a pessoa decide uma vez; o trabalho não para por falta de um "continue".
 
-pode sair: sim — concluído em 01/01/2027; sai numa versão depois da 1.13.0, e a tag e a publicação seguem do dono.
+pode sair: sim — é a 1.14.0, preparada em 01/01/2027; a tag e a publicação são do dono.
 
 ## Contexto
 
