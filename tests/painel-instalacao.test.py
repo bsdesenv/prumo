@@ -80,7 +80,9 @@ def clonar_o_kit(caixa):
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
     def git(pasta, *args):
-        return subprocess.run(["git", "-C", pasta, "-c", "user.name=Teste", "-c", "user.email=teste@exemplo.test", *args],
+        # Sem a manutenção em segundo plano: a trava dela (maintenance.lock) sumia no meio da cópia do clone.
+        return subprocess.run(["git", "-C", pasta, "-c", "maintenance.auto=false", "-c", "user.name=Teste",
+                               "-c", "user.email=teste@exemplo.test", *args],
                               env=env, check=True, capture_output=True, timeout=120).stdout.decode("utf-8")
 
     git(RAIZ, "clone", "-q", RAIZ, kit)
