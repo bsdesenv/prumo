@@ -81,6 +81,10 @@ PERGUNTAS_DO_KIT = ("Edit(.mcp.json)", "Edit(opencode.json)", "Edit(opencode.jso
 # a prumo_frente/ e o plugin do OpenCode). Quem as muda é a pessoa.
 PROTECOES_DO_KIT = ("Edit(**/.claude/guarda.json)", "Edit(**/.claude/hooks/guarda/**)", "Edit(**/.claude/hooks/safety-net.sh)",
                     "Edit(**/.claude/hooks/trava-*.py)", "Edit(**/.claude/hooks/prumo_frente/**)", "Edit(**/.opencode/plugins/safety-net.js)")
+# A espera do limite de uso que o kit põe no env, com os valores do settings.json do kit. Só sai a chave que ainda
+# tem o valor do kit: a que a pessoa mudou fica.
+ENV_DO_KIT = {"CLAUDE_CODE_RETRY_WATCHDOG": "1", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "19800000",
+              "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "600000"}
 SUBCHAVES = ("opcionais", "git", "modelos")  # o kitjson mescla estas, em todos os níveis; as outras chaves de topo substituem
 
 
@@ -406,7 +410,8 @@ def citados(texto, destinos):
 def settings_sem_kit(cfg, ausentes):
     """O settings.json sem o que o kit pos e nao pode ficar, numa copia: o hook e o statusLine cujo
     comando cita peca ausente, os allows que a citam, as quatro negacoes Agent(...), as perguntas
-    do kit no ask e a regra e o evento que esse corte deixou vazios. O resto fica como estava,
+    do kit no ask, as chaves da espera que ainda têm o valor do kit, e a regra, o evento e o env que esse corte
+    deixou vazios. O resto fica como estava,
     inclusive o vazio que o projeto ja tinha. Pura: quem grava e o _reescreve."""
     novo = copy.deepcopy(cfg)
     hooks = novo.get("hooks")
@@ -452,6 +457,13 @@ def settings_sem_kit(cfg, ausentes):
                 del perm[chave]
         if not perm and cfg.get("permissions"):
             del novo["permissions"]
+    env = novo.get("env")
+    if isinstance(env, dict):
+        for chave, valor in ENV_DO_KIT.items():
+            if env.get(chave) == valor:
+                del env[chave]
+        if not env and cfg.get("env"):
+            del novo["env"]
     return novo
 
 

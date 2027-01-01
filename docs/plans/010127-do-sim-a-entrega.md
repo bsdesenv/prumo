@@ -237,7 +237,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'env_devido: as três chaves que faltam entram' tests/settings.test.py && grep -qF -e 'env_devido: a chave do projeto fica com o valor dele' tests/settings.test.py && grep -qF -e 'env_devido: formato próprio vira trecho a colar' tests/settings.test.py && sh testar.sh tests/settings.test.py tests/atualizar.test.py tests/atualizar-caracterizacao.test.py && python3 docs/plans/010127-do-sim-a-entrega/provas/espera.py
 - executor: mecanico
 
-### T-4001 — Remover o prumo tira a espera [pendente]
+### T-4001 — Remover o prumo tira a espera [concluida]
 - refs: AC-4001
 - depende: T-4000
 - escreve: instalador/acoes.py, tests/remocao.test.py

@@ -486,6 +486,21 @@ def main():
         conferir("settings igual ao modelo do kit: sai inteiro, sem reescrever",
                  ".claude/settings.json" in apaga3 and not any(a["tipo"] == "reescreve" for a in acoes3))
 
+        # --- env: a espera do limite que o kit põe sai; a chave que a pessoa mudou fica ---
+        do_kit_env = {"CLAUDE_CODE_RETRY_WATCHDOG": "1", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "19800000",
+                      "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "600000"}
+        with open(os.path.join(AQUI, "pecas", "claude", "settings.json"), encoding="utf-8") as f:
+            env_do_kit = json.load(f)["env"]
+        conferir("env: a lista da remoção é a do settings do kit",
+                 acoes.ENV_DO_KIT == {k: v for k, v in env_do_kit.items() if k.startswith("CLAUDE_CODE_RETRY_WATCHDOG")})
+        mudada = {**do_kit_env, "CLAUDE_CODE_RETRY_WATCHDOG": "0", "BASH_MAX_OUTPUT_LENGTH": "15000"}
+        conferir("env: a remoção tira as do kit e deixa a mudada",
+                 acoes.settings_sem_kit({"env": mudada}, set())
+                 == {"env": {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "BASH_MAX_OUTPUT_LENGTH": "15000"}}
+                 and acoes.settings_sem_kit({"env": dict(do_kit_env)}, set()) == {}
+                 and acoes.settings_sem_kit({"env": {}}, set()) == {"env": {}}
+                 and acoes.settings_sem_kit({"env": "texto"}, set()) == {"env": "texto"})
+
         # --- o que o kit entregou e aposentou: o remover o reconhece, e a regra que sai do settings.json é só a da peça ---
         def blob_de_texto(texto):
             dados = texto.encode("utf-8")
