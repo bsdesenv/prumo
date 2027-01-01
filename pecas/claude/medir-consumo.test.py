@@ -454,6 +454,101 @@ def montar_bash_tamanho(home, raiz):
         json.dump({"agentType": "mecanico"}, f)
 
 
+def pessoa_msg(texto, **campos):
+    """Linha de usuário com o texto que a pessoa digita; `campos` leva o que o caso muda (origin, isMeta...)."""
+    o = {"type": "user", "timestamp": "2026-09-01T12:00:03Z", "message": {"role": "user", "content": texto}}
+    o.update(campos)
+    return json.dumps(o)
+
+
+def linha_pessoa(saida):
+    """A linha PESSOA que o medidor imprime, ou None sem ela."""
+    return next((l for l in saida.splitlines() if l.startswith("PESSOA ")), None)
+
+
+def montar_pessoa(home, raiz):
+    """Fixture da pessoa no Claude Code: três mensagens, a segunda logo depois da resposta com erro da API, e
+    uma pergunta do assistente (AskUserQuestion) cujo resultado não é mensagem."""
+    u = uso(1000, 0, 0, 10)
+    erro = json.dumps({"type": "assistant", "timestamp": "2026-09-01T12:00:02Z", "isApiErrorMessage": True,
+                       "message": {"role": "assistant", "content": [{"type": "text", "text": "limite"}]}})
+    sessao_em(home, raiz, "p", [
+        linha("p1", "claude-sonnet-5-5", u, {"type": "text", "text": "ok"}),
+        pessoa_msg("primeira"),
+        erro,
+        pessoa_msg("retomei"),
+        linha("p2", "claude-sonnet-5-5", u, {"type": "tool_use", "id": "pq1", "name": "AskUserQuestion", "input": {}}),
+        resultado("pq1", "resposta", erro=False),
+        pessoa_msg("sim")])
+
+
+def montar_pessoa_fora(home, raiz):
+    """Fixture do que não é gente no Claude Code: gancho, resumo de compactação, resultado de ferramenta,
+    interrupção, texto de sistema, mensagem de outra sessão, `claude -p`, lateral e subagente. Só uma é de pessoa."""
+    u = uso(1000, 0, 0, 10)
+    sessao_em(home, raiz, "f", [
+        linha("f1", "claude-sonnet-5-5", u, {"type": "text", "text": "ok"}),
+        pessoa_msg("pessoa", origin={"kind": "human"}),
+        pessoa_msg("gancho", isMeta=True),
+        resumo_compactacao("2026-09-01T12:00:04Z"),
+        resultado("f1", "saida", erro=False),
+        pessoa_msg("[Request interrupted by user]"),
+        pessoa_msg("<local-command-stdout>x</local-command-stdout>"),
+        pessoa_msg("outra sessao", origin={"kind": "peer"}),
+        pessoa_msg("coordenador", origin={"kind": "coordinator"}),
+        pessoa_msg("claude -p", entrypoint="sdk-cli"),
+        pessoa_msg("lateral", isSidechain=True)])
+    pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"), "ffffffff-0000-0000-0000-000000000000", "subagents")
+    os.makedirs(pasta)
+    with open(os.path.join(pasta, "agent-f.jsonl"), "w") as f:
+        f.write("\n".join([
+            linha("f2", "claude-haiku-5-5", u, {"type": "tool_use", "id": "fq", "name": "AskUserQuestion", "input": {}}, True),
+            pessoa_msg("subagente", isSidechain=True)]) + "\n")
+
+
+def montar_pessoa_opencode(home, raiz):
+    """Fixture da pessoa no opencode: a mesma conta, por mensagem e por sessão. Conta a mensagem da sessão raiz,
+    fora de etapa e condutor, com texto que não é synthetic; retomada é a que vem depois de erro da resposta,
+    menos MessageAbortedError; pergunta é a ferramenta question."""
+    base = os.path.join(home, ".local", "share", "opencode")
+    os.makedirs(base)
+    con = sqlite3.connect(os.path.join(base, "opencode.db"))
+    con.executescript("""
+        CREATE TABLE session (id TEXT, parent_id TEXT, directory TEXT);
+        CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
+        CREATE TABLE part (id TEXT, message_id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
+    """)
+    con.executemany("INSERT INTO session VALUES (?, ?, ?)",
+                    [("ses_pessoa", None, raiz), ("ses_filha", "ses_pessoa", raiz), ("ses_outro", None, "/outro/projeto")])
+    resposta = {"role": "assistant", "agent": "build", "modelID": "claude-sonnet-5-5", "cost": 0.1,
+                "tokens": {"input": 100, "output": 10, "cache": {"read": 1000, "write": 0}}}
+    mensagens = [  # (id, sessão, tempo, dados)
+        ("m1", "ses_pessoa", 1, resposta),
+        ("m2", "ses_pessoa", 2, {"role": "user", "agent": "build"}),
+        ("m3", "ses_pessoa", 3, {"role": "assistant", "agent": "build", "error": {"name": "APIError"}}),
+        ("m4", "ses_pessoa", 4, {"role": "user", "agent": "build"}),
+        ("m5", "ses_pessoa", 5, {"role": "assistant", "agent": "build", "error": {"name": "MessageAbortedError"}}),
+        ("m6", "ses_pessoa", 6, {"role": "user", "agent": "build"}),
+        ("m7", "ses_pessoa", 7, {"role": "assistant", "agent": "build"}),
+        ("m8", "ses_pessoa", 8, {"role": "user", "agent": "build"}),
+        ("m9", "ses_pessoa", 9, {"role": "user", "agent": "etapa"}),
+        ("m10", "ses_pessoa", 10, {"role": "user", "agent": "condutor"}),
+        ("m11", "ses_filha", 11, {"role": "user", "agent": "build"}),
+        ("m12", "ses_outro", 12, {"role": "user", "agent": "build"}),
+    ]
+    con.executemany("INSERT INTO message VALUES (?, ?, ?, ?)", [(m, s, t, json.dumps(d)) for m, s, t, d in mensagens])
+    texto, sintetico = {"type": "text", "text": "x"}, {"type": "text", "text": "x", "synthetic": True}
+    partes = [  # (mensagem, sessão, dados da parte)
+        ("m2", "ses_pessoa", texto), ("m4", "ses_pessoa", texto), ("m6", "ses_pessoa", texto),
+        ("m7", "ses_pessoa", {"type": "tool", "tool": "question"}), ("m8", "ses_pessoa", sintetico),
+        ("m9", "ses_pessoa", texto), ("m10", "ses_pessoa", texto), ("m11", "ses_filha", texto), ("m12", "ses_outro", texto),
+    ]
+    con.executemany("INSERT INTO part VALUES (?, ?, ?, ?, ?)",
+                    [(f"p{m}", m, s, 1, json.dumps(d)) for m, s, d in partes])
+    con.commit()
+    con.close()
+
+
 def git(repo, *args, quando=None):
     """Roda o git num repositorio de fixture, sem hook nem assinatura e com data de commit fixa."""
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
@@ -1883,6 +1978,7 @@ AGENTE  pleno                               1 chamadas  cache lido   100k  US$  
 SEM PRECO, fora do custo: claude-desconhecido-9 (1 chamadas)
 USO FORA DA CONTA (iteracao que nao e da resposta, como a do advisor): advisor_message (1)
 SESSOES 7, mediana US$ 0.18 por sessao | mais caras: aaaaaaaa US$ 2.79 (57% do custo, 81% do contexto, 1/12 chamadas de subagente) | bbbbbbbb US$ 1.03 (21% do custo, 6% do contexto, 1/12 chamadas de subagente) | 11111111 US$ 0.93 (19% do custo, 8% do contexto, 3/12 chamadas de subagente)
+PESSOA 0 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente
   CONCENTRADA: a sessao aaaaaaaa responde por 57% do custo e 81% do contexto. Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha
   CONCENTRADA: a sessao dddddddd responde por 50% das chamadas de subagente. Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha
 O QUE OCUPA O CONTEXTO (tokens estimados x chamadas seguintes):
@@ -1925,6 +2021,7 @@ MODELO  pro-x                               1 chamadas  cache lido     1k  US$  
 AGENTE  build                               1 chamadas  cache lido     1k  US$      0.50
 AGENTE  pro                                 1 chamadas  cache lido     1k  US$      0.10
 SESSOES 1, mediana US$ 0.60 por sessao | mais caras: ses_raiz US$ 0.60 (100% do custo, 100% do contexto, 1/1 chamadas de subagente)
+PESSOA 0 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente
 O QUE OCUPA O CONTEXTO (bytes gravados por tipo de parte):
   tool:bash                                     0k  100.0%
 """
@@ -1941,6 +2038,7 @@ DELEGACAO 0.0% das chamadas em subagente (0/1), meta 50% VIOLADA: tarefa fechada
 MODELO  claude-desconhecido-9               1 chamadas  cache lido     1k  US$      0.00
 SEM PRECO, fora do custo: claude-desconhecido-9 (1 chamadas)
 SESSOES 1, mediana US$ 0.00 por sessao | mais caras: s US$ 0.00 (0% do custo, 100% do contexto, 0/0 chamadas de subagente)
+PESSOA 0 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente
 O QUE OCUPA O CONTEXTO (x):
 """
 RETORNO_SEM_PRECO = ("{'media': 1000, 'pct_acima': 0.0, 'pct_lote': 0.0, 'pct_delegacao': 0.0, 'saida_media': 10, "
@@ -1956,6 +2054,7 @@ LOTE 0.0% das respostas com 1 ferramenta, meta abaixo de 60% ()
 DELEGACAO 0.0% das chamadas em subagente (0/12), sem meta: a sessao ja roda no modelo barato
 MODELO  claude-sonnet-5-5                  12 chamadas  cache lido     1M  US$      0.12
 SESSOES 1, mediana US$ 0.12 por sessao | mais caras: s US$ 0.12 (100% do custo, 100% do contexto, 0/0 chamadas de subagente)
+PESSOA 0 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente
 O QUE OCUPA O CONTEXTO (x):
 """
 RETORNO_MEDIANA = ("{'media': 99583, 'pct_acima': 8.3, 'pct_lote': 0.0, 'pct_delegacao': 0.0, 'saida_media': 10, "
@@ -1977,6 +2076,29 @@ for i, (saida_obtida, ret_obtido) in enumerate(obtido_resumir):
     saida_esperada, ret_esperado = ESPERADO_RESUMIR[i] if ESPERADO_RESUMIR and i < len(ESPERADO_RESUMIR) else (None, None)
     conferir(f"caracterização do resumir, caso {i}: a saída igual byte a byte", saida_obtida == saida_esperada)
     conferir(f"caracterização do resumir, caso {i}: o retorno igual", ret_obtido == ret_esperado)
+
+
+# A pessoa: o que conta como mensagem, o que vem depois de erro e as perguntas
+with tempfile.TemporaryDirectory() as tmp:
+    home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))
+    os.makedirs(raiz)
+    montar_pessoa(home, raiz)
+    conferir("pessoa: mensagens, retomadas e perguntas",
+             linha_pessoa(rodar(home, raiz)) == "PESSOA 3 mensagens, 1 logo depois de limite ou erro (33%) | 1 perguntas do assistente")
+# O que não é gente não conta: só a mensagem com origin human entra
+with tempfile.TemporaryDirectory() as tmp:
+    home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))
+    os.makedirs(raiz)
+    montar_pessoa_fora(home, raiz)
+    conferir("pessoa: o que não é gente não conta",
+             linha_pessoa(rodar(home, raiz)) == "PESSOA 1 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente")
+# No opencode, a mesma conta: sessão filha, etapa, condutor e parte synthetic ficam de fora
+with tempfile.TemporaryDirectory() as tmp:
+    home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))
+    os.makedirs(raiz)
+    montar_pessoa_opencode(home, raiz)
+    conferir("pessoa: a mesma conta no opencode",
+             linha_pessoa(rodar(home, raiz)) == "PESSOA 3 mensagens, 1 logo depois de limite ou erro (33%) | 1 perguntas do assistente")
 
 
 falhas = [nome for nome, ok in casos if not ok]

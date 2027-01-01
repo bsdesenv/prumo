@@ -311,6 +311,7 @@ def novo(rotulo_ocupacao):
         "acerto_dia": collections.defaultdict(collections.Counter),  # (grupo, dia) -> leitura, total, chamadas
         "eventos": [],  # cada regravacao inteira: (US$, grupo, quando, sessao, tokens, causa, detalhe)
         "raciocinio": collections.defaultdict(collections.Counter),  # da principal, por esforco
+        "pessoa": collections.Counter(),  # mensagens de pessoa, as logo depois de limite ou erro, e perguntas do assistente
         # Cargas pela ferramenta Skill por (skill, principal|subagentes). None onde o runtime nao a mede
         # (o opencode): a linha SKILLS sai so onde a conta existe, e la sai mesmo com zero.
         "skills": None,
@@ -530,6 +531,41 @@ def classe_erro(o, b, texto):
     return "ambiente" if negado else "falha"
 
 
+def pessoa_do_claude(linhas):
+    """Mensagens de pessoa de um transcript principal: a entrada de usuario que nao e resultado de
+    ferramenta, gancho (isMeta), resumo de compactacao, subagente (isSidechain), `claude -p` (sdk-) nem
+    mensagem de outra sessao (origin que nao e human). Sem origin, nao pode comecar por < nem por
+    [Request interrupted. Retomada e a que vem logo depois de resposta com isApiErrorMessage; pergunta e
+    o tool_use AskUserQuestion do assistente, uma vez por id."""
+    conta = collections.Counter()
+    erro_antes, perguntas = False, set()
+    for o in linhas:
+        cont = (o.get("message") or {}).get("content")
+        blocos = cont if isinstance(cont, list) else []
+        if o.get("type") == "assistant":
+            erro_antes = bool(o.get("isApiErrorMessage"))
+            perguntas.update(b.get("id") for b in blocos if isinstance(b, dict) and b.get("name") == "AskUserQuestion")
+            continue
+        if o.get("type") != "user" or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
+            continue
+        if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocos):
+            continue
+        if str(o.get("entrypoint") or "").startswith("sdk-"):
+            continue
+        texto = cont if isinstance(cont, str) else " ".join(b.get("text") or "" for b in blocos if isinstance(b, dict))
+        origem = o.get("origin")
+        if isinstance(origem, dict):
+            if origem.get("kind") != "human":
+                continue
+        elif texto.startswith(("<", "[Request interrupted")):
+            continue
+        conta["mensagens"] += 1
+        if erro_antes:
+            conta["retomadas"] += 1
+    conta["perguntas"] = len(perguntas)
+    return conta
+
+
 def medir_claude(desde, so_sessao=None):
     """Claude Code. Uma resposta da API vira varias linhas do .jsonl, uma por bloco, com o mesmo
     message.id e o usage repetido: conta uma chamada por id, com o ultimo usage. Contar por linha
@@ -556,6 +592,8 @@ def medir_claude(desde, so_sessao=None):
         sessao = sessao_id[:8]
         linhas, abre_dentro = ler(fp, desde)
         agente = tipo_subagente(fp) if sub else None
+        if not sub:  # a pessoa fala no transcript principal; o subagente e da conversa que o chamou
+            d["pessoa"].update(pessoa_do_claude(linhas))
         ultimo, inicio, esforco, quando, versao = {}, {}, {}, {}, {}
         marcas = [i for i, o in enumerate(linhas) if o.get("isCompactSummary")]
         escrito, vistos = collections.Counter(), set()  # caracteres escritos por id e os blocos ja somados
@@ -736,6 +774,40 @@ def medir_claude(desde, so_sessao=None):
     return d
 
 
+def pessoa_do_opencode(con, args, so_sessao):
+    """Mensagens de pessoa do opencode: as de sessao raiz (sem parent_id), fora dos agentes etapa e condutor,
+    com parte de texto que nao e synthetic. Retomada e a que vem logo depois de resposta com erro, menos
+    MessageAbortedError; pergunta e a ferramenta question, uma por parte."""
+    conta = collections.Counter()
+    partes = collections.defaultdict(list)
+    for mid, tipo, ferramenta, sintetica in con.execute(
+        """SELECT p.message_id, json_extract(p.data, '$.type'), json_extract(p.data, '$.tool'), json_extract(p.data, '$.synthetic')
+           FROM part p JOIN message m ON m.id = p.message_id JOIN session s ON s.id = m.session_id
+           WHERE s.directory = ? AND m.time_created >= ?""",
+        args,
+    ):
+        partes[mid].append((tipo, ferramenta, sintetica))
+    erro_antes = {}
+    for mid, sessao, pai, dados in con.execute(
+        """SELECT m.id, m.session_id, s.parent_id, m.data FROM message m JOIN session s ON s.id = m.session_id
+           WHERE s.directory = ? AND m.time_created >= ? ORDER BY m.time_created""",
+        args,
+    ):
+        if pai is not None or (so_sessao and not sessao.startswith(so_sessao)):
+            continue  # a filha e de subagente; a de outra sessao fica fora do pedido
+        o = json.loads(dados)
+        if o.get("role") == "assistant":
+            erro = o.get("error")
+            erro_antes[sessao] = bool(erro) and (erro.get("name") if isinstance(erro, dict) else None) != "MessageAbortedError"
+            conta["perguntas"] += sum(1 for tipo, ferramenta, _ in partes[mid] if tipo == "tool" and ferramenta == "question")
+        elif o.get("role") == "user" and o.get("agent") not in ("etapa", "condutor") and any(
+                tipo == "text" and not sintetica for tipo, _, sintetica in partes[mid]):
+            conta["mensagens"] += 1
+            if erro_antes.get(sessao):
+                conta["retomadas"] += 1
+    return conta
+
+
 def medir_opencode(desde, so_sessao=None):
     """opencode. O banco e da maquina inteira, entao so entram as sessoes abertas nesta raiz; o
     subagente roda em sessao filha, e parent_id preenchido e o sinal de delegacao."""
@@ -777,6 +849,7 @@ def medir_opencode(desde, so_sessao=None):
         args,
     ):
         d["ocupacao"][f"{tipo}:{ferramenta}" if ferramenta else tipo] += tamanho
+    d["pessoa"].update(pessoa_do_opencode(con, args, so_sessao))
     con.close()
     return d
 
@@ -1130,6 +1203,11 @@ class ResumoDoMedidor:
     eventos_total: int = 0
     eventos_caros: list = None  # as MAX_REGRAVACOES mais caras
     ttl: list = None  # (grupo, recomendacao)
+    # pessoa: mensagens, as logo depois de limite ou erro (e o % delas) e perguntas do assistente
+    pessoa_n: int = 0
+    pessoa_retomadas: int = 0
+    pessoa_pct: float = 0.0
+    pessoa_perguntas: int = 0
     # saida
     sub: int = 0
     piso: int = 0
@@ -1299,6 +1377,8 @@ def calcular_resumo(titulo, d, dias):
             itens = d["erros_falha"].most_common()
             erros_falha, erros_falha_outras = itens[:5], sum(v for _, v in itens[5:])
             erros_falha_agentes = d["erros_falha_agente"].most_common()
+    pessoa = d["pessoa"]
+    pessoa_pct = 100 * pessoa["retomadas"] / pessoa["mensagens"] if pessoa["mensagens"] else 0.0
     metricas = {"media": media, "pct_acima": round(acima, 1), "pct_lote": round(lote, 1),
                 "pct_delegacao": round(delegacao, 1), "saida_media": saida_media, "chamadas": n,
                 "custo_chamada": round(d["custo"] / n, 4), "pct_erros": round(100 * sum(d["erros"].values()) / n, 1),
@@ -1344,7 +1424,9 @@ def calcular_resumo(titulo, d, dias):
         ocupacao=ocupacao, ocupacao_recortes=ocupacao_recortes, bash_tamanho=bash_tamanho,
         bash_teto=d.get("bash_teto"), erros_total=erros_total,
         erros_classes=erros_classes, erros_bash=erros_bash, erros_ferramentas=erros_ferramentas,
-        erros_falha=erros_falha, erros_falha_outras=erros_falha_outras, erros_falha_agentes=erros_falha_agentes)
+        erros_falha=erros_falha, erros_falha_outras=erros_falha_outras, erros_falha_agentes=erros_falha_agentes,
+        pessoa_n=pessoa["mensagens"], pessoa_retomadas=pessoa["retomadas"], pessoa_pct=pessoa_pct,
+        pessoa_perguntas=pessoa["perguntas"])
 
 
 def imprimir_resumo(r, meta_delegacao=True):
@@ -1433,6 +1515,8 @@ def imprimir_resumo(r, meta_delegacao=True):
     print(f"SESSOES {r.sessoes_n}, mediana US$ {r.sessoes_mediana:.2f} por sessao | mais caras: "
           + " | ".join(f"{k} US$ {custo:.2f} ({pc:.0f}% do custo, {px:.0f}% do contexto,"
                        f" {sub}/{r.sub} chamadas de subagente)" for k, custo, pc, px, sub in r.sessoes_caras))
+    print(f"PESSOA {r.pessoa_n} mensagens, {r.pessoa_retomadas} logo depois de limite ou erro ({r.pessoa_pct:.0f}%)"
+          f" | {r.pessoa_perguntas} perguntas do assistente")
     for k, altas in r.concentradas:
         print(f"  CONCENTRADA: a sessao {k} responde por {' e '.join(f'{p:.0f}% {rotulo}' for p, rotulo in altas)}."
               " Media, delegacao e lote descrevem ela, nao um habito: nenhuma regra de roteamento sai desta medida sozinha")

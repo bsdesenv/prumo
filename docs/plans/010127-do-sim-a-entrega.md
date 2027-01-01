@@ -259,7 +259,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'env: as três chaves da espera entram' tests/ligar-no-kit.test.py && grep -qF -e 'env: só as da espera, e o que já estava fica' tests/ligar-no-kit.test.py && sh testar.sh tests/ligar-no-kit.test.py
 - executor: mecanico
 
-### T-4003 — O medidor conta as mensagens da pessoa [pendente]
+### T-4003 — O medidor conta as mensagens da pessoa [concluida]
 - refs: AC-4003
 - depende: -
 - escreve: pecas/claude/medir-consumo.py, pecas/claude/medir-consumo.test.py
