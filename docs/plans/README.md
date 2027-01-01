@@ -85,13 +85,13 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 28/12/2026 | [Parecer de consumo de 28/12/2026](281226-parecer-de-consumo.md) | proposto: o experimento 1 fica, com o gatilho novo a conferir em 11/01/2027; as duas melhorias esperam o dono |
 | 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | concluído em 30/12/2026; saiu na 1.12.0 |
 | 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | proposto, com o sim do dono de 28/12/2026: começa depois do comando no projeto |
-| 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | concluído em 31/12/2026: fecha as brechas das frentes que o dono cobrou; sai na 1.13.0 |
-| 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | concluído em 31/12/2026: o `./prumo` no projeto, com a ajuda por seção; sai na 1.13.0 |
+| 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | concluído em 31/12/2026: fecha as brechas das frentes que o dono cobrou; saiu na 1.13.0 |
+| 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | concluído em 31/12/2026: o `./prumo` no projeto, com a ajuda por seção; saiu na 1.13.0 |
 | 31/12/2026 | [A prova que vê o erro](311226-3-a-prova-que-ve-o-erro.md) | proposto: defeito e tarefa crítica com a falha vista antes, e a tela conferida no portão |
 
 ## Em andamento
 
-- a próxima versão, a 1.13.0, pronta em 01/01/2027 e à espera da publicação: [Nenhuma frente solta](311226-nenhuma-frente-solta.md) e [O comando dentro do projeto](311226-2-o-comando-no-projeto.md).
+- a 1.13.0, publicada em 01/01/2027: [Nenhuma frente solta](311226-nenhuma-frente-solta.md) e [O comando dentro do projeto](311226-2-o-comando-no-projeto.md).
 - a 1.12.0, publicada em 30/12/2026: [O painel no computador](281226-2-o-painel-no-computador.md). A 1.11.0, [Uma trava só](271226-uma-trava-so.md), foi publicada em 29/12/2026.
 - concluído em 30/12/2026: [O painel no computador](281226-2-o-painel-no-computador.md), a primeira das duas entregas do [desenho do painel](251226-2-o-painel-no-readme.md); depois dele, [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md). A segunda entrega do painel, no servidor, espera a prova que o desenho pede.
 
