@@ -88,7 +88,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | concluído em 31/12/2026: fecha as brechas das frentes que o dono cobrou; saiu na 1.13.0 |
 | 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | concluído em 31/12/2026: o `./prumo` no projeto, com a ajuda por seção; saiu na 1.13.0 |
 | 31/12/2026 | [A prova que vê o erro](311226-3-a-prova-que-ve-o-erro.md) | proposto: defeito e tarefa crítica com a falha vista antes, e a tela conferida no portão |
-| 01/01/2027 | [Do sim até a entrega](010127-do-sim-a-entrega.md) | aprovado em 01/01/2027, à frente do 281226-3: a sessão espera o limite e volta sozinha, e o sim pode valer até a produção |
+| 01/01/2027 | [Do sim até a entrega](010127-do-sim-a-entrega.md) | concluído em 01/01/2027: a sessão espera o limite e volta sozinha, e o sim pode valer até a produção |
 
 ## Em andamento
 

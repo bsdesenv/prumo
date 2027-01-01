@@ -1,10 +1,10 @@
 # Do sim até a entrega
 
-> 01/01/2027 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 01/01/2027 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Pedido do dono em 01/01/2027: o prumo ainda depende muito do dev depois do sim. Ele leu o parecer sobre o laço e pediu o plano sem o item de atualizar os projetos, que fica para quando ele escolher.
 > Lema: a pessoa decide uma vez; o trabalho não para por falta de um "continue".
 
-pode sair: não — não começou; sai numa versão depois da 1.13.0, com o aval do dono.
+pode sair: sim — concluído em 01/01/2027; sai numa versão depois da 1.13.0, e a tag e a publicação seguem do dono.
 
 ## Contexto
 
@@ -343,6 +343,25 @@ Etapa 3 concluída em 01/01/2027: T-4008, pelo `mecanico`, sem subida. O portão
 
 Juízo do plano, antes da aprovação: 1 juiz, lente de coerência e execução, em 01/01/2027. Não fechou: 1 BLOQUEIA (a T-4000 quebrava o `tests/atualizar.test.py`, fora do `escreve`), 3 CORRIGE (o item 11 valia no fim da fase, e não do plano; o passo que punha `pode sair: sim` não servia para nada; o plano `pronta` ainda barrava a versão) e 1 NOTA (o item 7 sem a exceção). Os cinco corrigidos no texto e nos trechos, e os trechos provados de novo. A lente de trava corre sobre o diff da T-4000 e da T-4004.
 
+Fechamento em 01/01/2027. Revisão por cláusula por 2 `pleno`: nenhuma cláusula sem prova, fora o que os "Limites aceitos" já declaram. Corrigido:
+
+- o medidor não contava a mensagem digitada em fila e contava de novo a copiada por sessão retomada. Neste repositório, a linha `PESSOA` passa de 593 e 96 (16%) para 621 e 88 (14%): é a base da D7 daqui em diante;
+- bordas sem teste: o `pode-sair` no item 11, o plano proposto com tarefa concluída, o ponteiro do `navegador` para os tamanhos de tela e as três chaves uma a uma;
+- o teto da espera é por tempo, e não por tipo de limite: um limite da semana que libera antes de 5h30 também é esperado. A documentação diz isso; o texto do AC-4000 ("o limite da semana para na hora") ficou como o dono aprovou.
+
+Ficou, menor: o script dos tamanhos de tela é conferido por texto, e foi provado no Chrome em 01/01/2027; as frases da documentação não são conferidas uma a uma; no OpenCode, pela leitura do filtro e sem medida, `opencode run` conta como mensagem da pessoa; a conferência nos tamanhos de tela não foi exercitada no OpenCode, e a nota do `qa.md` ("lá só `take_snapshot`") pode ser lida como sem `emulate`.
+
+Fora deste plano, visto na correção: as chamadas e o custo do medidor repetem o que uma sessão retomada copia, cerca de 11% a mais neste repositório (4.048 contagens a mais em 35.891 respostas). Pede tarefa própria.
+
+Roteamento: leve 9, pleno 0; subidas: nenhuma; custo por executor nesta fase: etapa US$ 5,01, pleno US$ 1,59 (a revisão e a correção do medidor), juiz-forte US$ 0,63, mecanico US$ 0,47, a sessão principal e o resto US$ 1,63, no total US$ 9,33.
+
+Depois do fechamento, a pedido do dono em 01/01/2027, dois pontos desta fase foram tratados, com a decisão delegada à sessão:
+
+- o medidor conta uma vez a chamada que a sessão retomada copia. Neste repositório, 40.005 chamadas e US$ 2.669 passam a 36.012 e US$ 2.383. A linha de base antiga pede para ser regravada, no medidor e no aviso de consumo;
+- a espera do CI vai até 2 horas. No Claude Code ela roda em segundo plano (`ci --fechar --longo`, teto de 6.600 s, abaixo do corte da ferramenta); no subagente síncrono e no OpenCode, em blocos de 9 minutos.
+
+A rodada de CI do d223ca5, com as 9 tarefas e a revisão, caiu só no macOS, em `tests/guarda-mutacao.test.py`, na prova de tempo do prazo. O arquivo não muda desde 28/12/2026 e passou no mesmo job nos dois commits anteriores.
+
 ## Conferência
 
 Painel: 2 juízes · coerência e execução (T-4000, T-4004) · trava e segurança (T-4000, T-4004)
@@ -350,6 +369,7 @@ coerência e execução · antes da aprovação, em `## Execução` · 1 BLOQUEI
 trava e segurança · opus · 0 BLOQUEIA, 1 CORRIGE, 1 NOTA
 Aceitos: o limite do robô de CI mandava pôr `"0"` no ambiente, que não desliga; corrigido em "Limites aceitos". A NOTA é a pasta temporária do juiz, sem efeito no código.
 Rebatidos: nenhum.
+coerência e execução, sobre as duas correções · opus · 0 BLOQUEIA, 4 CORRIGE, 2 NOTA: aceitos os 4 e a nota do projeto instalado; `frentes.sh` fora do `allow` é anterior, e permissão é do dono.
 Ao dono: nenhum.
 
 ## Comunicados
