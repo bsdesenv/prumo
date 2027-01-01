@@ -2338,7 +2338,7 @@ São três chaves no `env` do `.claude/settings.json`, sempre juntas:
 | Chave | Valor | O que faz |
 |---|---|---|
 | `CLAUDE_CODE_RETRY_WATCHDOG` | `"1"` | Liga a espera |
-| `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` | `"19800000"` | O teto, de 5h30. Limite que só libera depois disso, como o da semana costuma ser, para a sessão na hora |
+| `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` | `"19800000"` | O teto, de 5h30. O que só libera depois disso para a sessão na hora, em geral o limite da semana; o que libera antes, de qualquer tipo, ela espera |
 | `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` | `"600000"` | Confere de novo a cada 10 minutos, para voltar antes se o limite cair |
 
 **Para desligar,** ponha `"CLAUDE_CODE_RETRY_WATCHDOG": "0"` no `env` do `.claude/settings.json`, e vale para todo o
