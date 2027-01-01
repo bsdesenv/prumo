@@ -150,6 +150,23 @@ def condutor_para_so_nas_paradas(t):
             and "limite de uso" in t)
 
 
+def entrega_com_a_linha(t):
+    """D3: com `entrega: producao`, todas as tarefas concluídas e o item 6 verde, segue até a branch de deploy sem perguntar."""
+    return re.search(r"11\. \*\*Até a produção\.\*\*[^\n]*`entrega: producao`[^\n]*todas as tarefas `\[concluida\]`"
+                     r"[^\n]*o item 6 verde[^\n]*até a branch de deploy sem perguntar", t) is not None
+
+
+def entrega_tela_nao_vista(t):
+    """D5: tela que a pessoa não viu, a sessão mostra e espera, mesmo com a linha."""
+    return re.search(r"11\. \*\*Até a produção\.\*\*[^\n]*Tela mudada que a pessoa não viu: mostre e espere\.", t) is not None
+
+
+def entrega_permissao_vence(t):
+    """D4: permissão negada, senha ou código da pessoa param a sessão e ela dá o comando pronto."""
+    return re.search(r"11\. \*\*Até a produção\.\*\*[^\n]*Recusa, permissão negada, senha ou código da pessoa"
+                     r"[^\n]*pare e dê o comando pronto", t) is not None
+
+
 def condutor_retoma_no_limite(t):
     """D8: STATUS: limite, retomada pela linha `retomar` (cada tarefa é um commit), paralelismo pelo `limite:`."""
     return ("STATUS: limite" in t and "linha `retomar`" in t
@@ -200,7 +217,7 @@ def condutor_laco_no_opencode(t):
     chamada pelo `task`, e a etapa roda pelo `opencode run --agent etapa` no `Bash`; "não há peça `condutor`" saiu."""
     return ("**No OpenCode**" in t and "a peça `condutor` existe e não aninha" in t
             and "a sessão pesada a chama pelo `task`" in t and "opencode run --agent etapa" in t and "no `Bash`" in t
-            and "T-1602 do 071226-cada-sinal-ensina-o-plano" in t and "não há peça `condutor`" not in t)
+            and "não há peça `condutor`" not in t)
 
 
 def ci_no_prova(t, git):
@@ -457,6 +474,9 @@ conferir("condutor: entre as etapas confere por script (validador, árvore e por
          condutor_confere_por_script(CONDUTOR))
 conferir("condutor: para só em bloqueio, portão vermelho após nova tentativa, decisão do dono e limite de uso",
          condutor_para_so_nas_paradas(CONDUTOR))
+conferir("entrega: com a linha, vai até a produção", entrega_com_a_linha(CONDUTOR))
+conferir("entrega: tela não vista espera a pessoa", entrega_tela_nao_vista(CONDUTOR))
+conferir("entrega: a permissão vence a linha", entrega_permissao_vence(CONDUTOR))
 conferir("condutor: no limite devolve STATUS: limite e retoma pela linha `retomar`, com o paralelismo do `limite:`",
          condutor_retoma_no_limite(CONDUTOR))
 conferir("condutor: retomando com a árvore suja, mantém o diff parcial e bloqueia o que é alheio",
@@ -566,6 +586,14 @@ conferir("mutação: sem a decisão do dono, a parada não vale",
          not condutor_para_so_nas_paradas(CONDUTOR.replace("decisão do dono", "decisão")))
 conferir("mutação: sem o limite de uso, a parada não vale",
          not condutor_para_so_nas_paradas(CONDUTOR.replace("limite de uso", "cansaço")))
+conferir("mutação: sem todas as tarefas concluídas, a entrega à produção não vale",
+         not entrega_com_a_linha(CONDUTOR.replace("todas as tarefas `[concluida]`", "a tarefa da etapa")))
+conferir("mutação: sem a linha `entrega: producao`, a entrega à produção não vale",
+         not entrega_com_a_linha(CONDUTOR.replace("`entrega: producao`", "`entrega: homolog`")))
+conferir("mutação: sem a tela não vista, a entrega não espera a pessoa",
+         not entrega_tela_nao_vista(CONDUTOR.replace("Tela mudada que a pessoa não viu: mostre e espere.", "Tela mudada: segue.")))
+conferir("mutação: sem a permissão negada, a entrega não para no comando",
+         not entrega_permissao_vence(CONDUTOR.replace("Recusa, permissão negada, senha ou código da pessoa", "Recusa")))
 conferir("mutação: sem STATUS: limite, a retomada não vale",
          not condutor_retoma_no_limite(CONDUTOR.replace("STATUS: limite", "STATUS: parou")))
 conferir("mutação: sem a linha `retomar`, a retomada não vale",

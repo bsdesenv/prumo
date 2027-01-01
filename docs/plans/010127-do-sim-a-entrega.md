@@ -292,7 +292,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'confere pode-sair-so-proposto 0' pecas/scripts/frentes/frentes.test.sh && grep -qF -e 'confere pode-sair-proposto-comecado 1' pecas/scripts/frentes/frentes.test.sh && sh testar.sh pecas/scripts/frentes/frentes.test.sh
 - executor: mecanico
 
-### T-4006 — A condução vai até a produção [pendente]
+### T-4006 — A condução vai até a produção [concluida]
 - refs: AC-4005
 - depende: T-4004, T-4005
 - escreve: pecas/spec/SKILL.md, tests/skill-spec.test.py
