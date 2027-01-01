@@ -1,6 +1,6 @@
 # O comando dentro do projeto
 
-> 31/12/2026 · kit `prumo` · arquivo vivo · status: aprovado · devs: 1 ·
+> 31/12/2026 · kit `prumo` · arquivo vivo · status: concluído · devs: 1 ·
 > Pedido do dono em 31/12/2026: uma ajuda por seção, com as frentes, e um jeito de chamar o prumo no projeto sem o `npx`, sem gambiarra. Ele deu o sim no mesmo dia (ver Aprovação), e o plano começou quando o [311226](311226-nenhuma-frente-solta.md) fechou.
 > Lema: a pessoa digita `./prumo` e acha tudo o que pode fazer dali.
 
@@ -157,7 +157,7 @@ Verificação:
 - **Dado** um comando do pacote chamado pelo `./prumo`
 - **Quando** a tela manda rodar outro comando do prumo
 - **Então** ela diz `./prumo ...`
-- **E** chamado pelo `npx`, o texto é o de hoje, menos na ajuda, que ensina o atalho onde ele existe
+- **E** chamado pelo `npx`, o texto é o de hoje, menos na ajuda e na linha do fim da instalação, que ensinam o atalho onde ele existe
 - **E** as telas do `remover`, e o `instalar` que vem depois dele, seguem com o `npx`
 - **E** nenhum arquivo gravado muda por causa do atalho, e a mensagem para a equipe segue com o `npx`
 - **E** o assistente aberto no fim da instalação não herda a variável do atalho
@@ -430,7 +430,7 @@ Etapa 3, em 31/12/2026: T-3804, pelo `pleno`. `sh testar.sh` inteira num clone, 
 - A primeira rodada da suíte reprovou o `tests/igualdade-escolhas.test.py`, que o plano não previa: o exclude dos nove casos em que o git ignora o `spec/_fontes` ganhou as duas linhas da D4. O gabarito foi regravado com o `--gravar`, e o diff dele são só essas linhas.
 - A linha do fim da instalação diz `./prumo --help` também a quem chamou pelo `npx`, como a tarefa manda, e o AC-3806 só abria exceção para a ajuda. O caso do `tests/atalho-telas.test.py` desconta essa linha exata, e nenhuma outra.
 - Quatro mutações, cada uma pega pelo caso dela: sem a linha `!/prumo/`, o nome ocupado sempre falso, o `receber` sem o atalho e a cópia editada trocada.
-- Menores, sem correção: um `instalar --etapa` sem as peças mostra a linha do `./prumo` antes de ele existir; o `ambiente clonar` direto, com o nome ocupado, pula o atalho sem dizer; um arquivo `prumo` da pessoa que ela não pode ler derruba a conta do nome ocupado.
+- Menores, sem correção: um `instalar --etapa` sem as peças mostra a linha do `./prumo` antes de ele existir; o `ambiente clonar` direto, com o nome ocupado, pula o atalho sem dizer. O terceiro, um arquivo `prumo` da pessoa que ela não pode ler, derrubava a conta do nome ocupado, e a sessão o corrigiu no fecho.
 
 Etapa 4, em 31/12/2026: T-3805, pelo `pleno`. `sh testar.sh` inteira num clone, com 204 harnesses verdes em 706 s, saída 0; o shellcheck do CI, sem aviso novo; o `git diff` da AC-3808 saiu 0. `ci: sem run (4392dbe)`.
 
@@ -455,6 +455,14 @@ Três projetos instalados com a tag `v1.12.0` de verdade e atualizados com o a34
 - No OpenCode, pelo plugin de cada projeto: todos passam, também o `assumir`, como está nos Limites aceitos. O `git reset --hard`, posto de controle, é barrado nos dois assistentes.
 - Sem conferir: um assistente aberto de verdade, o `npx` de verdade com a versão publicada e o macOS, que fica para o CI.
 - `ci: não enviado (a346c27)`, de `frentes.sh ci --fechar`: o envio é de quem coordena, e o CI do Linux e o do macOS conferem então este plano e o 311226.
+
+Fecho, em 31/12/2026, pela sessão:
+
+- O arquivo `prumo` que não se deixa ler conta como da pessoa. O caso novo do `tests/atalho.test.py` instala, atualiza e remove com ele na raiz; com o código de antes, os três caem com `PermissionError`.
+- O atalho rodou com o `npx` de verdade, de uma subpasta e com o `kit.json` em `v1.12.0-3-gabc`: respondeu o pacote 1.12.0 publicado.
+- Emenda do AC-3806: a exceção do texto pelo `npx` vale também para a linha do fim da instalação, que o AC-3808 já pedia.
+- O CI do c0c1fb1, com a etapa 1 e o 311226, saiu verde no Linux, com Python 3.8 e 3.12, e no macOS. O das etapas 2 a 5 roda com o envio deste fecho, e confere antes da tag.
+- `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 39634 chamadas, US$ 2664.58; delegação 72.7% (meta 50%); lote 70.8% de respostas com uma ferramenta (meta abaixo de 60%, violada).
 
 ## Conferência
 
