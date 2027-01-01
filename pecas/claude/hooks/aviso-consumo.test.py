@@ -74,7 +74,7 @@ AVISO_7_DIAS = ("Faz uma semana da última análise de consumo, e uma nova come�
 AVISO_OUTRO_MOTIVO = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
                       " a causa. Nada a fazer: o resumo aparece na conversa.")
 REGRAVAR = ("A linha de base de consumo é de antes da contagem que não dobra a sessão retomada, e sem ela não há"
-            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --gravar-baseline")
+            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --dias 14 --gravar-baseline")
 # Toda systemMessage que um caso recebe do hook entra aqui; o último caso confere as palavras proibidas.
 ao_usuario = []
 

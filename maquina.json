@@ -877,6 +877,20 @@
    "frase": "O `{destino}` é a `etapa` antiga, que para por arquivo fora do `escreve`: troque pela nova, e o `condutor` junto (Passo 4 do ATUALIZAR.md)."
   },
   {
+   "marcador": "até somar 20 minutos",
+   "arquivos": [".claude/agents/etapa.md", ".opencode/agents/etapa.md"],
+   "entrada": "etapa",
+   "rotulo": "etapa",
+   "frase": "O `{destino}` é a `etapa` antiga, que espera até somar 20 minutos: troque pela nova (Passo 4 do ATUALIZAR.md)."
+  },
+  {
+   "marcador": "até somar 20 minutos",
+   "arquivos": [".claude/agents/condutor.md", ".opencode/agents/condutor.md"],
+   "entrada": "condutor",
+   "rotulo": "condutor",
+   "frase": "O `{destino}` é o `condutor` antigo, que espera até somar 20 minutos: troque pela nova (Passo 4 do ATUALIZAR.md)."
+  },
+  {
    "marcador": "Write(**/.idea/**)",
    "arquivos": [".claude/settings.json"],
    "entrada": "Write",

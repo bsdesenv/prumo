@@ -267,7 +267,9 @@ def ci_espera_longa(t):
     nunca em primeiro plano; no OpenCode, sem `--longo`, chamadas de 9 minutos até somar 2 horas."""
     p = linha(t, "6. **Fechar a fase com o CI conferido.**")
     return (p != "" and "ci --fechar --longo`" in p and "run_in_background" in p and "nunca em primeiro plano" in p
-            and "corta em 10 minutos" in p and "No OpenCode, sem `--longo`" in p and "somar 2 horas" in p)
+            and "corta em 10 minutos" in p and "No OpenCode, sem `--longo`" in p and "somar 2 horas" in p
+            and "`timeout` 7200000" in p and "termina com a resposta final (subagente síncrono)" in p
+            and "o mesmo comando sem `--longo`, em primeiro plano, `timeout` 600000" in p)
 
 
 # --- as frentes entre devs: uma regra de D10 por caso, e os comunicados entre frentes
@@ -677,6 +679,12 @@ conferir("mutação ci-espera-longa: com a espera em primeiro plano, reprova",
          not ci_espera_longa(CONDUTOR.replace("nunca em primeiro plano", "em primeiro plano")))
 conferir("mutação ci-espera-longa: sem o --longo do fechamento, reprova",
          not ci_espera_longa(CONDUTOR.replace("ci --fechar --longo`", "ci --fechar`")))
+conferir("mutação ci-espera-longa: sem o timeout de 2 horas em segundo plano, reprova",
+         not ci_espera_longa(CONDUTOR.replace("`timeout` 7200000", "`timeout` 600000")))
+conferir("mutação ci-espera-longa: sem a volta síncrona de 10 minutos, reprova",
+         not ci_espera_longa(CONDUTOR.replace("termina com a resposta final (subagente síncrono)", "termina")))
+conferir("mutação ci-espera-longa: sem o timeout de 600000 da volta síncrona, reprova",
+         not ci_espera_longa(CONDUTOR.replace("o mesmo comando sem `--longo`, em primeiro plano, `timeout` 600000", "o mesmo comando")))
 
 # --- as frentes: cada regra de D10 e cada regra dos comunicados reprova sem o texto
 for nome, pads in D10.items():

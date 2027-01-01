@@ -1728,7 +1728,7 @@ def main():
     if base.get("contagem") != CONTAGEM and not sessao and (base.get("runtimes") or {}).pop("claude", None):
         base.get("git", {}).pop("custo_entrega", None)
         print(f"linha de base de {base.get('data', '?')} contou em dobro o que a sessão retomada copia: "
-              "sem DELTA do Claude Code, regrave com --gravar-baseline")
+              "sem DELTA do Claude Code, regrave com --dias 14 --gravar-baseline")
     resumo = {}
     for chave, titulo, medir in (("claude", "CLAUDE CODE", medir_claude), ("opencode", "OPENCODE", medir_opencode)):
         if SO_OPENCODE and chave == "claude":

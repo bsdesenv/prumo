@@ -32,7 +32,8 @@ Quem trabalha numa frente
 
 O assistente e os ganchos do git chamam
   prompts [--conferir] <plano>    gera os textos das frentes
-  ci [--esperar | --fechar]       a linha do CI do commit
+  ci [--esperar | --fechar] [--longo]
+                                  a linha do CI do commit
   pode-sair                       o portão do lançamento
   indice                          o commit tem arquivo de outra frente?
   planos [--ambiente] <antes> <depois>

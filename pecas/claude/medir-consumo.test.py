@@ -2177,7 +2177,7 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dump({"data": "2026-09-28", "periodo_dias": None, "runtimes": {"claude": {"chamadas": 5, "media": 900_000}}}, f)
     saida = rodar(home, raiz)
     conferir("linha de base contada em dobro pede para regravar, sem DELTA",
-             saida.count("regrave com --gravar-baseline") == 1 and "DELTA contra" not in saida)
+             saida.count("regrave com --dias 14 --gravar-baseline") == 1 and "DELTA contra" not in saida)
     rodar(home, raiz, "--gravar-baseline")
     saida = rodar(home, raiz)
     conferir("linha de base regravada volta a comparar", "DELTA contra" in saida and "regrave com" not in saida)

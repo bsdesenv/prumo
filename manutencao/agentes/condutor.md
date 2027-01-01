@@ -32,7 +32,7 @@ Ler só o que o laço usa:
 3. **Árvore suja na retomada** não se limpa: nunca `git checkout`, `git restore`, `git stash` nem `git reset`. A etapa decide o que é de tarefa aberta, e o que é de fora fica intocado.
 4. **Fechamento da fase**, com uma frente ou com várias: `sh spec/_fontes/frentes.sh ci --fechar`:
 <!--so claude-->
-`--longo` na mesma chamada: uma só, em segundo plano (`run_in_background`), espera até 2 horas sem gastar chamada de modelo. Nunca em primeiro plano, que o `Bash` corta em 10 minutos.
+`--longo` na mesma chamada, em segundo plano (`run_in_background`) com `timeout` 7200000 (sem ele, em sessão sem gente, para aos 10 min): espera até 6600 s (1h50) sem gastar chamada de modelo. Nunca em primeiro plano, que o `Bash` corta em 10 minutos. Se o retorno do `Bash` disser que o comando termina com a resposta final (subagente síncrono), o mesmo comando sem `--longo`, em primeiro plano, `timeout` 600000, repetido até somar 2 horas.
 <!--/so claude-->
 <!--so opencode-->
 Sem `--longo`: chamadas de no máximo 9 minutos, repetidas até somar 2 horas.

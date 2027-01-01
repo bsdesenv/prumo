@@ -29,9 +29,9 @@ def ler(rel):
         return f.read()
 
 
-def fonte(arq):
-    """O caminho da `etapa` do kit que vira `arq` no projeto."""
-    return "pecas/" + ("claude" if arq.startswith(".claude") else "opencode") + "/agents/etapa.md"
+def fonte(arq, peca="etapa"):
+    """O caminho da peça (`etapa`, ou `condutor`) do kit que vira `arq` no projeto."""
+    return "pecas/" + ("claude" if arq.startswith(".claude") else "opencode") + f"/agents/{peca}.md"
 
 
 MANIFESTO = json.loads(ler("maquina.json"))
@@ -107,6 +107,27 @@ with tempfile.TemporaryDirectory() as proj:
                  and "Passo 4" in r[0]["texto"])
         conferir(f"o atualizar imprime a linha do gancho ({nome})", len(linhas) == 1 and gancho in linhas[0])
     conferir("o preenchimento do teste entrou na cópia", preenchida != antiga)
+
+    # As peças de 20 minutos (T-4006): a etapa e o condutor de antes do --longo esperavam até somar 20 minutos.
+    # O atualizar avisa das duas, nos dois runtimes, sem a instância nova conter a frase.
+    for peca in ("etapa", "condutor"):
+        nova = next(d for d in MANIFESTO["lacunas_aposentadas"] if d.get("entrada") == peca and d["marcador"] == "até somar 20 minutos")
+        conferir(f"a entrada de 20 minutos da {peca} tem rótulo e os dois runtimes",
+                 nova.get("rotulo") == peca and nova["arquivos"] == [f".claude/agents/{peca}.md", f".opencode/agents/{peca}.md"])
+        for arq in nova["arquivos"]:
+            conferir(f"a {peca} nova ({fonte(arq, peca)}) não traz a frase de 20 minutos",
+                     nova["marcador"] not in ler(fonte(arq, peca)))
+            with open(os.path.join(proj, arq), "w", encoding="utf-8") as f:
+                f.write(f"# {peca}\n3. Espera. {nova['marcador']}.\n")
+            achados = [p for p in pendencias.lacunas_aposentadas(MANIFESTO, proj) if p["onde"] == arq and "somar 20 minutos" in p["texto"]]
+            conferir(f"a {peca} antiga em {arq} dá um passo, com o rótulo {peca}",
+                     len(achados) == 1 and achados[0]["rotulo"] == peca and "Passo 4" in achados[0]["texto"])
+    saida = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj], env=env,
+                           capture_output=True, text=True, cwd=proj, stdin=subprocess.DEVNULL).stdout
+    for peca in ("etapa", "condutor"):
+        for arq in (f".claude/agents/{peca}.md", f".opencode/agents/{peca}.md"):
+            linhas = [ln for ln in saida.splitlines() if f"é a `{peca}` antiga" in ln and arq in ln]
+            conferir(f"o atualizar imprime a linha de 20 minutos da {peca} em {arq}", len(linhas) == 1)
 
 if falhas:
     print(f"\n{len(falhas)} falha(s)")

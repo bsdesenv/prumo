@@ -1054,14 +1054,14 @@ confere ci-esperar-teto-padrao 4 "$cod"
 confere ci-esperar-teto-padrao 9 "$(leituras)"
 confere ci-esperar-teto-padrao 60 "$(sort -u "$GH_FALSO/dormiu")"
 
-# ci --longo (T-4006): com --longo o teto padrão é 7200 s, 120 leituras e 119 esperas de 60; PRUMO_CI_TETO vence
+# ci --longo (T-4006): com --longo o teto padrão é 6600 s, 110 leituras e 109 esperas de 60; PRUMO_CI_TETO vence
 gh_novo
 gh_resp 1 0 "$PEND"
 saida=$(cd "$R2" && PATH="$T/bin:$PATH" PRUMO_CI_INTERVALO= PRUMO_CI_TETO= "$SH" spec/_fontes/frentes.sh ci --esperar --longo 2>&1)
 cod=$?
 confere ci-longo-teto-padrao 4 "$cod"
-confere ci-longo-teto-padrao 120 "$(leituras)"
-confere ci-longo-teto-padrao 119 "$(esperas)"
+confere ci-longo-teto-padrao 110 "$(leituras)"
+confere ci-longo-teto-padrao 109 "$(esperas)"
 confere ci-longo-teto-padrao 60 "$(sort -u "$GH_FALSO/dormiu")"
 gh_novo
 gh_resp 1 0 "$PEND"
@@ -1770,7 +1770,8 @@ Quem trabalha numa frente
 
 O assistente e os ganchos do git chamam
   prompts [--conferir] <plano>    gera os textos das frentes
-  ci [--esperar | --fechar]       a linha do CI do commit
+  ci [--esperar | --fechar] [--longo]
+                                  a linha do CI do commit
   pode-sair                       o portão do lançamento
   indice                          o commit tem arquivo de outra frente?
   planos [--ambiente] <antes> <depois>

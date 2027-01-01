@@ -46,7 +46,7 @@ LIMIAR_RETRABALHO = 10  # em pontos percentuais
 RELANCE_PRECO_DIAS = 7
 # Linha de base de antes da contagem atual: sem comparação com ela, e uma linha por dia para gravar de novo.
 REGRAVAR = ("A linha de base de consumo é de antes da contagem que não dobra a sessão retomada, e sem ela não há"
-            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --gravar-baseline")
+            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --dias 14 --gravar-baseline")
 
 VARIAVEIS_CACHE_DESLIGADO = (
     "DISABLE_PROMPT_CACHING",
