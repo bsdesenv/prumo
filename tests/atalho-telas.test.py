@@ -157,12 +157,18 @@ def trocas(lado):
     return [(lado.proj, "<proj>"), (lado.base, "<lado>"), (slug(lado.proj), "<proj>"), (slug(lado.base), "<lado>")]
 
 
+def quebrado(caminho):
+    """O caminho, também quando a tela o parte em duas linhas: a quebra chega aqui como um espaço (corrido), com a
+    moldura da caixa no meio. A pasta temporária do macOS é longa, e passa da largura."""
+    return re.compile(r"(?: (?:[|│] )*)?".join(re.escape(c) for c in caminho))
+
+
 def tela(texto, lado, npx, painel):
     """A tela para comparar: o npx com a versão vira ./prumo, o projeto e a pasta viram nome, e a hora e o hash saem.
     A tela do painel fica sem a troca das variáveis: as linhas dela são comparadas como estão."""
     t = texto
     for antes, depois in trocas(lado):
-        t = t.replace(antes, depois)
+        t = quebrado(antes).sub(depois, t)
     t = npx.sub("./prumo", t)
     if not painel:
         t = VARIAVEL_TEXTO.sub("<t>", t)

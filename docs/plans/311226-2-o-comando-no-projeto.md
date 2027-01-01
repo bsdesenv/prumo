@@ -462,6 +462,7 @@ Fecho, em 31/12/2026, pela sessão:
 - O atalho rodou com o `npx` de verdade, de uma subpasta e com o `kit.json` em `v1.12.0-3-gabc`: respondeu o pacote 1.12.0 publicado.
 - Emenda do AC-3806: a exceção do texto pelo `npx` vale também para a linha do fim da instalação, que o AC-3808 já pedia.
 - O CI do c0c1fb1, com a etapa 1 e o 311226, saiu verde no Linux, com Python 3.8 e 3.12, e no macOS. O das etapas 2 a 5 roda com o envio deste fecho, e confere antes da tag.
+- O CI do b8d2623 saiu verde no Linux, com Python 3.8 e 3.12, e vermelho no macOS, só em `tests/atalho-telas.test.py`: a pasta temporária longa do macOS faz a tela partir o caminho, e a comparação não o reconhecia. Era defeito do teste, e não do comando. Corrigido e conferido aqui com pastas de 4, 50, 68 e 120 letras; o macOS confere no próximo envio.
 - `python3 pecas/claude/medir-consumo.py`, Claude Code, histórico inteiro: 39634 chamadas, US$ 2664.58; delegação 72.7% (meta 50%); lote 70.8% de respostas com uma ferramenta (meta abaixo de 60%, violada).
 
 ## Conferência
