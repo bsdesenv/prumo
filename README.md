@@ -148,20 +148,39 @@ O fim é o mesmo. A frase para o agente leva também a pasta do clone, que muda 
 | Não sabe onde fica algo | `/<nome-do-projeto>` é o mapa do projeto: onde fica cada coisa e como cada parte do código é escrita |
 | As regras parecem velhas | `/spec-analyze` compara a `spec/` com o código. Só relata, não muda nada |
 | A conta subiu | `/consumo` mede o gasto real, pelos registros que o agente já guarda na sua máquina, e sugere até cinco economias, para você aprovar |
-| Saiu versão nova | `npx @bsdesenv/prumo@1.12.0 atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
+| Saiu versão nova | `./prumo atualizar --aplicar`; se o fim pedir, escreva ao agente `continue a atualização do prumo` |
 
 Os comandos com barra são do Claude Code. No OpenCode, peça pelo nome.
 
 ## Comandos
 
-| Comando | O que faz |
+Depois de instalado, o projeto tem o arquivo `./prumo` na raiz. Ele roda o prumo na versão que o
+projeto usa. Aqui estão os do dia a dia; `./prumo --help` mostra todos.
+
+| **Frentes: dois ou mais devs no mesmo plano** | O que faz |
 |---|---|
-| `npx @bsdesenv/prumo@1.12.0 instalar` | Instala no projeto, com perguntas |
-| `npx @bsdesenv/prumo@1.12.0 atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
-| `npx @bsdesenv/prumo@1.12.0 atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
-| `npx @bsdesenv/prumo@1.12.0 painel` | Mostra o que está pronto, o que anda e o que falta, no terminal e num README só seu |
-| `npx @bsdesenv/prumo@1.12.0 remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
-| `npx @bsdesenv/prumo@1.12.0 problemas` | Lista os problemas conhecidos e como resolver cada um |
+| `./prumo frentes assumir <frente>` | Pega a sua frente e prepara o branch |
+| `./prumo frentes comunicar <destino> "<texto>"` | Manda um recado a outra frente |
+| `./prumo frentes comunicados` | Mostra os recados que chegaram |
+
+| **Equipe: o ambiente de IA guardado à parte** | O que faz |
+|---|---|
+| `./prumo ambiente receber` | Traz o que os outros enviaram |
+| `./prumo ambiente salvar` | Guarda o que você mudou |
+| `./prumo ambiente enviar` | Manda aos outros o que foi salvo |
+
+| **Projeto** | O que faz |
+|---|---|
+| `./prumo painel` | Mostra o que está pronto, o que anda e o que falta, no terminal e num README só seu |
+| `./prumo atualizar` | Mostra o que ficou velho e o que você editou, sem mudar nada |
+| `./prumo atualizar --aplicar` | Traz o que é novo; o que você editou só é trocado se você aceitar |
+| `./prumo instalar` | Termina ou muda a instalação |
+| `./prumo problemas` | Lista os problemas conhecidos e como resolver cada um |
+| `./prumo remover` | Tira o que é do prumo, com backup antes; só apaga se você disser sim |
+
+Antes de instalar, o comando é o `npx @bsdesenv/prumo@1.12.0`. Ele também vale no lugar do `./prumo`
+quando o arquivo não existe: num projeto instalado por uma versão anterior, ou quando você já tem
+algo seu chamado `prumo`. Nas frentes, ali, use `sh spec/_fontes/frentes.sh`.
 
 <details>
 <summary>Opções</summary>
@@ -219,6 +238,9 @@ pelo gh, a ferramenta de linha de comando do GitHub; e, com o ambiente de IA num
 enviar e receber esse ambiente, e trazê-lo a outra máquina (`enviar`, `receber` e `clonar`, que o
 instalar também usa), só com o servidor que você escolheu.
 
+Além disso, o `./prumo` busca o pacote do prumo no npm, como o `npx` faz. O `./prumo frentes` não:
+ele roda dos arquivos que já estão no projeto.
+
 A medição de custo não busca nada: ela só compara a data da tabela de preços e, quando a data vence,
 é o agente que confere a tabela na página do provedor.
 
@@ -230,7 +252,7 @@ Se você guardar o ambiente de IA (planos, regras e instruções do agente) num 
 <br>
 Sim. Com tudo junto com o projeto, o colega recebe o ambiente junto com o código. Ele também pode ficar num repositório só dele, como neste exemplo.
 
-A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `npx @bsdesenv/prumo@1.12.0 ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `npx @bsdesenv/prumo@1.12.0 ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
+A Ana começa o projeto e guarda o ambiente num repositório à parte. Ela cria um repositório privado e vazio no servidor (GitHub, GitLab ou outro) e, na pasta do projeto, roda `./prumo ambiente remoto <endereço>`, num terminal, que pede a confirmação dela, e depois `./prumo ambiente enviar`; só a partir daí algo sai da máquina. O primeiro envio mostra a mensagem pronta para mandar à equipe.
 
 O Beto, na pasta do projeto, roda `npx @bsdesenv/prumo@1.12.0 instalar`, escolhe "Usar o ambiente da equipe" e cola o endereço.
 
@@ -242,10 +264,10 @@ Os dois também podem dividir um mesmo plano. A Ana pede o plano ao assistente, 
 <details>
 <summary>Como vejo o que está acontecendo no projeto?</summary>
 <br>
-Na pasta do projeto, rode <code>npx @bsdesenv/prumo@1.12.0 painel</code>. Ele mostra o que está pronto, o
+Na pasta do projeto, rode <code>./prumo painel</code>. Ele mostra o que está pronto, o
 que anda, o que falta e quem espera por quem: a Ana vê ali que o Beto aguarda uma resposta dela. Grava
 também um README só seu, dentro da pasta do git, que se atualiza enquanto você trabalha. É opcional, não
-entra no commit, e <code>npx @bsdesenv/prumo@1.12.0 painel --remover</code> desliga. Os detalhes estão na
+entra no commit, e <code>./prumo painel --remover</code> desliga. Os detalhes estão na
 <a href="docs/DOCUMENTACAO.md#8b-o-painel-o-que-está-acontecendo-no-projeto">documentação técnica</a>.
 </details>
 
@@ -314,7 +336,7 @@ quem está em qual. O detalhe está na
 <details>
 <summary>E se eu não gostar?</summary>
 <br>
-<code>npx @bsdesenv/prumo@1.12.0 remover</code> tira só o que é do prumo, com um backup antes. O que
+<code>./prumo remover</code> tira só o que é do prumo, com um backup antes. O que
 você editou fica no projeto e aparece listado no fim.
 </details>
 

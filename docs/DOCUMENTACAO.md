@@ -205,7 +205,7 @@ Tarefa pequena pula as fases do meio: a profundidade é escolhida, não fixa (se
 | `python3` 3.8 ou mais novo | `python3 -V` | O roteiro para. Num projeto já instalado, as travas barram, com o motivo, toda chamada que conferem (o Bash, as ferramentas de arquivo do OpenCode e o `Agent`) até ele ser instalado; o rodapé de custo e os medidores somem calados |
 | Claude Code 2.1.295 ou mais novo | `claude --version` | Trava que falha sem decidir (script que não roda, tempo estourado) deixa a chamada passar, em vez de barrar |
 | OpenCode na linha 1.x | `opencode --version` | Na 2.x, o plugin da trava de comando destrutivo não carrega, e não há erro que mostre isso |
-| node | `node --version` | Só o OpenCode, o versionamento pelo commit e o `npx` precisam dele; o `npx` pede a 22 ou mais novo (seção 16B.1) |
+| node | `node --version` | Só o OpenCode, o versionamento pelo commit, o `npx` e o `./prumo` (fora das frentes) precisam dele; o `npx` pede a 22 ou mais novo (seção 16B.1) |
 | `effortLevel` em `high` no `~/.claude/settings.json` | `grep effortLevel ~/.claude/settings.json` | O roteiro não escreve nas configurações do usuário: ele diz o que pôr. Sem isso a sessão roda no esforço padrão do modelo, e não no que o `roteamento.md` descreve. Nada quebra e ninguém vê |
 | Um repositório git no projeto | `git status` | O hook de commit precisa de git |
 
@@ -257,6 +257,44 @@ indica, seja qual for a palavra do pedido. Com o kit fora da convenção, diga n
 Além da frase, o `instalar` roda por linha de comando: pelo clone,
 `python3 "$K/instalar.py" --projeto .`, ou pelo `npx @bsdesenv/prumo@1.12.0 instalar`. O contrato,
 as perguntas e as etapas estão na [seção 16B](#16b-o-instalador-por-linha-de-comando).
+
+**O `./prumo`, o comando dentro do projeto.** O `instalar` põe na raiz do projeto um arquivo do kit
+chamado `prumo` (o atalho, `pecas/scripts/prumo`), como o `./gradlew` do Gradle. Ele chama o prumo na
+versão que o projeto usa, sem instalar nada na máquina e sem somar dependência ao `package.json`.
+Digite `./prumo`, com ponto e barra, na raiz; numa subpasta, `../prumo`. Antes de instalar não há
+arquivo, e o comando é o `npx`.
+
+| O que você roda | O que acontece |
+|---|---|
+| `./prumo frentes <comando>` | Roda o `spec/_fontes/frentes.sh` do projeto, na pasta de quem chamou, sem buscar o pacote no npm e sem Node. `./prumo ajuda frentes` e `./prumo help frentes` valem `./prumo frentes --help` |
+| `./prumo atualizar` | Roda a versão mais nova do pacote (`npx --yes @bsdesenv/prumo@latest`), e por isso conserta também a instalação em que faltam arquivos |
+| `./prumo` com qualquer outro comando | Roda `npx --yes @bsdesenv/prumo@<versão>`, na raiz do projeto. A versão é o começo `X.Y.Z` do campo `versao` do `spec/_fontes/kit.json`; sem o arquivo, ou sem a versão nele, `latest` |
+
+Fora as frentes, ele precisa do Node, como o `npx`. O código de saída é o do comando chamado. Sem o
+`frentes.sh`, as frentes saem com `2` e mandam rodar `./prumo atualizar --aplicar`; sem o `npx`, ele
+sai com `1` e diz que o Node traz o `npx`. Num projeto cujo `kit.json` ainda diz 1.12.0, o
+`./prumo frentes --help` mostra a ajuda antiga e sai com `2`.
+
+**O que a tela diz.** Chamado pelo `./prumo`, o que a tela manda rodar começa por `./prumo`. Seguem
+com o `npx` a mensagem para a equipe, o que os ganchos do git dizem, o painel (inclusive o
+`./prumo painel --help`), as permissões do `settings.json` e as telas do `remover`, porque o arquivo
+sai junto. As mensagens das frentes seguem dizendo `frentes.sh`. O assistente também continua com o
+`npx` e o `sh spec/_fontes/frentes.sh`: a permissão dele é por esse texto.
+
+**O git e o ambiente à parte.** O arquivo acompanha o `spec/_fontes`. Onde o git do código ignora
+essa pasta, o `.git/info/exclude` ganha o par `/prumo` e `!/prumo/`; a segunda linha deixa à vista
+uma pasta com o mesmo nome. Onde o `spec/_fontes` vai no commit do projeto, o arquivo vai junto. Ele
+não viaja no [ambiente à parte](#o-repositório-à-parte-o-comando-prumo-ambiente): cada computador
+ganha o seu do pacote que está rodando, no `instalar`, no `atualizar`, no `ambiente clonar` e no
+`ambiente receber`. Assim quem está numa versão anterior não vê nada de novo no servidor. O que
+falta entra, a cópia de uma versão anterior do kit é trocada e a que você editou fica. Quem só recebe
+o ambiente ganha o arquivo no primeiro `ambiente receber` feito com a versão nova do pacote.
+
+**O nome que já é seu.** Uma pasta, um link ou um arquivo sem a marca do kit (a segunda linha dele,
+`# prumo:atalho-do-kit`) chamado `prumo` na raiz é seu: nada é criado, tocado nem posto no exclude. O
+`instalar` e o `atualizar` dizem: `prumo: já existe aqui algo chamado prumo, que é seu; o atalho não
+foi criado. Use npx @bsdesenv/prumo.` Para ganhar o `./prumo`, dê outro nome ao seu e rode
+`npx @bsdesenv/prumo@1.12.0 atualizar --aplicar`.
 
 ### 5.4. O que vai acontecer (instalação nova)
 
@@ -334,6 +372,7 @@ sh spec/_fontes/verificar-entrega.sh
 meu-projeto/
 ├── CLAUDE.md                  # instruções que o agente carrega SEMPRE. ~150 linhas
 ├── AGENTS.md                  # link simbólico para o CLAUDE.md (o OpenCode procura este nome)
+├── prumo                      # o comando do prumo neste projeto: ./prumo <comando> (seção 5.3)
 ├── .mcp.json                  # servidores MCP do Claude Code
 ├── opencode.json              # o equivalente do OpenCode, com a compactação e, se alguém os escolher, o modelo da sessão e o leve
 ├── spec/                      # a fonte de verdade. NÃO vai para o git
@@ -477,7 +516,9 @@ O Enter traz o ambiente, pelo mesmo caminho do `ambiente clonar`. Antes da busca
 
 Se quem começou ainda não terminou o segundo passo, o fim é o de sempre, com a linha que manda combinar com a equipe quem faz. A memória do assistente, que é de cada computador, não conta. Daí em diante os dois mudam o ambiente e o prumo junta; a seção "Ambiente à parte" do `CLAUDE.md` faz o assistente receber no começo da conversa e enviar ao fechar a tarefa.
 
-O comando tem sete subcomandos, rodados na raiz do projeto:
+O comando tem sete subcomandos, rodados na raiz do projeto. Num projeto instalado, no terminal, é
+`./prumo ambiente <subcomando>`; o arquivo `./prumo` não vai para o repositório à parte
+([seção 5.3](#53-o-comando)):
 
 | Comando | O que faz | Saídas |
 |---|---|---|
@@ -716,7 +757,10 @@ estão na seção seguinte.
 ### Várias frentes e vários planos ao mesmo tempo
 
 Um dev pode ter mais de uma frente, e o repositório pode ter mais de um plano em execução. O que impede
-dois trabalhos de pisar no mesmo arquivo é o git, e os comandos ficam em `sh spec/_fontes/frentes.sh`.
+dois trabalhos de pisar no mesmo arquivo é o git, e os comandos ficam em `sh spec/_fontes/frentes.sh`. No
+terminal, você chama o mesmo script por `./prumo frentes <comando>` ([seção 5.3](#53-o-comando)), e
+`./prumo frentes --help` lista os comandos: primeiro os de quem trabalha numa frente, depois os que o
+assistente e os ganchos chamam.
 
 **Ids.** O `T-NNN` é único no repositório, nos planos abertos e concluídos. Dois planos abertos com o
 mesmo id reprovam o validador. Um plano novo começa na centena seguinte à maior em uso;
@@ -766,8 +810,9 @@ enviou e como ver o que ficou no branch dela. O passo a passo está em
 [Quando alguém sai no meio do plano](#quando-alguém-sai-no-meio-do-plano).
 
 Cada frente tem o seu worktree (com o plano no ambiente à parte, a sua cópia do projeto). Quem grava a frente da
-sessão é a própria sessão do dev: no Claude Code, a trava barra `frentes.sh frente <plano>` e `assumir` vindos de
-subagente. `sh spec/_fontes/frentes.sh frente`, sem argumento, mostra a frente que vale. Numa frente ocupada,
+sessão é a própria sessão do dev: no Claude Code, a trava (`trava-frente`) lê o terminal e barra
+`frentes.sh frente <plano>` e `assumir` vindos de subagente, também pelo `./prumo frentes`. No OpenCode ela só olha
+a escrita de arquivo: não barra o `assumir` de um subagente por nenhum dos dois caminhos. `sh spec/_fontes/frentes.sh frente`, sem argumento, mostra a frente que vale. Numa frente ocupada,
 `frentes.sh frente <plano> <n>` recusa, diz com quem ela está e qual `assumir` rodar.
 
 **Com o plano no ambiente à parte.** Dois devs dividem um plano também quando os planos moram no [repositório à
@@ -900,8 +945,8 @@ Para ver o erro inteiro, rode `sh spec/_fontes/verificar-plano.sh docs/plans/meu
 parte, a recusa aparece no envio, com `recusado:` na frente, e a ordem é acertar o plano, salvar e enviar:
 
 ```sh
-npx @bsdesenv/prumo ambiente salvar
-npx @bsdesenv/prumo ambiente enviar
+./prumo ambiente salvar
+./prumo ambiente enviar
 ```
 
 A conferência é feita no commit, na `faixa` (antes de enviar o código) e no `ambiente enviar`. O `ambiente salvar`
@@ -977,7 +1022,9 @@ cada plano (`verificar-plano.sh --situacao <plano>`) e confere uma cópia dele n
 Ana está na frente 1, Beto está na frente 2, e Ana sai com a dela pela metade. A frente é inteira de uma pessoa:
 não se pausa nem se reparte. Beto termina a 2 e só depois assume a 1, toda. Quem combina a troca são as pessoas.
 
-Rode os comandos no terminal, na pasta do projeto, um por vez. Se um recusar, pare e resolva antes do seguinte.
+Rode os comandos no terminal, na raiz do projeto, um por vez. Se um recusar, pare e resolva antes do seguinte.
+Sem o `./prumo` na raiz ([seção 5.3](#53-o-comando)), troque `./prumo frentes` por `sh spec/_fontes/frentes.sh` e
+`./prumo ambiente` por `npx @bsdesenv/prumo ambiente`.
 Antes, troque:
 
 - `meu-plano`: o nome do arquivo do plano, sem `.md`;
@@ -994,7 +1041,7 @@ Com o plano no projeto:
 ```sh
 git fetch origin
 git rebase --autostash origin/desenv
-sh spec/_fontes/frentes.sh faixa
+./prumo frentes faixa
 git push origin HEAD:desenv
 git add -A
 git commit -m "chore: trabalho pela metade"
@@ -1006,11 +1053,11 @@ Com o plano no ambiente à parte:
 ```sh
 git fetch origin
 git rebase --autostash origin/desenv
-sh spec/_fontes/frentes.sh faixa
+./prumo frentes faixa
 git push origin HEAD:desenv
-npx @bsdesenv/prumo ambiente salvar
-npx @bsdesenv/prumo ambiente receber
-npx @bsdesenv/prumo ambiente enviar
+./prumo ambiente salvar
+./prumo ambiente receber
+./prumo ambiente enviar
 git add -A
 git commit -m "chore: trabalho pela metade"
 git push origin HEAD:refs/heads/frente/meu-plano.1
@@ -1028,9 +1075,9 @@ Com o plano no projeto:
 ```sh
 git fetch origin
 git rebase --autostash origin/desenv
-sh spec/_fontes/frentes.sh faixa
+./prumo frentes faixa
 git push origin HEAD:desenv
-sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Ana"
+./prumo frentes assumir meu-plano.1 --de "Ana"
 ```
 
 Com o plano no ambiente à parte:
@@ -1038,7 +1085,7 @@ Com o plano no ambiente à parte:
 ```sh
 git fetch origin
 git rebase --autostash origin/desenv
-sh spec/_fontes/frentes.sh faixa
+./prumo frentes faixa
 git push origin HEAD:desenv
 ```
 
@@ -1046,10 +1093,10 @@ Enviado o código, marque `[concluida]` na sua última tarefa: a marca diz aos o
 marca:
 
 ```sh
-npx @bsdesenv/prumo ambiente salvar
-npx @bsdesenv/prumo ambiente receber
-npx @bsdesenv/prumo ambiente enviar
-sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Ana"
+./prumo ambiente salvar
+./prumo ambiente receber
+./prumo ambiente enviar
+./prumo frentes assumir meu-plano.1 --de "Ana"
 ```
 
 O `assumir` roda na mesma pasta, troca para o branch `frente/meu-plano.1`, avisa que ali só está o que Ana enviou e
@@ -1070,15 +1117,15 @@ Com o plano no projeto:
 
 ```sh
 git fetch origin
-sh spec/_fontes/frentes.sh frente
+./prumo frentes frente
 ```
 
 Com o plano no ambiente à parte:
 
 ```sh
 git fetch origin
-npx @bsdesenv/prumo ambiente receber
-sh spec/_fontes/frentes.sh frente
+./prumo ambiente receber
+./prumo frentes frente
 ```
 
 Se a frente passou para Beto, a tela diz:
@@ -1098,7 +1145,7 @@ comandos acima começam buscando.
 Se vocês combinarem que a frente volta para Ana, Beto envia o que tem, como em "Quem sai", e Ana retoma:
 
 ```sh
-sh spec/_fontes/frentes.sh assumir meu-plano.1 --de "Beto"
+./prumo frentes assumir meu-plano.1 --de "Beto"
 git rebase origin/desenv
 ```
 
@@ -1109,7 +1156,7 @@ Se o nome depois de `com:` é o seu, só escrito de outro jeito, não houve troc
 trocando `Ana` pelo que aparece depois de `com:`:
 
 ```sh
-sh spec/_fontes/frentes.sh frente meu-plano 1 --nome "Ana"
+./prumo frentes frente meu-plano 1 --nome "Ana"
 ```
 
 **A fundação (a frente 0)** não tem dono fixo: se quem cuidava dela saiu, qualquer pessoa continua. Quem sai dela
@@ -1120,16 +1167,16 @@ Com o plano no projeto:
 ```sh
 git fetch origin
 git switch -c frente/meu-plano.0 --no-track origin/desenv
-sh spec/_fontes/frentes.sh frente meu-plano 0
+./prumo frentes frente meu-plano 0
 ```
 
 Com o plano no ambiente à parte:
 
 ```sh
 git fetch origin
-npx @bsdesenv/prumo ambiente receber
+./prumo ambiente receber
 git switch -c frente/meu-plano.0 --no-track origin/desenv
-sh spec/_fontes/frentes.sh frente meu-plano 0
+./prumo frentes frente meu-plano 0
 ```
 
 Se ficou algo pela metade no branch dela:
@@ -1203,10 +1250,10 @@ Ele lê os planos, a spec e o git, mostra no terminal e grava um README só seu,
 É opcional: nada dele liga antes de você rodar o comando.
 
 ```bash
-npx @bsdesenv/prumo@1.12.0 painel
+./prumo painel
 ```
 
-Rode numa pasta do projeto. Sem dizer a tela, sai a tela `agora`. Num projeto em que a Ana e o Beto
+Sem o `./prumo`, o comando é `npx @bsdesenv/prumo@1.12.0 painel`. Rode numa pasta do projeto. Sem dizer a tela, sai a tela `agora`. Num projeto em que a Ana e o Beto
 dividem um plano, ela começa assim no computador da Ana:
 
 ```
@@ -1299,7 +1346,7 @@ mais nova que a da cópia, ele para e põe no topo do README o comando que o tra
 ### Como desligar o painel
 
 ```bash
-npx @bsdesenv/prumo@1.12.0 painel --remover
+./prumo painel --remover
 ```
 
 Saem o README, as telas e a cópia do código, de todas as pastas de trabalho. Fica só o registro
@@ -1589,7 +1636,7 @@ O juiz do segredo lê o comando à parte, porque nele o comando que não se lê 
 
 Trava que falha barra:
 
-- **Falta o `python3`, o `safety-net.sh` ou a pasta `guarda/`.** Todo comando fica barrado, inclusive o do `atualizar`, com o que fazer. O assistente não consegue se consertar pelo terminal. O reparo é seu, fora do assistente: `npx @bsdesenv/prumo atualizar --aplicar` traz o que falta, e `npx @bsdesenv/prumo instalar` reinstala.
+- **Falta o `python3`, o `safety-net.sh` ou a pasta `guarda/`.** Todo comando fica barrado, inclusive o do `atualizar`, com o que fazer. O assistente não consegue se consertar pelo terminal. O reparo é seu, fora do assistente: `./prumo atualizar --aplicar` traz o que falta, e `./prumo instalar` reinstala. Sem o `./prumo`, os mesmos pelo `npx @bsdesenv/prumo`.
 - **A guarda dá erro ao julgar.** A chamada fica barrada.
 - **A conferência passa de 5 segundos.** O comando fica barrado, e a mensagem pede uma pasta menor.
 - **O `.claude/guarda.json` não se lê.** Todo comando fica barrado (ver as duas listas, abaixo).
@@ -2502,7 +2549,7 @@ A versão é sempre fixa, nunca `@latest`: a mesma do [`package.json`](../packag
 [`CHANGELOG.md`](../CHANGELOG.md). Na instalação, a única parte que usa rede é o download que
 o próprio `npx` faz; o `instalar` não usa.
 
-O shim resolve sozinho `caminho`, `--version` e `--help` e, antes de repassar, confere a plataforma
+O shim resolve sozinho `caminho`, `--version`, a ajuda e o `frentes` (que roda do projeto) e, antes de repassar, confere a plataforma
 (`win32` sem WSL sai 1 apontando o WSL2), o Node (abaixo de 22 sai 1) e o `python3` (ausente ou
 abaixo de 3.8 sai 1, dizendo o que instalar). O repasse é por lista de argumentos, sem shell, e
 devolve o código de saída. Ele chama `python3 -E -s`, e não `-I`: o `-I` tira a pasta do script do
@@ -2525,9 +2572,19 @@ prumo remover [--projeto DIR] [--simular] [--sem-perguntas] [--spec] [--memoria]
 prumo painel [tela] [--plano ID] [--sem-rede] [--json] [--remover]   # seção 8B
 prumo caminho
 prumo --help | --version
+prumo ajuda [comando]                  # o mesmo que prumo [comando] --help
+./prumo <comando> [opções]             # dentro do projeto (seção 5.3)
+./prumo frentes <comando>              # sh spec/_fontes/frentes.sh <comando>
 ```
 
 - A ajuda (`--help`) de todos os comandos sai em português, com os exemplos primeiro. Flag fora da lista sai com `2`, diz os valores aceitos e dá um exemplo do que digitar.
+- A ajuda geral (`prumo` sem argumento, `--help`, `-h`, `-help`, `help` ou `ajuda`) olha a pasta. Num
+  projeto com o prumo (`spec/_fontes/kit.json` ali ou acima), mostra os comandos por seção (Frentes,
+  Equipe, Projeto), com `./prumo` quando o atalho do kit está na raiz e com o `npx` quando não está.
+  Fora dele, mostra como começar. `ajuda <comando>` e `help <comando>` valem `<comando> --help`.
+- `frentes` pelo `npx` sai `2` e diz por onde rodar naquela pasta. A ajuda das frentes
+  (`./prumo frentes --help`, ou `sh spec/_fontes/frentes.sh --help`, também com `-h`, `-help`, `help`
+  e `ajuda`) sai com `0`; sem subcomando, ou com um que não existe, a mesma tela vai ao stderr com `2`.
 - `--projeto` padrão é a pasta atual, que tem de existir. Igual ao kit, ou dentro dele: saída 1.
 - `--reconfigurar` reabre as escolhas já gravadas: pergunta de novo, com a resposta atual como padrão
   (o Enter mantém), e quem não responde fica com o que estava. Sem terminal, não pergunta nada. É o
@@ -2619,7 +2676,8 @@ Os códigos de saída: o que cada comando devolve ao shell e ao script que o cha
 | `atualizar` | nada pendente | o que aplicar, o que resolver à mão, ou falha | uso errado | cancelado nas perguntas |
 | `remover` | deu certo, com ou sem pendência; o não na confirmação também (nada sai) | falhou | uso errado (também sem terminal e sem `--sem-perguntas`) | interrompido: na confirmação, sem nada apagado; no meio, com as mudanças feitas e o backup avisado |
 | `problemas` | deu certo | id desconhecido, ou PROBLEMAS.md desatualizado | uso errado | — |
-| `prumo` (a linha de comando) | ajuda, versão, caminho ou comando que deu certo | Python ou plataforma ausente, ou falha ao rodar o motor | comando desconhecido | o do motor |
+| `prumo` (a linha de comando) | ajuda, versão, caminho ou comando que deu certo | Python ou plataforma ausente, ou falha ao rodar o motor | comando desconhecido, ou `frentes` pelo `npx` | o do motor |
+| `./prumo` (o atalho) | o do comando chamado | falta o `npx`, ou o do comando | faltam os arquivos das frentes, ou o do comando | o do comando |
 
 O `medir-mcp.py` fica fora da tabela: sai 0 mesmo quando o `.mcp.json` não existe, e diz que nenhum MCP está declarado.
 
@@ -3028,6 +3086,7 @@ linha no fim, sem parar a remoção.
 | `spec/_fontes/kit.json` | sempre | — |
 | `core.hooksPath` | só se o valor é o do kit | valor alheio: pendência com o comando |
 | Linhas de ignore | só as exatas do manifesto | linha alheia intocada |
+| O `./prumo`, com o par `/prumo` e `!/prumo/` do exclude | o arquivo é o do kit, como toda peça; o par sai junto | o `./prumo` que você editou fica, com a pendência, e passa a aparecer no `git status`; o `prumo` que é seu não é tocado nem citado |
 | Pastas do kit | as peças, as instâncias e as pastas do manifesto que ficariam vazias, de baixo para cima | com conteúdo do usuário, ficam |
 | Memória (`$MEM`) | só com `--memoria` | sem a flag, listada como pendência |
 | Pasta `spec/` inteira | só com `--spec` | sem a flag, só sai o que é do kit |
@@ -3216,10 +3275,14 @@ mexe no kit.
 
 Esta seção cobre os sintomas do dia a dia do ambiente já instalado. Os problemas de **instalar,
 atualizar e remover** têm lista própria, gerada de `instalador/problemas.py`, e o mesmo conteúdo sai
-por `npx @bsdesenv/prumo@1.12.0 problemas` ou em [PROBLEMAS.md](../PROBLEMAS.md).
+por `./prumo problemas` (ou `npx @bsdesenv/prumo@1.12.0 problemas`) e está em [PROBLEMAS.md](../PROBLEMAS.md).
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|
+| `prumo: já existe aqui algo chamado prumo, que é seu; o atalho não foi criado. Use npx @bsdesenv/prumo.` | Há na raiz uma pasta, um link ou um arquivo `prumo` que não é o do kit | Use o `npx`: nada seu foi tocado. Para ter o `./prumo`, dê outro nome ao seu e rode `npx @bsdesenv/prumo@1.12.0 atualizar --aplicar` |
+| Não há `./prumo` na raiz | O projeto foi instalado por uma versão anterior, ou o ambiente à parte ainda não foi recebido com a versão nova | `npx @bsdesenv/prumo@1.12.0 atualizar --aplicar`; no ambiente à parte, o `ambiente receber` também o traz |
+| O terminal não acha o comando `prumo` | O terminal não procura programas na pasta atual | Digite `./prumo`, na raiz do projeto |
+| `prumo: faltam arquivos do prumo neste projeto (spec/_fontes)` | O `spec/_fontes/frentes.sh` sumiu da pasta | `./prumo atualizar --aplicar` |
 | O colega e você têm specs diferentes do mesmo projeto | Alguém pediu a frase num clone sem a `spec/`, e a instalação escreveu outra do zero | Fique com uma só: a de quem já usava, pelo pacote do `backup.sh` dele. Para não voltar a acontecer, versione a spec (seção 17.3) |
 | O agente não acha o kit pela frase | O kit não está na raiz da pasta dos projetos | Clone-o lá, ou diga no pedido onde ele está; para os blocos dos roteiros, `export PRUMO=<caminho>` |
 | O rodapé de contexto e custo não aparece | Falta `python3`, ou o bloco `statusLine` não está no `settings.json` | `python3 -V`, e teste com `echo '{"model":{"display_name":"x"},"transcript_path":""}' \| python3 .claude/statusline.py` |
@@ -3268,7 +3331,7 @@ testar.sh                   # todos os harnesses do kit, o mesmo que o CI roda a
 backup.sh                   # empacota a camada de IA fora do repositório
 verificar-generico.permitidos  # as exceções da trava de genérico, lidas na raiz do repositório
 
-bin/prumo.mjs            # o shim do npx: caminho, --version, --help e o repasse ao Python
+bin/prumo.mjs            # o shim do npx: caminho, --version, a ajuda e o repasse ao Python
 instalador/                 # as etapas do instalador: respostas, perguntas, ações, cópias, git e pendências
 instalador/painel/          # o painel: a leitura do projeto, as telas e os avisos (seção 8B)
 skills/ambiente-ia/SKILL.md # o roteador: acha o kit, confere se o projeto tem o ambiente e escolhe o roteiro

@@ -221,7 +221,16 @@ conferir_frases("DOCUMENTACAO", doc, DOC_FRASES)
 conferir("DOCUMENTACAO: sem o par antigo ignorar e versionar", ANTIGO not in doc.lower())
 conferir_frases("README", readme, README_F2)
 conferir("README: não diz mais que são três atalhos", "São três atalhos" not in readme)
-conferir("README: o comando prumo ambiente fica na documentação", "prumo ambiente" not in readme)
+conferir("README: o comando prumo ambiente fica na documentação, e no README só pelo ./prumo",
+         "prumo ambiente" not in readme.replace("./prumo ambiente", ""))
+# 311226-2 AC-3808: os comandos do README saem pelo ./prumo, nas três seções da ajuda.
+conferir_frases("README", readme, [
+    ("a seção Frentes da ajuda", "**Frentes:"),
+    ("a seção Equipe da ajuda", "**Equipe:"),
+    ("a seção Projeto da ajuda", "**Projeto**"),
+    ("o assumir pelo ./prumo", "./prumo frentes assumir"),
+    ("a ajuda inteira é o ./prumo --help", "`./prumo --help`"),
+])
 conferir("README: sem flag técnica nem a chave git.resumo", "--ambiente" not in readme and "git.resumo" not in readme)
 conferir_frases("DOCUMENTACAO", doc, DOC_F2)
 conferir("DOCUMENTACAO: não diz mais que os atalhos são três", "Os atalhos da tela são três" not in doc)

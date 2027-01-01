@@ -381,7 +381,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - decidir: código não lido: em que ponto do `ambiente receber` o atalho se confere sem somar escrita quando nada mudou, e como a conta do exclude se faz sem repetir o que o `git.py` já faz
 - justificativa_pleno: a peça passa pelos cinco comandos do instalador, e a regra do nome ocupado tem de ser uma só para todos
 
-### T-3805 — O que a pessoa lê [pendente]
+### T-3805 — O que a pessoa lê [concluida]
 - refs: AC-3808
 - depende: T-3801, T-3803, T-3804
 - escreve: README.md, docs/DOCUMENTACAO.md, CHANGELOG.md, docs/plans/README.md
@@ -431,6 +431,13 @@ Etapa 3, em 31/12/2026: T-3804, pelo `pleno`. `sh testar.sh` inteira num clone, 
 - A linha do fim da instalação diz `./prumo --help` também a quem chamou pelo `npx`, como a tarefa manda, e o AC-3806 só abria exceção para a ajuda. O caso do `tests/atalho-telas.test.py` desconta essa linha exata, e nenhuma outra.
 - Quatro mutações, cada uma pega pelo caso dela: sem a linha `!/prumo/`, o nome ocupado sempre falso, o `receber` sem o atalho e a cópia editada trocada.
 - Menores, sem correção: um `instalar --etapa` sem as peças mostra a linha do `./prumo` antes de ele existir; o `ambiente clonar` direto, com o nome ocupado, pula o atalho sem dizer; um arquivo `prumo` da pessoa que ela não pode ler derruba a conta do nome ocupado.
+
+Etapa 4, em 31/12/2026: T-3805, pelo `pleno`. `sh testar.sh` inteira num clone, com 204 harnesses verdes em 706 s, saída 0; o shellcheck do CI, sem aviso novo; o `git diff` da AC-3808 saiu 0. `ci: sem run (4392dbe)`.
+
+- Decisão: a tabela do README traz as três seções só com os doze comandos do dia a dia, e manda para `./prumo --help`. Uma cópia da ajuda inteira envelheceria sem teste que a compare.
+- Os comandos do README rodaram num projeto recém-instalado, com um `npx` de mentira. O `ambiente remoto` rodou com `--help`; o `frentes assumir` e o `comunicar` saíram 1 com a recusa deles, porque ali não há servidor nem frente.
+- Dois testes fora do `escreve` mudaram: o `tests/doc-ambiente.test.py` barrava no README todo `prumo ambiente`, que o AC-3808 pede com o `./`, e ganhou as seções; o `tests/doc-painel.test.py` passou a ler também o `./prumo painel`.
+- Menor, sem correção: o `ambiente receber` também pula o nome ocupado sem dizer, como o `ambiente clonar`. A documentação só promete o aviso no `instalar` e no `atualizar`.
 
 ## Conferência
 

@@ -6,6 +6,16 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **O prumo agora tem um comando dentro do projeto.** Na raiz, `./prumo painel`, `./prumo atualizar` e os outros rodam na versão que o projeto usa. Só o `atualizar` busca a mais nova. As frentes (`./prumo frentes`) rodam dos arquivos do projeto, sem buscar o pacote. O que a tela manda rodar começa por `./prumo`; a mensagem para a equipe segue com o `npx`. (plano 311226-2-o-comando-no-projeto)
+
+- **A ajuda sai por seção.** `./prumo --help` mostra Frentes, Equipe e Projeto. Fora de um projeto, o `npx` mostra como começar. `-h`, `-help`, `help` e `ajuda` valem o mesmo, e `ajuda <comando>` vale `<comando> --help`. A ajuda das frentes (`./prumo frentes --help`) separa o que você usa do que o assistente e os ganchos chamam. (plano 311226-2-o-comando-no-projeto)
+
+- **O nome que já é seu vale mais.** Se o projeto já tem uma pasta, um arquivo ou um link chamado `prumo`, nada é criado nem tocado. O `instalar` e o `atualizar` dizem isso, e você segue com o `npx`. (plano 311226-2-o-comando-no-projeto)
+
+- **No Claude Code, o assistente auxiliar não assume frente pelo comando novo.** A trava das frentes barra o `./prumo frentes assumir` de um subagente, como já barrava o do `frentes.sh`. No OpenCode ela só olha a escrita de arquivo, como antes. (plano 311226-2-o-comando-no-projeto)
+
+- **Para quem já usa:** o `./prumo` chega com o `atualizar --aplicar`, ainda pelo `npx`. Onde o git ignora o `spec/_fontes`, o `.git/info/exclude` ganha as duas linhas dele. Com o ambiente à parte, ele não vai ao servidor: cada computador ganha o seu, também no `ambiente receber` e no `ambiente clonar`. (plano 311226-2-o-comando-no-projeto)
+
 - **Um erro no plano não solta o arquivo de ninguém.** Antes, uma linha errada no plano deixava um dev editar o arquivo do outro. Um acento gravado em outra codificação fazia o mesmo, sem aviso. O plano de dois devs ou mais, o único em andamento, segue dono mesmo com erro. O arquivo que o plano dá a duas frentes fica recusado para as duas até o acerto. (plano 311226-nenhuma-frente-solta)
 
 - **Plano em andamento com erro novo não sai do computador.** O commit, a conferência antes do envio (`faixa`) e o `ambiente enviar` recusam e mostram o erro. Se você acabou de aprovar o plano, a tela dá duas saídas: consertar, ou voltar o status para `proposto`. Só o erro novo barra: o que o plano já tinha passa. Vale também com um dev só. O plano em andamento também não perde o status nem a lista de tarefas por engano. O plano que nunca teve a lista de tarefas (o bloco `plano`) se aprova e se commita como sempre. (plano 311226-nenhuma-frente-solta)

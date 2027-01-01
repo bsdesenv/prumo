@@ -27,7 +27,7 @@ CITAM = ("README.md", DOC, "COMO-REPLICAR.md")
 DESENHO = "docs/plans/251226-2-o-painel-no-readme.md"
 INICIO, FIM = "\n## 8B. ", "\n## 9. "
 TERMOS = re.compile(r"\b(retratos?|faixas?|fatos?|degraus?|gatilhos?)\b", re.I)
-CHAMADA = re.compile(r"(?:@bsdesenv/prumo(?:@[\d.]+)?|(?<![\w@/.-])prumo)[ \t]+painel\b(.*)")
+CHAMADA = re.compile(r"(?:@bsdesenv/prumo(?:@[\d.]+)?|(?<![\w@/.-])(?:\./)?prumo)[ \t]+painel\b(.*)")
 
 FALHAS = []
 TOTAL = 0
@@ -197,6 +197,8 @@ for rel in CITAM:
              reprova(com(rel, textos[rel] + "\n`npx @bsdesenv/prumo@9.9.9 painel --ao-vivo`\n")))
     conferir("mutação: %s com tela inventada, num bloco de código, reprova" % rel,
              reprova(com(rel, textos[rel] + "\n```bash\nprumo painel servidor\n```\n")))
+    conferir("mutação: %s com opção inventada pelo ./prumo reprova" % rel,
+             reprova(com(rel, textos[rel] + "\n`./prumo painel --ao-vivo`\n")))
 conferir("mutação: a seção com um termo interno solto reprova", reprova(na_secao(secao + "\nO gatilho redesenha.\n")))
 conferir("o termo interno entre parênteses, como explicação, passa",
          not reprova(na_secao(secao + "\nO aviso (o gatilho) redesenha.\n")))
