@@ -4,6 +4,20 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **Quando o limite de uso chega no meio do trabalho, a sessão espera e volta sozinha.** No Claude Code, a sessão espera a hora em que o limite de 5 horas libera e retoma o que estava fazendo, sem você escrever "continue". Para desligar, ponha `"CLAUDE_CODE_RETRY_WATCHDOG": "0"` no `env` do `.claude/settings.json`, ou no do `settings.local.json`, se for só para você. Se o limite só liberar depois de 5h30, como o da semana costuma ser, a sessão para na hora. No OpenCode nada muda. (plano 010127-do-sim-a-entrega)
+
+- **Um sim pode valer até a produção.** Com a linha `entrega: producao` no bloco `plano` do plano, o sim da aprovação vale até a branch de deploy. Quando todas as tarefas estão concluídas, o CI está verde e o `pode-sair` passa, a sessão segue o "Commit e release" do projeto sem perguntar de novo. Sem a linha, nada muda. A linha não dispensa olhar a tela que mudou, não passa por cima de permissão negada e não resolve senha ou código seu: nesses casos a sessão para e dá o comando pronto. Só vale com um dev. (plano 010127-do-sim-a-entrega)
+
+- **Plano só proposto não segura a versão.** O `pode-sair` ignora o plano que você ainda não aprovou e que não tem tarefa começada, porque ele não tem código nenhum. Um `pode sair: não` dele não barra mais a versão. (plano 010127-do-sim-a-entrega)
+
+- **O medidor conta quantas vezes você foi chamado.** O `medir-consumo.py` ganha a linha `PESSOA`: quantas mensagens você escreveu, quantas vieram logo depois de limite ou erro, e quantas perguntas o assistente fez. Mensagem de subagente, de gancho e de `claude -p` não entra. É por ela que se vê se a espera do limite acabou com os "continue". (plano 010127-do-sim-a-entrega)
+
+- **A tela é conferida em cada tamanho.** O critério do item diz os tamanhos, como 390x844 e 1440x900. O `navegador` dá um resultado por tamanho, e a página mais larga que a tela reprova naquele tamanho. (plano 010127-do-sim-a-entrega)
+
+- **Para quem já usa:** o `./prumo atualizar --aplicar` põe as três chaves da espera que faltam, e o que você já pôs fica. Se o `settings.json` tiver formato próprio, ele dá o trecho para colar à mão. Os textos dos tamanhos de tela e da linha `entrega` também se portam à mão, no Passo 4 do `ATUALIZAR.md`. (plano 010127-do-sim-a-entrega)
+
 ## v1.13.0 (01/01/2027)
 
 - **O prumo agora tem um comando dentro do projeto.** Na raiz, `./prumo painel`, `./prumo atualizar` e os outros rodam na versão que o projeto usa. Só o `atualizar` busca a mais nova. As frentes (`./prumo frentes`) rodam dos arquivos do projeto, e só chamam o pacote quando o ambiente fica num repositório à parte, para falar com o servidor. O que a ajuda, o `instalar` e o `atualizar` mandam rodar começa por `./prumo`. O painel, as frentes, o `remover` e a mensagem para a equipe ficam como estavam. (plano 311226-2-o-comando-no-projeto)

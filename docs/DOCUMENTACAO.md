@@ -899,13 +899,27 @@ por até 20 minutos, e vermelho ou pendente no teto bloqueia a fase.
 **Fechar a versão.** `sh spec/_fontes/frentes.sh pode-sair` lista, por plano aberto com commit desde a última
 tag, a linha `pode sair: sim|não — motivo` (com ou sem o `> ` do cabeçalho). Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
 se a faixa traz arquivo de outra frente, se o `CHANGELOG.md` tem título de versão acima da maior tag, sem tag, ou se um plano com
-dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. Tag e publicação seguem do dono.
+dois devs ou mais, com a frente 0 concluída, tem prompt faltando, velho ou órfão. O plano só proposto, sem tarefa começada, não conta: ele não tem código nenhum, e o `pode sair: não` dele não segura a versão. Tag e publicação seguem do dono, salvo no plano com `entrega: producao`.
 
 **A ordem entre planos.** O campo `depois: <plano>` no bloco `plano` diz que o plano só começa depois do
 citado concluir. O plano em execução (`aprovado`) com ele espera: passa enquanto o citado estiver aberto e
 nenhuma tarefa dele começou, e o validador o recusa só depois que uma começa (`em-andamento` ou `concluida`).
 O plano ainda proposto passa sempre por essa regra. Um plano só proposto que colide com um em execução é o que
 reprova; o plano em execução não reprova por causa de proposta nova.
+
+**Até onde o sim vale.** A linha `entrega: producao` no bloco `plano` diz que o sim da aprovação vale até a
+branch de deploy. Ela é opcional, e só vale com `devs: 1`: com dois devs ou mais, com outro valor ou repetida,
+o validador recusa o plano. Sem a linha, a entrega para na branch de integração, como sempre. Com ela, quando
+todas as tarefas do plano estão concluídas, o CI está verde e o `pode-sair` passa, a sessão principal segue o
+"Commit e release" do `spec/convencoes.md` do projeto, sem perguntar de novo.
+
+**O que a linha não autoriza.**
+
+- Plano de várias fases não vai pela metade, e subagente não leva à produção.
+- Tela que mudou e a pessoa ainda não viu: a sessão mostra e espera.
+- A permissão vence a linha. Com recusa do `pode-sair`, envio negado, senha ou código da pessoa, ou passo que o
+  "Commit e release" não diz, a sessão para e dá o comando pronto, sem tentar outro caminho.
+- Só o sim da pessoa põe ou muda a linha.
 
 **O plano só fecha com tudo conferido.** O que a entrega ainda não provou vai na seção `NÃO CONFERIDO` do
 arquivo vivo, numa tabela `Item | Destino | Prova que fecha`: cada item diz quem o fecha e a prova que conta.
@@ -2180,6 +2194,9 @@ O que o `medir-consumo.py` imprime, além do total:
 - `SKILLS`: as cargas pela ferramenta Skill, com o total, a divisão entre principal e subagentes e, por skill, a mesma divisão;
 - `LOTE`: a fração de respostas com uma só ferramenta, com a meta de menos de 60% (chamadas independentes vão na mesma resposta) e a distribuição por número de ferramentas;
 - `DELEGACAO`: a fração das chamadas que foram para subagente, com a meta de 50% no Claude Code e sem meta nos outros runtimes, onde a sessão já roda no modelo barato;
+- `PESSOA`: quantas mensagens a pessoa escreveu, quantas vieram logo depois de limite ou erro, e quantas perguntas o
+  assistente fez. Mensagem de subagente, de gancho, de outra sessão e de `claude -p` não conta. No OpenCode a conta é
+  a mesma. É ela que diz se a espera do limite acabou com os "continue";
 - a comparação com a linha de base (`DELTA`), que guarda também a saída média e os modelos sem
   preço (`sem_preco`). Modelo fora do `.claude/precos.json` entra com custo zero, e a variação do
   custo sairia como melhora falsa, ou como piora falsa quando o preço chega depois. Por isso, com
@@ -2309,6 +2326,36 @@ Fora do Claude Code, quem faz esse papel é o `aviso-cache` do OpenCode: um toas
    com prompt grande.
 7. No TTL de 1 h, o Claude Code pode compactar sozinho uma conversa longa parada (`idleCompaction`);
    o aviso de pausa mostra quanto custa voltar.
+
+### A espera do limite de uso
+
+Quando o limite de 5 horas chega no meio do trabalho, a sessão do Claude Code espera a hora de liberar e
+retoma sozinha. Ninguém precisa voltar para escrever "continue". O pedido de parar funciona durante a espera.
+Vale só no Claude Code: no OpenCode nada muda.
+
+São três chaves no `env` do `.claude/settings.json`, sempre juntas:
+
+| Chave | Valor | O que faz |
+|---|---|---|
+| `CLAUDE_CODE_RETRY_WATCHDOG` | `"1"` | Liga a espera |
+| `CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS` | `"19800000"` | O teto, de 5h30. Limite que só libera depois disso, como o da semana costuma ser, para a sessão na hora |
+| `CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS` | `"600000"` | Confere de novo a cada 10 minutos, para voltar antes se o limite cair |
+
+**Para desligar,** ponha `"CLAUDE_CODE_RETRY_WATCHDOG": "0"` no `env` do `.claude/settings.json`, e vale para todo o
+projeto, ou no do `.claude/settings.local.json`, e vale só para você. Apagar a chave não desliga, porque a
+atualização a repõe. A atualização só põe a chave que falta: a que o projeto já tem, com qualquer valor, fica. O
+`remover` tira as três, e deixa a que você mudou.
+
+**O que saber antes:**
+
+- A espera gasta a janela nova assim que ela abre, sem você por perto.
+- As chaves valem também para queda de servidor e de rede: a sessão insiste mais, em vez de parar com erro.
+- Um robô de CI que usa o `.claude/` do projeto também espera, até 5h30. Para ele não esperar, ponha
+  `"0"` no `.claude/settings.local.json` dele, ou passe por `--settings`. A variável de ambiente do processo
+  não desliga.
+- O teto existe desde o Claude Code 2.1.301. Da 2.1.186 à 2.1.300, a espera não tem teto, e o limite da semana
+  prende a sessão até alguém mandar parar.
+- A conferência a cada 10 minutos ainda não foi vista num limite de verdade.
 
 ### O que **não** funciona (já foi tentado)
 
