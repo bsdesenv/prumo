@@ -500,6 +500,10 @@ def main():
                  and acoes.settings_sem_kit({"env": dict(do_kit_env)}, set()) == {}
                  and acoes.settings_sem_kit({"env": {}}, set()) == {"env": {}}
                  and acoes.settings_sem_kit({"env": "texto"}, set()) == {"env": "texto"})
+        # a chave que a pessoa mudou fica, qualquer que seja das três
+        for chave in do_kit_env:
+            conferir(f"env: a chave mudada fica sozinha, {chave}",
+                     acoes.settings_sem_kit({"env": {**do_kit_env, chave: "9"}}, set()) == {"env": {chave: "9"}})
 
         # --- o que o kit entregou e aposentou: o remover o reconhece, e a regra que sai do settings.json é só a da peça ---
         def blob_de_texto(texto):

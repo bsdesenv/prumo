@@ -310,6 +310,22 @@ with tempfile.TemporaryDirectory() as tmp:
              env == {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "MEU": "x", **outras}
              and rodar("--raiz", rz, "--conferir").returncode == 0)
 
+    # (a2) settings local sem env nenhum: sai só a espera, as três
+    rz = raiz_com_local(tmp, "sem-env", json.dumps({"outraChave": 1}, indent=2) + "\n")
+    p = rodar("--raiz", rz)
+    env = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["env"]
+    conferir("sem env: as três chaves da espera entram, e nada mais",
+             p.returncode == 0 and env == ESPERA and rodar("--raiz", rz, "--conferir").returncode == 0)
+
+    # (b2) as três já presentes com valor da pessoa ficam como estão, e não são acusadas
+    tres = {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "1",
+            "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "2"}
+    rz = raiz_com_local(tmp, "tres-da-pessoa", json.dumps({"env": tres}, indent=2) + "\n")
+    rodar("--raiz", rz)
+    env = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["env"]
+    conferir("env: as três já presentes com valor da pessoa ficam",
+             env == tres and rodar("--raiz", rz, "--conferir").returncode == 0)
+
     # (c) env que não é objeto: o settings local fica intacto byte a byte, avisa, e o --conferir acusa difere
     texto = '{"env": ["x"]}\n'
     rz = raiz_com_local(tmp, "env-nao-objeto", texto)

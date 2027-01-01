@@ -95,6 +95,18 @@ for rt in gerar.RUNTIMES:
              um_resultado_por_tamanho(ler(f"pecas/{rt}/agents/navegador.md")))
 conferir("passa da tela é FAIL: a QA manda FAIL no tamanho em que a página passa da tela", passa_da_tela_e_fail(QA_TELA))
 conferir("a aba volta ao tamanho dela: a QA manda emulate sem viewport no fim", aba_volta_ao_tamanho(QA_TELA))
+
+
+# O ponteiro: a fonte e as duas cópias do navegador mandam seguir a seção "Tamanhos de tela" da skill.
+def aponta_tamanhos(texto):
+    return 'seguir a seção "Tamanhos de tela" da skill' in texto
+
+
+for caminho in ("manutencao/agentes/navegador.md", "pecas/claude/agents/navegador.md", "pecas/opencode/agents/navegador.md"):
+    conferir(f"navegador, {caminho}: o item com tamanhos aponta para a seção Tamanhos de tela",
+             aponta_tamanhos(ler(caminho)))
+conferir("mutação: sem o ponteiro na fonte do navegador, a checagem reprova",
+         not aponta_tamanhos(ler("manutencao/agentes/navegador.md").replace('seguir a seção "Tamanhos de tela" da skill', "")))
 conferir("mutação: sem a linha por tamanho, o navegador não passa na checagem",
          not um_resultado_por_tamanho(ler("pecas/opencode/agents/navegador.md").replace("uma linha de resultado por tamanho", "")))
 conferir("mutação: sem o FAIL do tamanho que passa da tela, a checagem reprova",

@@ -195,6 +195,14 @@ with tempfile.TemporaryDirectory() as _tp:
     conferir("env_devido: a chave do projeto fica com o valor dele",
              dict(_devidos) == {k: v for k, v in ESPERA.items() if k != "CLAUDE_CODE_RETRY_WATCHDOG"}
              and json.loads(ler(_cfg))["env"] == {"CLAUDE_CODE_RETRY_WATCHDOG": "0", **{k: v for k, v in ESPERA.items() if k != "CLAUDE_CODE_RETRY_WATCHDOG"}})
+    # as três com valor próprio ficam, e não só a primeira
+    _tres = {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "1",
+             "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "2"}
+    escrever(_cfg, json.dumps({"env": _tres}, indent=2) + "\n")
+    _devidos = _settings.env_devido(_proj)
+    _settings.ligar_env(_proj, _devidos, True)
+    conferir("env_devido: as três chaves com valor do projeto ficam, e nenhuma volta ao valor do kit",
+             dict(_devidos) == {} and json.loads(ler(_cfg))["env"] == _tres)
     _antes = json.dumps({"env": {"BASH_MAX_OUTPUT_LENGTH": "15000"}}, indent=4) + "\n"
     escrever(_cfg, _antes)
     _linhas, _pendentes = _settings.ligar_env(_proj, _settings.env_devido(_proj), True)

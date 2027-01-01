@@ -167,6 +167,12 @@ def entrega_permissao_vence(t):
                      r"[^\n]*pare e dê o comando pronto", t) is not None
 
 
+def entrega_pode_sair_antes(t):
+    """D3: antes do lançamento, a sessão roda o `pode-sair`, e só então segue o "Commit e release" até a produção."""
+    return re.search(r"11\. \*\*Até a produção\.\*\*[^\n]*a sessão principal roda o `pode-sair` e segue o \"Commit e release\"",
+                     t) is not None
+
+
 def condutor_retoma_no_limite(t):
     """D8: STATUS: limite, retomada pela linha `retomar` (cada tarefa é um commit), paralelismo pelo `limite:`."""
     return ("STATUS: limite" in t and "linha `retomar`" in t
@@ -594,6 +600,9 @@ conferir("mutação: sem a tela não vista, a entrega não espera a pessoa",
          not entrega_tela_nao_vista(CONDUTOR.replace("Tela mudada que a pessoa não viu: mostre e espere.", "Tela mudada: segue.")))
 conferir("mutação: sem a permissão negada, a entrega não para no comando",
          not entrega_permissao_vence(CONDUTOR.replace("Recusa, permissão negada, senha ou código da pessoa", "Recusa")))
+conferir("entrega: o pode-sair antes do lançamento", entrega_pode_sair_antes(CONDUTOR))
+conferir("mutação: sem o pode-sair antes do lançamento, a entrega empurra direto e reprova",
+         not entrega_pode_sair_antes(CONDUTOR.replace("roda o `pode-sair` e segue", "empurra direto e segue")))
 conferir("mutação: sem STATUS: limite, a retomada não vale",
          not condutor_retoma_no_limite(CONDUTOR.replace("STATUS: limite", "STATUS: parou")))
 conferir("mutação: sem a linha `retomar`, a retomada não vale",

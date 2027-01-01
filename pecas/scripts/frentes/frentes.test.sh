@@ -1509,6 +1509,17 @@ cod=$?
 confere pode-sair-proposto-comecado 1 "$cod"
 contem pode-sair-proposto-comecado "$P: não — só o texto do plano" "$saida"
 
+# ---- pode-sair-proposto-concluida: um plano só proposto com tarefa concluída também recusa ----
+R=$T/ps-proposto-concluida
+montar_pode "$R" 2 "não — só o texto do plano" concluida pendente pendente
+awk -v s=proposto '{ sub(/status: aprovado/, "status: " s); print }' "$R/docs/plans/$P.md" > "$T/so-proposto-c.md"
+mv "$T/so-proposto-c.md" "$R/docs/plans/$P.md"
+commitar "$R" "só proposto, com uma tarefa concluída"
+saida=$(pode_sair "$R")
+cod=$?
+confere pode-sair-proposto-concluida 1 "$cod"
+contem pode-sair-proposto-concluida "$P: não — só o texto do plano" "$saida"
+
 # ---- pode-sair-titulo-sem-tag: um título de versão sem a tag recusa ----
 R=$T/ps-titulo
 montar_pode "$R" 1 sim
