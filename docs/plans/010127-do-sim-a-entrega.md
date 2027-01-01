@@ -331,6 +331,8 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 
 ## Execução
 
-Aprovado pelo dono em 01/01/2027, à frente do 281226-3 e do 311226-3. Nenhuma tarefa começou.
+Aprovado pelo dono em 01/01/2027, à frente do 281226-3 e do 311226-3.
+
+Etapa 1 concluída em 01/01/2027: T-4000, T-4003, T-4004 e T-4005, todas pelo `mecanico`, sem subida. O primeiro portão reprovou em quatro testes: o `atualizar.py` passou de 600 linhas (T-4000), e os quatro planos de exemplo mudaram a contagem de arquivos da documentação e do site (T-4004). Cada um corrigido numa volta; o segundo fechou com 204 verdes. O `espera.py` deu os seis casos, e a linha `PESSOA` deste repositório, 593 mensagens e 96 depois de limite ou erro.
 
 Juízo do plano, antes da aprovação: 1 juiz, lente de coerência e execução, em 01/01/2027. Não fechou: 1 BLOQUEIA (a T-4000 quebrava o `tests/atualizar.test.py`, fora do `escreve`), 3 CORRIGE (o item 11 valia no fim da fase, e não do plano; o passo que punha `pode sair: sim` não servia para nada; o plano `pronta` ainda barrava a versão) e 1 NOTA (o item 7 sem a exceção). Os cinco corrigidos no texto e nos trechos, e os trechos provados de novo. A lente de trava corre sobre o diff da T-4000 e da T-4004.
