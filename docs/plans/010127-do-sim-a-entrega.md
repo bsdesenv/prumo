@@ -226,7 +226,7 @@ limite: 4
 devs: 1
 justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são trecho pronto ou ponto único; a documentação fecha
 
-### T-4000 — A espera do limite no kit e na atualização [pendente]
+### T-4000 — A espera do limite no kit e na atualização [concluida]
 - refs: AC-4000, AC-4001
 - depende: -
 - escreve: pecas/claude/settings.json, instalador/borda/settings.py, atualizar.py, tests/settings.test.py, tests/atualizar.test.py

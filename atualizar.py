@@ -66,7 +66,8 @@ sem o qual a trava que falha libera a chamada. O --aplicar regrava os dois pela 
 no formato proprio, a pendencia traz o trecho exato a colar. O mesmo vale para o allow: a regra do
 kit que cita peca ou instancia presente entra se nenhuma regra do allow, do ask ou do deny do
 projeto alcanca o script, citando-o em qualquer forma ou por curinga ou prefixo (sem ela, cada
-chamada ao script pede permissao). Nenhuma regra sai: a do kit cuja peca nao existe fica.
+chamada ao script pede permissao). Nenhuma regra sai: a do kit cuja peca nao existe fica. O env ganha as
+chaves da espera do limite (CLAUDE_CODE_RETRY_WATCHDOG*) que o projeto nao tem; a que ele tem, com qualquer valor, fica.
 
 Ajuste que nao e copia (atribuicao, hook orfao, sem fiacao ou sem a forma que barra, allow, CLI do
 opencode, erro de --trocar) avisa
@@ -97,7 +98,7 @@ from instalador.borda import heranca  # noqa: E402
 from instalador.borda.fonte import alteradas, blob, executavel, historico, sujas, texto_do_blob  # noqa: E402,F401
 from instalador.borda.migracao import VALIDADOR, base_do_hook, ler_texto, migravel_hook, migrar_features, migrar_hook, sem_devs  # noqa: E402,F401
 from instalador.borda.projeto import OCULTA, atribuicao, aviso_opencode_2, opencode_2, sinais  # noqa: E402,F401
-from instalador.borda.settings import acertar_allows, allows_devidos, hooks_devidos, hooks_orfaos, ligar_hooks, trocar_orfaos  # noqa: E402
+from instalador.borda.settings import acertar_allows, allows_devidos, env_devido, hooks_devidos, hooks_orfaos, ligar_env, ligar_hooks, trocar_orfaos  # noqa: E402
 from instalador.nucleo.caminhos import citadas, nome  # noqa: E402,F401
 from instalador.nucleo.estado import desligada, problema_de, segurar_a_trava  # noqa: E402,F401
 from instalador.nucleo.features import inserir_devs  # noqa: E402,F401
@@ -459,6 +460,12 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
     allows = allows_devidos(proj, itens, gravado)
     if allows:
         linhas, pendentes = acertar_allows(proj, allows, a.aplicar)
+        for linha in linhas:
+            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
+        avisos += pendentes
+    esperas = env_devido(proj)
+    if esperas:
+        linhas, pendentes = ligar_env(proj, esperas, a.aplicar)
         for linha in linhas:
             imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
         avisos += pendentes

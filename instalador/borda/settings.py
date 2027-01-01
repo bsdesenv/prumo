@@ -328,3 +328,63 @@ def ligar_hooks(proj, devidos, aplicar):
     grava. Devolve (linhas, pendentes)."""
     mudancas = detectar_hooks(proj, devidos)
     return aplicar_hooks(proj, mudancas) if aplicar else _no_diagnostico(mudancas)
+
+
+# As chaves da espera do limite de uso: o kit as põe no env do settings.json, e o projeto recebe as que não tem.
+PREFIXO_ESPERA = "CLAUDE_CODE_RETRY_WATCHDOG"
+
+
+def env_devido(proj):
+    """As chaves CLAUDE_CODE_RETRY_WATCHDOG* do env do settings.json do kit que o do projeto não tem: lista de
+    (chave, valor). A que o projeto tem, com qualquer valor, é escolha dele ("0" desliga a espera). Lida do kit e
+    não de lista fixa: kit sem env não deve nada. Env ausente no projeto nasce; env que não é objeto vira pendência."""
+    kit = ler_settings(os.path.join(fonte.KIT, "pecas", "claude", "settings.json"))
+    cfg = ler_settings(os.path.join(proj, ".claude", "settings.json"))
+    if kit is None or cfg is None or not isinstance(kit.get("env"), dict):
+        return []
+    do_projeto = cfg["env"] if isinstance(cfg.get("env"), dict) else {}
+    return [(k, v) for k, v in kit["env"].items() if k.startswith(PREFIXO_ESPERA) and k not in do_projeto]
+
+
+def detectar_env(proj, devidos):
+    """O que falta de chave da espera no settings.json. Regrava só quando a regravação preserva o resto byte a byte
+    e o env é objeto, a regra do attribution; senão, cada chave sai com o trecho exato a colar. Lista de Mudanca
+    (dados: (chave, valor)); não grava."""
+    texto, cfg = _ler_cfg(os.path.join(proj, ".claude", "settings.json"))
+    canonico = json.dumps(cfg, indent=2, ensure_ascii=False) + "\n" == texto and isinstance(cfg.get("env", {}), dict)
+    mudancas = []
+    for k, v in devidos:
+        trecho = f"{json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}"
+        if not canonico:
+            mudancas.append(Mudanca(f"falta {k} em env; a mao, porque o settings.json tem formato proprio ou env nao e objeto: "
+                                    f"colar em env: {trecho}", k, None, None))
+        else:
+            mudancas.append(Mudanca(f"falta {k} em env; o --aplicar poe {trecho}", k, f"env, {k} posto", (k, v)))
+    return mudancas
+
+
+def aplicar_env(proj, mudancas):
+    """Põe no env as chaves que a detecção achou e grava o settings.json; o que ficou a mão sai como linha.
+    Devolve (linhas, pendentes)."""
+    caminho = os.path.join(proj, ".claude", "settings.json")
+    _, cfg = _ler_cfg(caminho)
+    linhas, pendentes, gravar = [], [], False
+    for m in mudancas:
+        if m.dados is None:
+            linhas.append(m.linha)
+            pendentes.append(m.pendente)
+        else:
+            k, v = m.dados
+            cfg.setdefault("env", {})[k] = v
+            linhas.append(m.feito)
+            gravar = True
+    if gravar:
+        gravacao.gravar_texto(caminho, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    return linhas, pendentes
+
+
+def ligar_env(proj, devidos, aplicar):
+    """Leva ao settings.json as chaves da espera que ele deve ao do kit: a detecção diz o que muda, e o --aplicar
+    grava. Devolve (linhas, pendentes)."""
+    mudancas = detectar_env(proj, devidos)
+    return aplicar_env(proj, mudancas) if aplicar else _no_diagnostico(mudancas)

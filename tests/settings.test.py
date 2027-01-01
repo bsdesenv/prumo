@@ -171,5 +171,52 @@ with tempfile.TemporaryDirectory() as _tp:
              _com_as_duas == ["Edit(**/*.env)", "Read(**/*.env)"] and _sem_nenhuma == []
              and _ja_tem_edit == ["Read(**/*.env)"])
 
+# --- env_devido: a espera do limite. As três chaves que faltam entram; a que o projeto tem, com qualquer valor, é dele ---
+ESPERA = {"CLAUDE_CODE_RETRY_WATCHDOG": "1", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "19800000",
+          "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "600000"}
+
+
+def ler(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+with tempfile.TemporaryDirectory() as _tp:
+    _proj = os.path.join(_tp, "p")
+    _cfg = os.path.join(_proj, ".claude", "settings.json")
+    escrever(_cfg, json.dumps({"env": {"BASH_MAX_OUTPUT_LENGTH": "15000"}}, indent=2) + "\n")
+    _devidos = _settings.env_devido(_proj)
+    _linhas, _pendentes = _settings.ligar_env(_proj, _devidos, True)
+    conferir("env_devido: as três chaves que faltam entram",
+             dict(_devidos) == ESPERA and _pendentes == [] and json.loads(ler(_cfg))["env"] == {**ESPERA, "BASH_MAX_OUTPUT_LENGTH": "15000"})
+    escrever(_cfg, json.dumps({"env": {"CLAUDE_CODE_RETRY_WATCHDOG": "0"}}, indent=2) + "\n")
+    _devidos = _settings.env_devido(_proj)
+    _settings.ligar_env(_proj, _devidos, True)
+    conferir("env_devido: a chave do projeto fica com o valor dele",
+             dict(_devidos) == {k: v for k, v in ESPERA.items() if k != "CLAUDE_CODE_RETRY_WATCHDOG"}
+             and json.loads(ler(_cfg))["env"] == {"CLAUDE_CODE_RETRY_WATCHDOG": "0", **{k: v for k, v in ESPERA.items() if k != "CLAUDE_CODE_RETRY_WATCHDOG"}})
+    _antes = json.dumps({"env": {"BASH_MAX_OUTPUT_LENGTH": "15000"}}, indent=4) + "\n"
+    escrever(_cfg, _antes)
+    _linhas, _pendentes = _settings.ligar_env(_proj, _settings.env_devido(_proj), True)
+    conferir("env_devido: formato próprio vira trecho a colar",
+             ler(_cfg) == _antes and len(_pendentes) == 3
+             and all(any(f"colar em env: {json.dumps(k)}: {json.dumps(v)}" in linha for linha in _linhas) for k, v in ESPERA.items()))
+    escrever(_cfg, json.dumps({"permissions": {"allow": []}}, indent=2) + "\n")
+    _settings.ligar_env(_proj, _settings.env_devido(_proj), True)
+    conferir("env_devido: env ausente nasce com as três", json.loads(ler(_cfg)) == {"permissions": {"allow": []}, "env": ESPERA})
+    _antes = json.dumps({"env": ["BASH_MAX_OUTPUT_LENGTH"]}, indent=2) + "\n"
+    escrever(_cfg, _antes)
+    _linhas, _pendentes = _settings.ligar_env(_proj, _settings.env_devido(_proj), True)
+    conferir("env_devido: env que não é objeto vira pendência", ler(_cfg) == _antes and len(_linhas) == 3 and len(_pendentes) == 3)
+
+with tempfile.TemporaryDirectory() as _tp:
+    _kit, _proj = os.path.join(_tp, "kit"), os.path.join(_tp, "p")
+    escrever(os.path.join(_kit, "pecas", "claude", "settings.json"), json.dumps({"permissions": {"allow": []}}) + "\n")
+    escrever(os.path.join(_proj, ".claude", "settings.json"), "{}\n")
+    fonte.usar(_kit)
+    _sem_env = _settings.env_devido(_proj)
+    fonte.usar(AQUI)
+    conferir("env_devido: kit sem env não deve nada", _sem_env == [])
+
 print(f"settings: {len(falhas)} falha(s)")
 sys.exit(1 if falhas else 0)

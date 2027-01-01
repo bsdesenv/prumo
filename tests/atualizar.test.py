@@ -1109,7 +1109,9 @@ for no_git, aparte in ((True, False), (False, False), (False, True)):
                      all(ler(os.path.join(proj, c)) == t for c, t in conteudo.items()
                          if c not in ("spec/_fontes/kit.json", ".claude/settings.json"))
                      and {k: v for k, v in final.items() if k not in ("hooks", "permissions")}
-                     == {"x": 1, "attribution": {"commit": "", "pr": ""}}
+                     == {"x": 1, "attribution": {"commit": "", "pr": ""}, "env": {
+                         "CLAUDE_CODE_RETRY_WATCHDOG": "1", "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS": "19800000",
+                         "CLAUDE_CODE_RETRY_WATCHDOG_USAGE_LIMIT_RECHECK_MS": "600000"}}
                      and fiacao(final) == fiacao({"hooks": HOOKS_KIT}) and travas(final) == travas({"hooks": HOOKS_KIT}))
             allow = final.get("permissions", {}).get("allow", [])
             # O projeto tem as pecas do medidor sem o allow delas: o --aplicar poe os tres, no fim, e
