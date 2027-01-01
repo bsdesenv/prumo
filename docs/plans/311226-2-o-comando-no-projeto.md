@@ -57,7 +57,7 @@ O ensaio, com o instalador de verdade em projetos descartáveis, mostrou:
 
 Vale a seção de mesmo nome do [311226](311226-nenhuma-frente-solta.md), e mais:
 
-- O remendo do ensaio está em `311226-2-o-comando-no-projeto/ensaio.patch`, ao lado deste plano. Estão provados e atendem C1 e C5 o `pecas/scripts/prumo` e os trechos de `instalador/problemas.py`, `instalador/tela/abrir.py`, `instalar.py` e o `PACOTE` do `clonar.py`, menos o `case` do `frentes` no script: ele junta os dois primeiros argumentos e aceita `./prumo "frentes x" assumir`, que a trava não vê; vale C1. O resto é ponto de partida: os nomes que valem são os de C2, e ele difere daqui no critério do exclude (a D4 olha se o git ignora o `spec/_fontes`, e não o destino gravado, que falta nas instalações antigas) e no `ambiente receber`, que ele não atende.
+- O remendo do ensaio cumpriu o papel e saiu do repositório no fecho; fica no histórico do git. Do que ele trazia, o `case` do `frentes` no atalho não vale: juntava os dois primeiros argumentos e aceitava `./prumo "frentes x" assumir`, que a trava não vê. Vale C1, com o primeiro argumento comparado inteiro.
 - `atualizar.py`, `instalador/ambiente/clonar.py` e `instalador/ambiente/troca.py` estão no teto de 600 linhas do teste de arquitetura.
 - O CI confere os scripts com o `shellcheck` 0.11.0, e o `testar.sh` não o roda: script novo ou mudado passa antes por `python3 manutencao/verificar-shellcheck.py --shellcheck <binário>`.
 - O `instalar` recusa um kit com mudança por commitar. Para provar com a árvore de trabalho, monte o pacote com a `kit_do_npm` de `manutencao/gerar-demonstracoes.py`.
@@ -394,7 +394,7 @@ parada: etapa vermelha para a fila; mudança num contrato (C1 a C5) volta à ses
 - decidir: pergunta: a tabela de comandos do README repete as seções inteiras da ajuda | traz só os comandos do dia a dia e manda para `./prumo --help`
 - motivo_depende: o texto mostra as telas prontas
 
-### T-3806 — O fecho [pendente]
+### T-3806 — O fecho [concluida]
 - refs: AC-3802, AC-3808
 - depende: T-3802, T-3805
 - escreve: docs/plans/311226-2-o-comando-no-projeto.md, docs/plans/311226-2-o-comando-no-projeto/ensaio.patch
@@ -438,6 +438,23 @@ Etapa 4, em 31/12/2026: T-3805, pelo `pleno`. `sh testar.sh` inteira num clone, 
 - Os comandos do README rodaram num projeto recém-instalado, com um `npx` de mentira. O `ambiente remoto` rodou com `--help`; o `frentes assumir` e o `comunicar` saíram 1 com a recusa deles, porque ali não há servidor nem frente.
 - Dois testes fora do `escreve` mudaram: o `tests/doc-ambiente.test.py` barrava no README todo `prumo ambiente`, que o AC-3808 pede com o `./`, e ganhou as seções; o `tests/doc-painel.test.py` passou a ler também o `./prumo painel`.
 - Menor, sem correção: o `ambiente receber` também pula o nome ocupado sem dizer, como o `ambiente clonar`. A documentação só promete o aviso no `instalar` e no `atualizar`.
+
+Etapa 5, em 31/12/2026: T-3806, pelo `pleno`, sem mudança de código. `sh testar.sh` inteira num clone, com 204 harnesses verdes em 701 s, saída 0; o shellcheck do CI, sem aviso novo; o `git diff` da AC-3808 saiu 0.
+
+Três projetos instalados com a tag `v1.12.0` de verdade e atualizados com o a346c27. A versão nova não está publicada: um `npx` de mentira anota os argumentos e roda o pacote do clone. As telas saíram num pseudoterminal de 80 colunas.
+
+| Projeto | O `./prumo` depois do `atualizar --aplicar` | O git do código |
+|---|---|---|
+| ambiente no projeto | modo 755 | vai no commit, e o clone de um colega já o traz |
+| ambiente só na máquina | modo 755 | não o mostra |
+| à parte, Ana na versão nova e Beto na 1.12.0 | Ana ganha o dela no `atualizar`; Beto, no primeiro `ambiente receber` com a versão nova | não o mostra, e o servidor nunca o teve |
+
+- Ainda na 1.12.0, Beto recebeu, salvou e enviou, com a saída 0, e Ana recebeu o que ele mandou.
+- Nos três, e nos dois devs do último: `./prumo --help` sai 0, igual a C3 linha a linha; `./prumo frentes --help` sai 0, igual a C4; `./prumo ambiente estado` sai 0; `./prumo frentes frente` sai 1 com `sem frente gravada`, como na 1.12.0, e com um plano de teste grava e lê a frente com a saída 0.
+- No Claude Code, pelos ganchos que o `settings.json` de cada projeto declara: num subagente a ajuda, a leitura da frente e o `ambiente estado` passam, e o `./prumo frentes assumir x.1` e o `./prumo frentes frente x 1` são barrados, o primeiro com a mesma mensagem do `frentes.sh`. Na sessão principal todos passam.
+- No OpenCode, pelo plugin de cada projeto: todos passam, também o `assumir`, como está nos Limites aceitos. O `git reset --hard`, posto de controle, é barrado nos dois assistentes.
+- Sem conferir: um assistente aberto de verdade, o `npx` de verdade com a versão publicada e o macOS, que fica para o CI.
+- `ci: não enviado (a346c27)`, de `frentes.sh ci --fechar`: o envio é de quem coordena, e o CI do Linux e o do macOS conferem então este plano e o 311226.
 
 ## Conferência
 
