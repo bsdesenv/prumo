@@ -58,6 +58,7 @@ HOJE = dt.date(2026, 11, 2)
 BASE = {
     "data": "2026-10-26",
     "periodo_dias": 7,
+    "contagem": 2,
     "runtimes": {"claude": {"custo_chamada": 1000, "media": 100000, "saida_media": 500,
                             "preambulo": 20000, "pct_erros": 2.0}},
     "git": {"pct_retrabalho": 10.0},
@@ -72,6 +73,8 @@ AVISO_7_DIAS = ("Faz uma semana da última análise de consumo, e uma nova come�
                 " Nada a fazer: o resumo aparece na conversa.")
 AVISO_OUTRO_MOTIVO = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
                       " a causa. Nada a fazer: o resumo aparece na conversa.")
+REGRAVAR = ("A linha de base de consumo é de antes da contagem que não dobra a sessão retomada, e sem ela não há"
+            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --gravar-baseline")
 # Toda systemMessage que um caso recebe do hook entra aqui; o último caso confere as palavras proibidas.
 ao_usuario = []
 
@@ -94,13 +97,13 @@ conferir("comparar com piora de custo", hook.comparar(BASE, dict(AGORA_IGUAL, cu
 conferir("comparar com piora de qualidade (erros e retrabalho)",
          hook.comparar(BASE, dict(AGORA_IGUAL, pct_erros=2.7), (25.0, 3, 12))
          == ["erros por chamada +35%", "retrabalho +15 pontos"])
-base_antiga = {"data": "2026-09-01", "periodo_dias": 30, "runtimes": {"claude": {"custo_chamada": 900}}}
+base_antiga = {"data": "2026-09-01", "periodo_dias": 30, "contagem": 2, "runtimes": {"claude": {"custo_chamada": 900}}}
 conferir("base antiga sem as chaves novas não dá erro e não pune",
          hook.comparar(base_antiga, AGORA_IGUAL, (15.0, 4, 20)) == []
-         and hook.comparar({"data": "2026-09-01"}, AGORA_IGUAL, None) == []
+         and hook.comparar({"data": "2026-09-01", "contagem": 2}, AGORA_IGUAL, None) == []
          and hook.comparar(BASE, {}, None) == [])
 conferir("base zero num relativo é pulada",
-         hook.comparar({"runtimes": {"claude": {"custo_chamada": 0}}}, {"custo_chamada": 500}, None) == [])
+         hook.comparar({"contagem": 2, "runtimes": {"claude": {"custo_chamada": 0}}}, {"custo_chamada": 500}, None) == [])
 conferir("lote acima da meta pela medição absoluta",
          hook.comparar(BASE, dict(AGORA_IGUAL, pct_lote=63.0), None)
          == [f"lote 63.0% (meta {hook.medidor().META_LOTE}%)"])
@@ -112,12 +115,25 @@ conferir("custo sem preço não sai como sem piora: o vigia diz que ficou cego",
 conferir("custo cego vem antes das outras pioras, e a régua do custo não roda",
          hook.comparar(BASE, dict(SEM_PRECO, pct_erros=2.7), None)
          == ["custo não comparável: 1 modelo sem preço", "erros por chamada +35%"])
-base_sem_preco = {"runtimes": {"claude": dict(BASE["runtimes"]["claude"], custo_chamada=0.0, custo=0.0, chamadas=150)}}
+base_sem_preco = {"contagem": 2, "runtimes": {"claude": dict(BASE["runtimes"]["claude"], custo_chamada=0.0, custo=0.0, chamadas=150)}}
 conferir("base gravada sem preço contra agora com preço: não comparável, e nunca piora de custo",
          hook.comparar(base_sem_preco, dict(AGORA_IGUAL, custo=150.0, chamadas=150, sem_preco={}), None)
          == ["custo não comparável: linha de base gravada sem preço"])
 conferir("sem custo na linha de base, não há comparação de custo a perder",
-         hook.comparar({"runtimes": {"claude": {"media": 100000}}}, SEM_PRECO, None) == [])
+         hook.comparar({"contagem": 2, "runtimes": {"claude": {"media": 100000}}}, SEM_PRECO, None) == [])
+# Linha de base de antes da contagem atual (sem o campo, ou menor): não é comparada; as metas (lote, delegação) valem.
+SEM_CONTAGEM = {k: v for k, v in BASE.items() if k != "contagem"}
+conferir("linha de base sem contagem não é comparada: custo, erros e retrabalho contra ela não saem",
+         hook.comparar(SEM_CONTAGEM, dict(AGORA_IGUAL, custo_chamada=1220, pct_erros=2.7), (25.0, 3, 12)) == [])
+conferir("linha de base com contagem 1 também não é comparada",
+         hook.comparar(dict(BASE, contagem=1), dict(AGORA_IGUAL, custo_chamada=1220), None) == [])
+conferir("as metas de lote e delegação valem mesmo contra a linha antiga",
+         hook.comparar(SEM_CONTAGEM, dict(AGORA_IGUAL, pct_lote=63.0), None)
+         == [f"lote 63.0% (meta {hook.medidor().META_LOTE}%)"])
+conferir("linha defasada só com Claude Code e contagem diferente da atual",
+         hook.linha_defasada(hook.medidor(), SEM_CONTAGEM) and not hook.linha_defasada(hook.medidor(), BASE)
+         and not hook.linha_defasada(hook.medidor(), {"runtimes": {"opencode": {"custo": 1}}})
+         and not hook.linha_defasada(hook.medidor(), {"data": "2026-09-01"}))
 
 conferir("vencida com menos de 100 chamadas é None", hook.vencida(HOJE, None, [], 99) is None
          and hook.vencida(HOJE, HOJE - dt.timedelta(days=2), [PIORA_CUSTO], 99) is None)
@@ -164,7 +180,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                 "content": [{"type": "text", "text": "ok"}]}}) + "\n"
                         for i in range(120)))
     with open(os.path.join(proj, ".claude", "consumo-baseline.json"), "w") as f:
-        json.dump({"data": (hoje - dt.timedelta(days=10)).isoformat(), "periodo_dias": 7, "runtimes": {"claude": {
+        json.dump({"data": (hoje - dt.timedelta(days=10)).isoformat(), "periodo_dias": 7, "contagem": 2, "runtimes": {"claude": {
             "custo_chamada": 0.0021, "custo": 0.252, "chamadas": 120, "media": 1010, "pct_erros": 0.0}}}, f)
     with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
         json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=3)).isoformat()}, f)
@@ -196,6 +212,43 @@ with tempfile.TemporaryDirectory() as tmp:
     conferir("análise e tabela a conferir juntas: um lançamento só, a análise, que começa pela tabela",
              estado.get("precos") == hoje.isoformat()
              and "Siga a skill consumo.\"" in dados.get("hookSpecificOutput", {}).get("additionalContext", ""))
+
+with tempfile.TemporaryDirectory() as tmp:
+    # Linha de base de antes da contagem atual: o aviso não compara com ela e diz, em uma linha, como gravar de novo.
+    home = os.path.join(tmp, "home")
+    proj = os.path.realpath(os.path.join(tmp, "proj"))
+    pasta = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+    os.makedirs(pasta)
+    os.makedirs(os.path.join(proj, ".claude"))
+    hoje = dt.date.today()
+    ontem = (hoje - dt.timedelta(days=1)).isoformat()
+    u = {"cache_read_input_tokens": 1000, "cache_creation_input_tokens": 0, "input_tokens": 10, "output_tokens": 10}
+    with open(os.path.join(pasta, "a" * 8 + "-0000-0000-0000-000000000000.jsonl"), "w") as f:
+        f.write("".join(json.dumps({"type": "assistant", "timestamp": ontem + "T12:00:00Z",
+                                    "message": {"id": f"m{i}", "model": "claude-sonnet-5-5", "usage": u,
+                                                "content": [{"type": "text", "text": "ok"}]}}) + "\n"
+                        for i in range(120)))
+    claude = {"custo_chamada": 0.0021, "custo": 0.252, "chamadas": 120, "media": 1010, "pct_erros": 0.0}
+
+    def sinal_com(base, dias_analise):
+        with open(os.path.join(proj, ".claude", "consumo-baseline.json"), "w") as f:
+            json.dump(base, f)
+        with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
+            json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=dias_analise)).isoformat()}, f)
+        env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
+        p = subprocess.run([sys.executable, HOOK], input="{}", capture_output=True, text=True, env=env, cwd=proj)
+        registrar(p.stdout)
+        return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {})
+
+    sem = {"data": (hoje - dt.timedelta(days=10)).isoformat(), "periodo_dias": 7, "runtimes": {"claude": claude}}
+    codigo, dados = sinal_com(sem, 1)
+    conferir("sem contagem na linha de base: a piora contra ela não sai, e o aviso manda gravar de novo",
+             codigo == 0 and dados == {"systemMessage": REGRAVAR})
+    codigo, dados = sinal_com(dict(sem, contagem=1), 1)
+    conferir("linha de base com contagem 1 é antiga também", codigo == 0 and dados == {"systemMessage": REGRAVAR})
+    codigo, dados = sinal_com(dict(sem, contagem=2), 3)
+    conferir("linha de base da contagem atual compara, e a piora sai como antes",
+             codigo == 0 and dados.get("systemMessage") == AVISO_OUTRO_MOTIVO)
 
 with tempfile.TemporaryDirectory() as tmp:
     # A tabela é do agente: sem sessão nenhuma e sem análise a fazer, a tabela que falta ou venceu ainda

@@ -495,8 +495,9 @@ def montar_pessoa(home, raiz):
 def montar_pessoa_fila(home, raiz):
     """Fixture da mensagem em fila: cinco de pessoa (a digitada, a da fila logo depois do erro, a da fila sem
     origin, a da fila que começa por `<` e a de mesmo texto noutra hora) e uma pergunta gravada em duas linhas.
-    A segunda sessão é a retomada da primeira, que copia as linhas com a mesma hora: nada conta de novo."""
-    u = uso(1000, 0, 0, 10)
+    A segunda sessão é a retomada da primeira, que copia as linhas com a mesma hora: nada conta de novo, nem
+    as duas chamadas (US$ 0,15 cada)."""
+    u = uso(500_000, 0, 0, 10_000)
     ok = linha("q1", "claude-sonnet-5-5", u, {"type": "text", "text": "ok"})
     erro = json.dumps({"type": "assistant", "timestamp": "2026-09-01T12:00:02Z", "isApiErrorMessage": True,
                        "message": {"role": "assistant", "content": [{"type": "text", "text": "limite"}]}})
@@ -507,6 +508,28 @@ def montar_pessoa_fila(home, raiz):
         fila_msg("<ide_selection>x</ide_selection> da fila"),
         fila_msg("na fila", ts="2026-09-01T12:00:06Z")])
     sessao_em(home, raiz, "r", copiadas)
+
+
+def montar_retomada(home, raiz):
+    """A sessão `a` retoma a `b`, e vem antes dela no nome: copia a chamada x1 com o sessionId da origem e a
+    x2 bifurcada (forkedFrom), e faz duas chamadas próprias, uma delas com o id x2 noutro requestId. São
+    quatro chamadas de US$ 0,15, duas de cada sessão."""
+    u = uso(500_000, 0, 0, 10_000)
+    ida, idb = ("a" * 8 + "-0000-0000-0000-000000000000"), ("b" * 8 + "-0000-0000-0000-000000000000")
+
+    def chamada(mid, pedido, hora_, sessao, bloco=None, **campos):
+        o = json.loads(linha(mid, "claude-sonnet-5-5", u, bloco or {"type": "text", "text": "ok"}, ts=hora_))
+        return json.dumps({**o, "requestId": pedido, "sessionId": sessao, **campos})
+
+    bash = {"type": "tool_use", "id": "xt1", "name": "Bash", "input": {"command": "ls"}}
+    x1 = ("x1", "r1", "2026-09-01T12:00:00Z")
+    x2 = ("x2", "r2", "2026-09-01T12:00:01Z")
+    sessao_em(home, raiz, "b", [chamada(*x1, idb, bash), chamada(*x2, idb)])
+    sessao_em(home, raiz, "a", [
+        chamada(*x1, idb, bash),
+        chamada(*x2, ida, forkedFrom={"sessionId": idb, "messageUuid": "m"}),
+        chamada("a1", "r3", "2026-09-01T13:00:00Z", ida),
+        chamada("x2", "r4", "2026-09-01T13:00:01Z", ida)])
 
 
 def montar_pessoa_fora(home, raiz):
@@ -788,7 +811,7 @@ with tempfile.TemporaryDirectory() as tmp:
     montar_janela(home2, raiz2)
     arquivo2 = os.path.join(raiz2, ".claude", "consumo-baseline.json")
     with open(arquivo2, "w") as f:  # gravada antes das métricas novas: só as quatro primeiras
-        json.dump({"data": "2026-09-28", "periodo_dias": 7, "runtimes": {"claude": {
+        json.dump({"data": "2026-09-28", "periodo_dias": 7, "contagem": 2, "runtimes": {"claude": {
             "media": 100_000, "pct_acima": 10.0, "pct_lote": 50.0, "pct_delegacao": 20.0}}}, f)
     r = executar(home2, raiz2, "--dias", "7")
     janela = r.stdout
@@ -943,7 +966,7 @@ with tempfile.TemporaryDirectory() as tmp:
     arquivo5 = os.path.join(repo, ".claude", "consumo-baseline.json")
     os.makedirs(os.path.dirname(arquivo5), exist_ok=True)
     with open(arquivo5, "w") as f:  # base antiga: sem "git" e sem as chaves novas
-        json.dump({"data": "2026-09-28", "periodo_dias": None, "runtimes": {"claude": {"media": 100_000}}}, f)
+        json.dump({"data": "2026-09-28", "periodo_dias": None, "contagem": 2, "runtimes": {"claude": {"media": 100_000}}}, f)
     r5 = executar(home5, repo)
     conferir("base antiga sem as chaves novas compara o que tem, sem erro",
              r5.returncode == 0 and "Traceback" not in r5.stderr and "contexto medio 100k -> " in r5.stdout
@@ -2135,6 +2158,29 @@ with tempfile.TemporaryDirectory() as tmp:
     montar_pessoa_fila(home, raiz)
     conferir("pessoa: a mensagem em fila conta, e cada mensagem e pergunta uma vez só",
              linha_pessoa(rodar(home, raiz)) == "PESSOA 5 mensagens, 1 logo depois de limite ou erro (20%) | 1 perguntas do assistente")
+    conferir("sessão retomada: a chamada copiada conta uma vez, em chamadas e custo",
+             "chamadas de API: 2 | contexto lido: 1M | custo equivalente: US$ 0.30" in rodar(home, raiz))
+# A chamada fica com a sessão que a fez, e a linha de base contada em dobro não vira ganho no DELTA
+with tempfile.TemporaryDirectory() as tmp:
+    home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))
+    os.makedirs(os.path.join(raiz, ".claude"))
+    montar_retomada(home, raiz)
+    saida = rodar(home, raiz)
+    conferir("sessão retomada: o mesmo id noutro requestId é outra chamada",
+             "chamadas de API: 4 |" in saida and "custo equivalente: US$ 0.60" in saida)
+    conferir("sessão retomada: cada chamada soma na sessão que a fez, e a ferramenta copiada conta uma vez",
+             "bbbbbbbb US$ 0.30" in saida and "aaaaaaaa US$ 0.30" in saida and "(1:1)" in saida)
+    conferir("--sessao da retomada lê só os arquivos dela, e conta também o que copiou",
+             "chamadas de API: 3 |" in rodar(home, raiz, "--sessao", "aaaa"))
+    base = os.path.join(raiz, ".claude", "consumo-baseline.json")
+    with open(base, "w") as f:  # sem "contagem": gravada quando a cópia contava de novo
+        json.dump({"data": "2026-09-28", "periodo_dias": None, "runtimes": {"claude": {"chamadas": 5, "media": 900_000}}}, f)
+    saida = rodar(home, raiz)
+    conferir("linha de base contada em dobro pede para regravar, sem DELTA",
+             saida.count("regrave com --gravar-baseline") == 1 and "DELTA contra" not in saida)
+    rodar(home, raiz, "--gravar-baseline")
+    saida = rodar(home, raiz)
+    conferir("linha de base regravada volta a comparar", "DELTA contra" in saida and "regrave com" not in saida)
 # No opencode, a mesma conta: sessão filha, etapa, condutor e parte synthetic ficam de fora
 with tempfile.TemporaryDirectory() as tmp:
     home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))

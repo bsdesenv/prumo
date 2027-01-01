@@ -8,6 +8,8 @@ em segundo plano. Confere também a tabela de preço: quando ela falta, passou d
 um modelo em uso, manda lançar a conferência na página do provedor, porque mantê-la é do agente. Medir custa uns 2 s e cresce com o histórico: por isso o cache do dia, fora do
 repositório.
 
+Linha de base de antes da contagem atual (o campo `contagem` falta ou não é o do medidor) não é comparada: o aviso diz, em uma linha, como gravar de novo.
+
 Também confere, em toda sessão, a configuração que desliga o cache de prompt (avisos_de_cache). Esses
 avisos vão só no systemMessage, para o humano; nunca no additionalContext, que custa token ao modelo.
 
@@ -42,6 +44,9 @@ LIMIAR_RETRABALHO = 10  # em pontos percentuais
 # A conferência da tabela de preço que não resolveu (página fora do ar, modelo que ela não traz) só se
 # relança depois disto: todo dia seria um subagente por sessão aberta, pelo mesmo resultado.
 RELANCE_PRECO_DIAS = 7
+# Linha de base de antes da contagem atual: sem comparação com ela, e uma linha por dia para gravar de novo.
+REGRAVAR = ("A linha de base de consumo é de antes da contagem que não dobra a sessão retomada, e sem ela não há"
+            " comparação. Para gravar de novo: python3 .claude/medir-consumo.py --gravar-baseline")
 
 VARIAVEIS_CACHE_DESLIGADO = (
     "DISABLE_PROMPT_CACHING",
@@ -54,7 +59,7 @@ VARIAVEIS_CACHE_DESLIGADO = (
 NOMES_DO_MEDIDOR = (
     "BASELINE", "DIR", "CAMINHO_PRECOS", "META_LOTE", "META_DELEGACAO", "DEPENDE_DE_PRECO",
     "sem_preco_na_comparacao", "precos_vencidos", "medir_claude", "calcular_resumo", "retrabalho",
-    "ResumoDoMedidor",
+    "ResumoDoMedidor", "CONTAGEM",
 )
 CAMPOS_DO_RESUMO = ("metricas",)  # o dict que a linha de base guarda, None quando a janela está vazia
 # As chaves desse dict que o hook lê direto (LIMIARES e a régua do lote, da delegação, do custo cego).
@@ -181,13 +186,24 @@ def custo_cego(med, base_claude, agora):
     return "custo não comparável: " + ", ".join(motivos)
 
 
+def linha_defasada(med, base):
+    """Se a linha de base tem o Claude Code e não é da contagem atual (sem o campo, ou outro número). Ela conta
+    em dobro o que a sessão retomada copia, e comparar com ela daria uma piora que não existe. É a mesma regra
+    que o medidor usa para avisar no próprio relatório."""
+    if med is None or not (base.get("runtimes") or {}).get("claude"):
+        return False
+    return base.get("contagem") != med.CONTAGEM
+
+
 def comparar(base, agora, retrab):
     """Lista de pioras, em texto. Sem linha de base não há o que comparar: o hook só vence pelos 7 dias.
     Custo sem preço numa das pontas não é "sem piora": é o vigia cego, e entra primeiro, no lugar da
-    régua do custo, para a análise começar pela tabela de preço."""
+    régua do custo, para a análise começar pela tabela de preço. Linha de base antiga não entra na conta."""
     if not base:
         return []
     med = medidor()
+    if linha_defasada(med, base):
+        base = {}  # a linha antiga não entra na conta; as metas (lote, delegação) não dependem dela
     base_claude = (base.get("runtimes") or {}).get("claude") or {}
     cego = custo_cego(med, base_claude, agora)
     pioras = [cego] if cego else []
@@ -257,6 +273,7 @@ def sinal_de_consumo():
     if estado.get("dia") == hoje.isoformat():
         return None
     base = ler_json(med.BASELINE)
+    defasada = linha_defasada(med, base)
     desde = janela(hoje, base)
     dados = med.medir_claude(desde.isoformat())
     resumo = med.calcular_resumo("CLAUDE CODE", dados, max(1, (hoje - desde).days)) if dados else None
@@ -279,8 +296,9 @@ def sinal_de_consumo():
         so_preco = True
     with open(cache, "w", encoding="utf-8") as f:
         json.dump(novo, f)
+    saida = None
     if so_preco:
-        return {
+        saida = {
             "systemMessage": f"A tabela de preços está sendo conferida em segundo plano ({preco}). Nada a fazer: o que mudar aparece na conversa.",
             "hookSpecificOutput": {
                 "hookEventName": "SessionStart",
@@ -291,25 +309,28 @@ def sinal_de_consumo():
                     " Não espere por ele; quando voltar, diga ao usuário em uma linha o que mudou na tabela."),
             },
         }
-    if not motivo:
-        return None
-    if motivo == "7 dias":
-        aviso = ("Faz uma semana da última análise de consumo, e uma nova começou em segundo plano."
-                 " Nada a fazer: o resumo aparece na conversa.")
-    else:
-        aviso = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
-                 " a causa. Nada a fazer: o resumo aparece na conversa.")
-    return {
-        "systemMessage": aviso,
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": (
-                f"Análise de consumo vencida ({motivo}). Na primeira resposta, lance em segundo plano o"
-                " subagente pleno com o prompt \"Decidir: quais melhorias de economia valem o risco à"
-                " qualidade. Siga a skill consumo.\" Não espere por ele; quando voltar, resuma ao"
-                " usuário em até três linhas."),
-        },
-    }
+    elif motivo:
+        if motivo == "7 dias":
+            aviso = ("Faz uma semana da última análise de consumo, e uma nova começou em segundo plano."
+                     " Nada a fazer: o resumo aparece na conversa.")
+        else:
+            aviso = ("O consumo piorou desde a última análise, e uma nova começou em segundo plano para achar"
+                     " a causa. Nada a fazer: o resumo aparece na conversa.")
+        saida = {
+            "systemMessage": aviso,
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": (
+                    f"Análise de consumo vencida ({motivo}). Na primeira resposta, lance em segundo plano o"
+                    " subagente pleno com o prompt \"Decidir: quais melhorias de economia valem o risco à"
+                    " qualidade. Siga a skill consumo.\" Não espere por ele; quando voltar, resuma ao"
+                    " usuário em até três linhas."),
+            },
+        }
+    if defasada:  # o mesmo canal e a mesma frequência dos avisos acima: uma linha por dia, na systemMessage
+        saida = saida or {}
+        saida["systemMessage"] = "\n".join(filter(None, [saida.get("systemMessage"), REGRAVAR]))
+    return saida
 
 
 def main():

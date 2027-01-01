@@ -60,6 +60,8 @@ BASELINE = os.path.join(RAIZ, ".claude", "consumo-baseline.json")
 # O commit do kit que o projeto tomou como marco: so uma linha. E dado do projeto, nao do kit, e por
 # isso mora em arquivo, que a atualizacao do kit nao sobrescreve. Sem --kit e sem o arquivo, nao ha serie.
 KIT_ARQ = os.path.join(RAIZ, ".claude", "consumo-kit")
+# Como a linha de base foi contada. Sem este numero, ela somou de novo o que a sessao retomada copia.
+CONTAGEM = 2
 # Saida com modelo sem preco: o 1 e excecao do Python e o 2 e uso errado, entao o aviso tem codigo proprio.
 SEM_PRECO_SAIDA = 3
 USO_ERRADO = 2
@@ -584,6 +586,25 @@ def pessoa_do_claude(linhas, vistas):
     return conta
 
 
+def primeira_propria(fp):
+    """Hora da 1a chamada que o proprio transcript fez; a copiada de outra sessao traz forkedFrom ou o
+    sessionId dela. Ler nesta ordem le a origem antes da copia. Sem chamada propria, vai ao fim."""
+    sessao = id_da_sessao(fp)
+    with open(fp, errors="replace", encoding="utf-8") as f:
+        for line in f:
+            if not line.startswith("{") or '"usage"' not in line:
+                continue
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            if o.get("type") == "api-request-blob" or o.get("forkedFrom") or o.get("sessionId", sessao) != sessao:
+                continue
+            if contexto((o.get("message") or {}).get("usage")):
+                return o.get("timestamp") or "9999"
+    return "9999"
+
+
 def medir_claude(desde, so_sessao=None):
     """Claude Code. Uma resposta da API vira varias linhas do .jsonl, uma por bloco, com o mesmo
     message.id e o usage repetido: conta uma chamada por id, com o ultimo usage. Contar por linha
@@ -595,14 +616,21 @@ def medir_claude(desde, so_sessao=None):
     ferramentas, cada bloco uma vez por id). O escrito e so piso: o raciocinio e cobrado, mas o bloco
     thinking sai vazio no transcript, e por isso onde o gravado e final ele passa do escrito.
 
-    so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
+    A sessao retomada ou bifurcada copia as linhas da anterior para o transcript dela: a chamada vale uma
+    vez por (message.id, requestId), na sessao que a fez. O id sozinho nao basta, porque chamadas
+    diferentes podem repeti-lo. Na copia, ela so serve de chamada anterior da seguinte.
+
+    so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram, e so os arquivos dela sao
+    lidos: a sessao retomada, pedida sozinha, conta tambem o que copiou."""
     d = novo("tokens estimados x chamadas seguintes")
     d["skills"] = collections.Counter()
     pessoa_vistas = set()  # mensagem e pergunta ja contadas, entre transcripts
     skills_vistas = set()  # tool_use_id de Skill ja somado: o transcript repete o bloco
     bash_vistos = set()  # tool_use_id de resultado de Bash ja medido pelo tamanho
     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
-    for fp in sorted({fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}):
+    chamadas_vistas = set()  # (message.id, requestId) ja contada em outro transcript
+    arquivos = {fp for d in (DIR, DIR_ANTIGO) for fp in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)}
+    for fp in sorted(arquivos, key=lambda fp: (primeira_propria(fp), fp)):
         sub = f"{os.sep}subagents{os.sep}" in fp
         # O subagente soma na sessao que o chamou: <sessao>/subagents/agent-*.jsonl
         sessao_id = id_da_sessao(fp)
@@ -613,13 +641,14 @@ def medir_claude(desde, so_sessao=None):
         agente = tipo_subagente(fp) if sub else None
         if not sub:  # a pessoa fala no transcript principal; o subagente e da conversa que o chamou
             d["pessoa"].update(pessoa_do_claude(linhas, pessoa_vistas))
-        ultimo, inicio, esforco, quando, versao = {}, {}, {}, {}, {}
+        ultimo, inicio, esforco, quando, versao, pedido = {}, {}, {}, {}, {}, {}
         marcas = [i for i, o in enumerate(linhas) if o.get("isCompactSummary")]
         escrito, vistos = collections.Counter(), set()  # caracteres escritos por id e os blocos ja somados
         for i, o in enumerate(linhas):
             m = o.get("message") or {}
             if m.get("usage") and m.get("id"):
                 ultimo[m["id"]] = (m, sub or bool(o.get("isSidechain")))
+                pedido[m["id"]] = o.get("requestId")
                 inicio.setdefault(m["id"], i)
                 quando.setdefault(m["id"], hora(o))
                 versao.setdefault(m["id"], o.get("version"))
@@ -635,22 +664,29 @@ def medir_claude(desde, so_sessao=None):
                     if chave not in vistos:
                         vistos.add(chave)
                         escrito[m["id"]] += escrita(b)
+        # So a chamada paga entra na conta das vistas: a copia sem consumo nao esconde a de verdade
+        pagas = {mid for mid, (m, _) in ultimo.items() if contexto(m["usage"])}
+        copiadas = {mid for mid in pagas if (mid, pedido[mid]) in chamadas_vistas}
+        chamadas_vistas.update((mid, pedido[mid]) for mid in pagas)
         primeira = abre_dentro
         anterior, ttl = None, TTL_5M
         for mid, (m, lateral) in ultimo.items():
             u = m["usage"]
-            for it in u.get("iterations") or []:  # o topo do usage so traz a resposta; o resto fica aqui
+            copiada = mid in copiadas
+            if copiada:  # a 1a chamada deste transcript foi copiada: a proxima nao e preambulo
+                primeira = False
+            for it in () if copiada else u.get("iterations") or []:  # o topo do usage so traz a resposta; o resto fica aqui
                 if isinstance(it, dict) and it.get("type", "message") != "message":
                     d["iter_fora"][it["type"]] += 1
             cr = u.get("cache_read_input_tokens") or 0
             cc = u.get("cache_creation_input_tokens") or 0
             inp = u.get("input_tokens") or 0
-            if cr + cc + inp:
+            det = u.get("cache_creation")  # gravacao por TTL; sem ele, tudo paga o de 5 min
+            cc1h = (det.get("ephemeral_1h_input_tokens") or 0) if isinstance(det, dict) else 0
+            if cr + cc + inp and not copiada:
                 if primeira:
                     d["pre"][agente or "principal"].append(cr + cc + inp)
                 primeira = False
-                det = u.get("cache_creation")  # gravacao por TTL; sem ele, tudo paga o de 5 min
-                cc1h = (det.get("ephemeral_1h_input_tokens") or 0) if isinstance(det, dict) else 0
                 gravado = u.get("output_tokens") or 0
                 saida = max(gravado, int(escrito[mid] / CHARS_POR_TOKEN))
                 if saida > gravado:
@@ -709,9 +745,9 @@ def medir_claude(desde, so_sessao=None):
                     ttl = TTL_1H if 2 * cc1h >= cc and cc1h else TTL_5M
                 anterior = (cr + cc + inp, quando[mid], ttl, m.get("model"), versao[mid], lateral)
                 ant = mid
-        # So a resposta que a contagem aceitou (contexto acima de zero) carrega o bloco: a copia sem
-        # consumo, de ferramenta que sincroniza sessoes, e a mensagem local nao sao chamada
-        chamadas = sorted(inicio[mid] for mid, (m, _) in ultimo.items() if contexto(m["usage"]))
+        # So a resposta que a contagem aceitou (contexto acima de zero, e nao copiada) carrega o bloco: a
+        # copia sem consumo, de ferramenta que sincroniza sessoes, e a mensagem local nao sao chamada
+        chamadas = sorted(inicio[mid] for mid in pagas - copiadas)
         nomes, comandos, por_id = {}, {}, collections.Counter()
         quem_agente = agente or "principal"
         for i, o in enumerate(linhas):
@@ -726,7 +762,8 @@ def medir_claude(desde, so_sessao=None):
                     continue
                 t = b.get("type")
                 if t == "tool_use":
-                    por_id[m.get("id")] += 1
+                    if m.get("id") not in copiadas:
+                        por_id[m.get("id")] += 1
                     nomes[b.get("id")] = b.get("name")
                     comandos[b.get("id")] = (b.get("input") or {}).get("command")
                     tok = escrita(b) / CHARS_POR_TOKEN
@@ -1688,6 +1725,10 @@ def main():
                 base = json.load(f)
         except ValueError:
             print(f"linha de base ilegivel, ignorada: {BASELINE}")
+    if base.get("contagem") != CONTAGEM and not sessao and (base.get("runtimes") or {}).pop("claude", None):
+        base.get("git", {}).pop("custo_entrega", None)
+        print(f"linha de base de {base.get('data', '?')} contou em dobro o que a sessão retomada copia: "
+              "sem DELTA do Claude Code, regrave com --gravar-baseline")
     resumo = {}
     for chave, titulo, medir in (("claude", "CLAUDE CODE", medir_claude), ("opencode", "OPENCODE", medir_opencode)):
         if SO_OPENCODE and chave == "claude":
@@ -1765,7 +1806,7 @@ def main():
     if "--gravar-baseline" in sys.argv and resumo:
         os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
         with open(BASELINE, "w", encoding="utf-8") as f:
-            json.dump({"data": dt.date.today().isoformat(), "periodo_dias": dias, "runtimes": resumo,
+            json.dump({"data": dt.date.today().isoformat(), "periodo_dias": dias, "contagem": CONTAGEM, "runtimes": resumo,
                        **({"git": git} if git else {})}, f, indent=2)
             f.write("\n")
         print(f"linha de base gravada em {os.path.relpath(BASELINE)}")
