@@ -362,6 +362,10 @@ Depois do fechamento, a pedido do dono em 01/01/2027, dois pontos desta fase for
 
 A rodada de CI do d223ca5, com as 9 tarefas e a revisão, caiu só no macOS, em `tests/guarda-mutacao.test.py`, na prova de tempo do prazo. O arquivo não muda desde 28/12/2026 e passou no mesmo job nos dois commits anteriores.
 
+Depois dos dois ajustes, o CI do 66e48ff caiu só no passo do shellcheck, numa linha de teste do `--longo`, corrigida no 211f1cd.
+
+ci: verde (211f1cd), nos três sistemas, com o `tests/guarda-mutacao.test.py` passando no macOS.
+
 ## Conferência
 
 Painel: 2 juízes · coerência e execução (T-4000, T-4004) · trava e segurança (T-4000, T-4004)
