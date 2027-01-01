@@ -461,6 +461,16 @@ def pessoa_msg(texto, **campos):
     return json.dumps(o)
 
 
+def fila_msg(texto, ts="2026-09-01T12:00:05Z", na_linha=None, **campos):
+    """O anexo `queued_command` que o Claude Code grava para a mensagem digitada enquanto ele trabalhava, e
+    que não vira linha de usuário. `campos` muda o anexo (None tira o campo) e `na_linha`, a linha dele."""
+    anexo = {"type": "queued_command", "prompt": [{"type": "text", "text": texto}], "commandMode": "prompt",
+             "origin": {"kind": "human"}, "timestamp": ts}
+    anexo.update(campos)
+    return json.dumps({"type": "attachment", "timestamp": ts, "isSidechain": False,
+                       "attachment": {k: v for k, v in anexo.items() if v is not None}, **(na_linha or {})})
+
+
 def linha_pessoa(saida):
     """A linha PESSOA que o medidor imprime, ou None sem ela."""
     return next((l for l in saida.splitlines() if l.startswith("PESSOA ")), None)
@@ -482,6 +492,23 @@ def montar_pessoa(home, raiz):
         pessoa_msg("sim")])
 
 
+def montar_pessoa_fila(home, raiz):
+    """Fixture da mensagem em fila: cinco de pessoa (a digitada, a da fila logo depois do erro, a da fila sem
+    origin, a da fila que começa por `<` e a de mesmo texto noutra hora) e uma pergunta gravada em duas linhas.
+    A segunda sessão é a retomada da primeira, que copia as linhas com a mesma hora: nada conta de novo."""
+    u = uso(1000, 0, 0, 10)
+    ok = linha("q1", "claude-sonnet-5-5", u, {"type": "text", "text": "ok"})
+    erro = json.dumps({"type": "assistant", "timestamp": "2026-09-01T12:00:02Z", "isApiErrorMessage": True,
+                       "message": {"role": "assistant", "content": [{"type": "text", "text": "limite"}]}})
+    pergunta = linha("q2", "claude-sonnet-5-5", u, {"type": "tool_use", "id": "qq1", "name": "AskUserQuestion", "input": {}})
+    copiadas = [ok, pessoa_msg("primeira"), erro, fila_msg("na fila"), pergunta, pergunta]
+    sessao_em(home, raiz, "q", copiadas + [
+        fila_msg("sem origin", origin=None),
+        fila_msg("<ide_selection>x</ide_selection> da fila"),
+        fila_msg("na fila", ts="2026-09-01T12:00:06Z")])
+    sessao_em(home, raiz, "r", copiadas)
+
+
 def montar_pessoa_fora(home, raiz):
     """Fixture do que não é gente no Claude Code: gancho, resumo de compactação, resultado de ferramenta,
     interrupção, texto de sistema, mensagem de outra sessão, `claude -p`, lateral e subagente. Só uma é de pessoa."""
@@ -497,7 +524,16 @@ def montar_pessoa_fora(home, raiz):
         pessoa_msg("outra sessao", origin={"kind": "peer"}),
         pessoa_msg("coordenador", origin={"kind": "coordinator"}),
         pessoa_msg("claude -p", entrypoint="sdk-cli"),
-        pessoa_msg("lateral", isSidechain=True)])
+        pessoa_msg("lateral", isSidechain=True),
+        # O mesmo anexo da fila, quando não é gente: notificação, aviso de sistema, outra sessão, `claude -p`
+        fila_msg("notificacao", origin={"kind": "task-notification"}, commandMode="task-notification"),
+        fila_msg("notificacao sem origin", origin=None, commandMode="task-notification"),
+        fila_msg("aviso sem modo", origin={"kind": "unclassified"}, commandMode=None, isMeta=True),
+        fila_msg("aviso sem origin", origin=None, isMeta=True),
+        fila_msg("outra sessao", origin={"kind": "peer"}, isMeta=True),
+        fila_msg("<system-reminder>x</system-reminder>", origin=None),
+        fila_msg("claude -p", na_linha={"entrypoint": "sdk-cli"}),
+        fila_msg("lateral", na_linha={"isSidechain": True})])
     pasta = os.path.join(home, ".claude", "projects", raiz.replace("/", "-"), "ffffffff-0000-0000-0000-000000000000", "subagents")
     os.makedirs(pasta)
     with open(os.path.join(pasta, "agent-f.jsonl"), "w") as f:
@@ -2092,6 +2128,13 @@ with tempfile.TemporaryDirectory() as tmp:
     montar_pessoa_fora(home, raiz)
     conferir("pessoa: o que não é gente não conta",
              linha_pessoa(rodar(home, raiz)) == "PESSOA 1 mensagens, 0 logo depois de limite ou erro (0%) | 0 perguntas do assistente")
+# A mensagem digitada em fila conta, e a copiada pela retomada ou a pergunta repetida não contam de novo
+with tempfile.TemporaryDirectory() as tmp:
+    home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))
+    os.makedirs(raiz)
+    montar_pessoa_fila(home, raiz)
+    conferir("pessoa: a mensagem em fila conta, e cada mensagem e pergunta uma vez só",
+             linha_pessoa(rodar(home, raiz)) == "PESSOA 5 mensagens, 1 logo depois de limite ou erro (20%) | 1 perguntas do assistente")
 # No opencode, a mesma conta: sessão filha, etapa, condutor e parte synthetic ficam de fora
 with tempfile.TemporaryDirectory() as tmp:
     home, raiz = os.path.join(tmp, "home"), os.path.realpath(os.path.join(tmp, "projeto"))

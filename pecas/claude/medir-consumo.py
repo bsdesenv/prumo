@@ -531,38 +531,56 @@ def classe_erro(o, b, texto):
     return "ambiente" if negado else "falha"
 
 
-def pessoa_do_claude(linhas):
-    """Mensagens de pessoa de um transcript principal: a entrada de usuario que nao e resultado de
-    ferramenta, gancho (isMeta), resumo de compactacao, subagente (isSidechain), `claude -p` (sdk-) nem
-    mensagem de outra sessao (origin que nao e human). Sem origin, nao pode comecar por < nem por
-    [Request interrupted. Retomada e a que vem logo depois de resposta com isApiErrorMessage; pergunta e
-    o tool_use AskUserQuestion do assistente, uma vez por id."""
+def pessoa_do_claude(linhas, vistas):
+    """Mensagens de pessoa de um transcript principal: a entrada de usuario, ou o anexo queued_command (a
+    digitada em fila, que nao vira entrada de usuario), que nao e resultado de ferramenta, gancho ou aviso
+    de sistema (isMeta), resumo de compactacao, subagente (isSidechain), `claude -p` (sdk-) nem mensagem de
+    outra sessao ou notificacao (origin que nao e human; na fila, commandMode que nao e prompt). Sem origin,
+    nao pode comecar por < nem por [Request interrupted. Retomada e a que vem logo depois de resposta com
+    isApiErrorMessage; pergunta e o tool_use AskUserQuestion do assistente.
+
+    vistas: o que ja contou, comum a todos os transcripts. A sessao retomada copia as linhas da anterior,
+    com outro uuid e a mesma hora: a mensagem vale uma vez por (hora, texto), e a pergunta, por id."""
     conta = collections.Counter()
-    erro_antes, perguntas = False, set()
+    erro_antes = False
     for o in linhas:
         cont = (o.get("message") or {}).get("content")
         blocos = cont if isinstance(cont, list) else []
         if o.get("type") == "assistant":
             erro_antes = bool(o.get("isApiErrorMessage"))
-            perguntas.update(b.get("id") for b in blocos if isinstance(b, dict) and b.get("name") == "AskUserQuestion")
+            for b in blocos:
+                if isinstance(b, dict) and b.get("name") == "AskUserQuestion" and b.get("id") not in vistas:
+                    vistas.add(b.get("id"))
+                    conta["perguntas"] += 1
             continue
-        if o.get("type") != "user" or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
+        origem = o.get("origin")
+        anexo = o.get("attachment")
+        if o.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("type") == "queued_command":
+            if anexo.get("commandMode") != "prompt" or anexo.get("isMeta"):
+                continue
+            cont, origem = anexo.get("prompt"), anexo.get("origin")
+            blocos = cont if isinstance(cont, list) else []
+        elif o.get("type") != "user":
+            continue
+        if o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
             continue
         if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in blocos):
             continue
         if str(o.get("entrypoint") or "").startswith("sdk-"):
             continue
         texto = cont if isinstance(cont, str) else " ".join(b.get("text") or "" for b in blocos if isinstance(b, dict))
-        origem = o.get("origin")
         if isinstance(origem, dict):
             if origem.get("kind") != "human":
                 continue
         elif texto.startswith(("<", "[Request interrupted")):
             continue
+        chave = (o.get("timestamp"), texto)
+        if chave in vistas:
+            continue
+        vistas.add(chave)
         conta["mensagens"] += 1
         if erro_antes:
             conta["retomadas"] += 1
-    conta["perguntas"] = len(perguntas)
     return conta
 
 
@@ -580,6 +598,7 @@ def medir_claude(desde, so_sessao=None):
     so_sessao: prefixo do id; so a sessao dele e os subagentes dela entram."""
     d = novo("tokens estimados x chamadas seguintes")
     d["skills"] = collections.Counter()
+    pessoa_vistas = set()  # mensagem e pergunta ja contadas, entre transcripts
     skills_vistas = set()  # tool_use_id de Skill ja somado: o transcript repete o bloco
     bash_vistos = set()  # tool_use_id de resultado de Bash ja medido pelo tamanho
     contados = set()  # tool_use_id de erro ja somado: o transcript repete o bloco, e o id e unico no mundo
@@ -593,7 +612,7 @@ def medir_claude(desde, so_sessao=None):
         linhas, abre_dentro = ler(fp, desde)
         agente = tipo_subagente(fp) if sub else None
         if not sub:  # a pessoa fala no transcript principal; o subagente e da conversa que o chamou
-            d["pessoa"].update(pessoa_do_claude(linhas))
+            d["pessoa"].update(pessoa_do_claude(linhas, pessoa_vistas))
         ultimo, inicio, esforco, quando, versao = {}, {}, {}, {}, {}
         marcas = [i for i, o in enumerate(linhas) if o.get("isCompactSummary")]
         escrito, vistos = collections.Counter(), set()  # caracteres escritos por id e os blocos ja somados
