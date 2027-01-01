@@ -217,6 +217,18 @@ def nome_ocupado(tmp, novo):
                  and "./prumo --help" not in instalou and "prumo: editado por você" not in removeu,
                  "\n".join(p[2] for p in passos))
 
+    mesa = Mesa(tmp, "ocupado-sem-leitura")
+    proj = mesa.projeto()
+    arquivo_dela(proj)
+    alvo = os.path.join(proj, "prumo")
+    os.chmod(alvo, 0)
+    passos = [mesa.instalar(novo, proj, "--ambiente", "aparte"), mesa.atualizar(novo, proj), mesa.remover(novo, proj)]
+    modo = os.stat(alvo).st_mode & 0o777
+    os.chmod(alvo, 0o600)
+    conferir("o arquivo prumo que não se deixa ler é da pessoa, e nenhum comando cai por causa dele",
+             [c for c, _ in passos] == [0, 0, 0] and modo == 0 and ler(alvo) == "#!/bin/sh\necho meu\n",
+             "\n".join(s for _, s in passos))
+
     mesa = Mesa(tmp, "ocupado-novo")
     proj = mesa.projeto(antes=pasta_dela)
     mesa.instalar(novo, proj, "--ambiente", "aparte")

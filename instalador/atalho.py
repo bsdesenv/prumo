@@ -11,11 +11,15 @@ OCUPADO = ("prumo: já existe aqui algo chamado prumo, que é seu; o atalho não
 
 
 def ocupado(proj):
-    """A raiz tem uma pasta, um link ou um arquivo sem a marca chamado prumo: é da pessoa, e o kit não toca."""
+    """A raiz tem uma pasta, um link ou um arquivo sem a marca chamado prumo: é da pessoa, e o kit não toca. O arquivo
+    que não se deixa ler conta como dela."""
     alvo = os.path.join(proj, ATALHO)
     if not os.path.lexists(alvo):
         return False
     if os.path.islink(alvo) or not os.path.isfile(alvo):
         return True
-    with open(alvo, "rb") as f:
-        return MARCA not in f.read(512)
+    try:
+        with open(alvo, "rb") as f:
+            return MARCA not in f.read(512)
+    except OSError:
+        return True
