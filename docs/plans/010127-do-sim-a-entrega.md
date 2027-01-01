@@ -77,7 +77,7 @@ O script da G foi provado no Chrome em 01/01/2027: numa página com tabela larga
 
 - A espera gasta a janela nova assim que ela abre, sem a pessoa por perto. No terminal, o Claude Code já faz isso.
 - As chaves valem também para queda de servidor e de rede: a sessão insiste mais, em vez de parar com erro.
-- Um robô de CI que use o `.claude/` do projeto também espera até 5h30. Quem tem um põe `"0"` no ambiente dele.
+- Um robô de CI que use o `.claude/` do projeto também espera até 5h30. Quem tem um põe `"0"` no `.claude/settings.local.json` dele, ou passa por `--settings`; a variável de ambiente do processo não desliga.
 - O teto existe desde o Claude Code 2.1.301. Entre a 2.1.186 e a 2.1.300, a espera não tem teto, e o limite da semana prende a sessão até alguém mandar parar.
 - Não provado: a conferência a cada 10 minutos, que exige assinatura de verdade, e o texto que a extensão mostra na espera. O limite real seguinte mostra os dois, e a linha `PESSOA` diz se os "continue" sumiram.
 - Até o [311226-3](311226-3-a-prova-que-ve-o-erro.md) sair, ninguém manda o roteiro de tela ao `navegador` sozinho no portão: os tamanhos valem quando a sessão o chama.
@@ -336,3 +336,17 @@ Aprovado pelo dono em 01/01/2027, à frente do 281226-3 e do 311226-3.
 Etapa 1 concluída em 01/01/2027: T-4000, T-4003, T-4004 e T-4005, todas pelo `mecanico`, sem subida. O primeiro portão reprovou em quatro testes: o `atualizar.py` passou de 600 linhas (T-4000), e os quatro planos de exemplo mudaram a contagem de arquivos da documentação e do site (T-4004). Cada um corrigido numa volta; o segundo fechou com 204 verdes. O `espera.py` deu os seis casos, e a linha `PESSOA` deste repositório, 593 mensagens e 96 depois de limite ou erro.
 
 Juízo do plano, antes da aprovação: 1 juiz, lente de coerência e execução, em 01/01/2027. Não fechou: 1 BLOQUEIA (a T-4000 quebrava o `tests/atualizar.test.py`, fora do `escreve`), 3 CORRIGE (o item 11 valia no fim da fase, e não do plano; o passo que punha `pode sair: sim` não servia para nada; o plano `pronta` ainda barrava a versão) e 1 NOTA (o item 7 sem a exceção). Os cinco corrigidos no texto e nos trechos, e os trechos provados de novo. A lente de trava corre sobre o diff da T-4000 e da T-4004.
+
+## Conferência
+
+Painel: 2 juízes · coerência e execução (T-4000, T-4004) · trava e segurança (T-4000, T-4004)
+coerência e execução · antes da aprovação, em `## Execução` · 1 BLOQUEIA, 3 CORRIGE, 1 NOTA
+trava e segurança · opus · 0 BLOQUEIA, 1 CORRIGE, 1 NOTA
+Aceitos: o limite do robô de CI mandava pôr `"0"` no ambiente, que não desliga; corrigido em "Limites aceitos". A NOTA é a pasta temporária do juiz, sem efeito no código.
+Rebatidos: nenhum.
+Ao dono: nenhum.
+
+## Comunicados
+
+- **C-010127-1426-010127-do-sim-a-entrega → todas:** @61e22c5 MONTAGEM peca-contradiz-ac: o limite do robô de CI, em "Limites aceitos" do plano 010127, mandava desligar a espera pela variável de ambiente, que não desliga; a T-4008 publicaria a instrução, contra o AC-4008
+- **fechado: C-010127-1426-010127-do-sim-a-entrega · 01/01/2027:** @61e22c5 corrigido no texto do plano, em Limites aceitos
