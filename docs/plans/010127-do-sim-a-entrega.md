@@ -270,7 +270,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'pessoa: mensagens, retomadas e perguntas' pecas/claude/medir-consumo.test.py && grep -qF -e 'pessoa: o que não é gente não conta' pecas/claude/medir-consumo.test.py && grep -qF -e 'pessoa: a mesma conta no opencode' pecas/claude/medir-consumo.test.py && sh testar.sh pecas/claude/medir-consumo.test.py tests/medir-skill.test.py tests/painel-consumo.test.py tests/precos.test.py
 - executor: mecanico
 
-### T-4004 — A linha entrega no plano [pendente]
+### T-4004 — A linha entrega no plano [concluida]
 - refs: AC-4004
 - depende: -
 - escreve: pecas/scripts/verificar-plano.sh, pecas/scripts/verificar.test.sh, pecas/scripts/fixtures/plano/passa-entrega-producao.md, pecas/scripts/fixtures/plano/reprova-entrega-valor.md, pecas/scripts/fixtures/plano/reprova-entrega-repetida.md, pecas/scripts/fixtures/plano/reprova-entrega-dois-devs.md, pecas/spec/templates/feature.md

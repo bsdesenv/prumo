@@ -121,6 +121,13 @@ if [ -f "$DIR/verificar-plano.sh" ]; then
     conferir "$DIR"/verificar-plano.sh "$(isolar "$f")" "$espera"
   done
 
+  # AC-4004 (T-4004): a linha `entrega` do bloco `plano`. O laco acima ja roda as quatro fixtures pelo
+  # `espera`; estas conferem pelo nome que cada recusa sai pelo seu motivo e que o caso passa sai limpo.
+  conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/plano/passa-entrega-producao.md")" "plano ok: passa-entrega-producao.md: 1 tarefas, 1 etapas"
+  conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/plano/reprova-entrega-valor.md")" "entrega so aceita producao, e veio: ci"
+  conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/plano/reprova-entrega-repetida.md")" "campo duplicado no cabecalho: entrega"
+  conferir "$DIR"/verificar-plano.sh "$(isolar "$DIR/fixtures/plano/reprova-entrega-dois-devs.md")" "entrega so com devs 1: com mais devs, quem junta as frentes leva a producao"
+
   # O degrau (D3 a D5 do plano o-leve-primeiro): a pergunta do `decidir` e o tamanho do `pleno`. Cada
   # fixture `degrau-*` traz o `espera` e, aqui, o codigo de saida dela: `degrau_caso <nome> <codigo>`.
   # `<!-- sem: ... -->` e o trecho que nao pode sair. O terceiro argumento troca o arquivo conferido.

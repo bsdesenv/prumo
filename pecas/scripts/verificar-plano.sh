@@ -1090,6 +1090,11 @@ BEGIN {
         else if (index(valor, "<") || index(valor, ">") || valor ~ /TODO/) erro("depois com lacuna")
         else depois_v = valor
       }
+      else if (campo == "entrega") {
+        if (++visto_h[campo] > 1) erro("campo duplicado no cabecalho: " campo)
+        if (valor != "producao") erro("entrega so aceita producao, e veio: " valor " (sem a linha, a entrega para na branch de integracao)")
+        else entrega_v = valor
+      }
       else if (campo ~ /^dev_[0-9]+$/) {
         nd = substr(campo, 5) + 0
         if (nd in nome_dev) erro("dev repetido para a frente " nd)
@@ -1202,6 +1207,7 @@ END {
     for (i = 1; i <= nt; i++) if (status[i] != "concluida") pendente = 1
     if (pendente) erro("falta devs: pergunte quantos devs trabalham na frente (1 e o padrao)")
   }
+  if (entrega_v != "" && devs_n > 1) erro("entrega so com devs 1: com mais devs, quem junta as frentes leva a producao")
   for (nd in nome_dev) {
     if (devs_n < 2) erro("dev_" nd " so com devs 2 ou mais")
     else if (nd + 0 > devs_n) erro("dev_" nd " fora do intervalo: 0 a " devs_n)

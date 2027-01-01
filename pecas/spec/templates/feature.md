@@ -188,6 +188,7 @@ Campos do cabeçalho:
 | `hubs` | Opcional. Arquivos centrais (rotas, menu, permissões, dependências) que só a frente 0 edita. Caminho exato ou pasta com `/` no fim, sem glob |
 | `compartilhados` | Opcional. Linha `compartilhados: <caminho>, <caminho>`: arquivos que mais de um plano escreve; dentro do plano, nenhum arquivo fica em duas frentes. Caminhos exatos, sem glob |
 | `depois` | Opcional. Linha `depois: <plano>`: o id do plano (o nome do arquivo sem `.md`) que este plano espera |
+| `entrega` | Opcional, só com `devs: 1`. `entrega: producao`: o sim da aprovação vale até a branch de deploy, pelo passo de "Commit e release" do `convencoes.md`. Sem a linha, a entrega para na branch de integração |
 | `justificativa` | Por que esse limite, e não outro. Uma linha, com o número de tarefas e o gargalo |
 | `parada` | Opcional. Só quando a feature para por algo além da regra geral, que já está na skill `spec` (etapa vermelha, segunda falha, contrato alterado) e no teto de turnos do agente |
 | `motivo_serial` | Obrigatório só quando a etapa 1 tem uma tarefa e o grafo tem mais de uma. Diz o que impede as outras de começarem juntas |
