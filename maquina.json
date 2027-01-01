@@ -350,28 +350,28 @@
    "origem": "pecas/scripts/verificar-plano.sh",
    "destino": "spec/_fontes/verificar-plano.sh",
    "sinal": "spec",
-   "grupo": "verificadores",
+   "grupo": "frentes",
    "core": true
   },
   {
    "origem": "pecas/scripts/verificar-preambulo.sh",
    "destino": "spec/_fontes/verificar-preambulo.sh",
    "sinal": "spec",
-   "grupo": "verificadores",
+   "grupo": "frentes",
    "core": true
   },
   {
    "origem": "pecas/scripts/verificar.test.sh",
    "destino": "spec/_fontes/verificar.test.sh",
    "sinal": "spec",
-   "grupo": "verificadores",
+   "grupo": "frentes",
    "core": true
   },
   {
    "origem": "pecas/scripts/fixtures",
    "destino": "spec/_fontes/fixtures",
    "sinal": "spec",
-   "grupo": "verificadores",
+   "grupo": "frentes",
    "core": true
   },
   {

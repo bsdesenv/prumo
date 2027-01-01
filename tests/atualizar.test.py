@@ -887,7 +887,7 @@ conferir("manifesto: opcional conhecido, e a trava de comando destrutivo nunca e
          and all(not p.get("opcional") for p in reais if p["grupo"] == "safety-net"))
 conferir("manifesto: trava, validador e receita sao core",
          all(p.get("core") for p in reais
-             if p["grupo"] in ("safety-net", "verificadores", "trava-pleno", "trava-aprovacao", "pecas/hooks/commit-msg")
+             if p["grupo"] in ("safety-net", "frentes", "trava-pleno", "trava-aprovacao", "pecas/hooks/commit-msg")
              or p["origem"] in ("pecas/spec/SKILL.md", "pecas/spec/consumo/SKILL.md")))
 pin = json.load(open(os.path.join(AQUI, "pecas", "opencode", "package.json")))["dependencies"]["@opencode-ai/plugin"]
 conferir("opencode: o plugin fica numa versao exata da linha 1.x", re.fullmatch(r"1\.\d+\.\d+", pin) is not None)

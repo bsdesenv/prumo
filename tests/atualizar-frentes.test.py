@@ -7,7 +7,8 @@ este kit sem o portão (sem o frentes/planos.sh, sem a chamada dele no indice.sh
 pelo `prumo atualizar --aplicar`, a porta npm. Os ganchos que puxam o portão se conferem pelo blob da 1.12.0. HOME e
 GIT_CONFIG_GLOBAL são falsos, num tempdir.
 
-Mutações que o deixam vermelho: o frentes/planos.sh fora do kit de agora; o portão sem a conta do erro antigo (D4).
+Mutações que o deixam vermelho: o frentes/planos.sh fora do kit de agora; o portão sem a conta do erro antigo (D4);
+o validador fora do grupo das frentes no maquina.json.
 """
 import atexit
 import hashlib
@@ -42,6 +43,8 @@ GANCHOS_DA_1_12 = {"frente-commit": "bd8d4afbcbe93633ca6c085b328f54f86ede21fb",
                    "spec-acompanha": "29a8847ec3e22a42fe999bd544f3c2eed1c64f28"}
 PORTAO_SH = "spec/_fontes/frentes/planos.sh"
 PLANO = "docs/plans/pedido.md"
+VERIFICADOR = "spec/_fontes/verificar.test.sh"
+VALIDADOR = "spec/_fontes/verificar-plano.sh"
 RECUSA = "traz erro novo, e plano em execução não sai assim:"
 SAIDA_PARA_QUEM_ENTRA = "Conserte o plano, ou volte o status dele para proposto, e repita."
 
@@ -200,10 +203,11 @@ assert os.path.isfile(os.path.join(MOLDE, "spec/_fontes/frentes/indice.sh")), sa
 git(MOLDE, "add", "-A")
 git(MOLDE, "commit", "-q", "-m", "chore: projeto na 1.12.0")
 
-# os três projetos saem do mesmo molde; o que se commita com o kit de antes entra aqui
-portao, velho, datado = projeto("portao"), projeto("velho"), projeto("datado")
+# os quatro projetos saem do mesmo molde; o que se commita com o kit de antes entra aqui
+portao, velho, datado, editado = projeto("portao"), projeto("velho"), projeto("datado"), projeto("editado")
 
 CASO = "quem vem da 1.12.0 ganha o portão sem passo nenhum"
+CASO_EDITADO = "quem editou uma peça de conferência não fica com o portão novo e o validador velho"
 conferir(CASO + ": o projeto de antes não tem o portão, e os ganchos são os da 1.12.0, ligados",
          not os.path.exists(os.path.join(portao, PORTAO_SH)) and ganchos_de(portao)[1] == GANCHOS
          and all(blob(os.path.join(portao, GANCHOS, n)) == h for n, h in GANCHOS_DA_1_12.items()),
@@ -218,6 +222,11 @@ git(portao, "reset", "-q", "--soft", "HEAD~1")
 
 rc, saida, entrou = commitar(velho, PLANO, COM_ERRO)
 assert entrou, saida
+
+# o editado: o plano commitado com o kit de antes, e uma linha de comentário no fim de uma peça do grupo frentes
+rc, saida, entrou = commitar(editado, PLANO, plano("aprovado"))
+assert entrou, saida
+escrever(editado, VERIFICADOR, ler(os.path.join(editado, VERIFICADOR)).decode("utf-8") + "# ajuste do projeto\n")
 
 copiar_o_kit()
 publicar("v9.0.0")
@@ -249,6 +258,19 @@ rc, saida, entrou = commitar(datado, "docs/plans/010126-aviso.md",
                              "# Aviso por e-mail\n\n> status: aprovado\n\n## Porquê\n\nO pedido muda sem avisar.\n")
 conferir("o plano datado sem o bloco, aprovado, é commitado sem recusa", rc == 0 and entrou
          and os.path.isfile(os.path.join(datado, PORTAO_SH)), saida)
+
+rc, saida = prumo(editado, "atualizar", "--aplicar")
+conferir(CASO_EDITADO + ": o --aplicar não traz o portão, e o validador segue sem --situacao",
+         not os.path.exists(os.path.join(editado, PORTAO_SH))
+         and "  --situacao)" not in ler(os.path.join(editado, VALIDADOR)).decode("utf-8"), saida)
+rc, saida, entrou = commitar(editado, PLANO, plano("aprovado", t1="concluida"))
+conferir(CASO_EDITADO + ": o plano com mudança válida entra, com o validador velho", rc == 0 and entrou, saida)
+rc, saida = prumo(editado, "atualizar", "--aplicar", "--trocar", VERIFICADOR)
+conferir(CASO_EDITADO + ": o --trocar traz o portão, e o validador ganha o --situacao",
+         os.path.isfile(os.path.join(editado, PORTAO_SH))
+         and "  --situacao)" in ler(os.path.join(editado, VALIDADOR)).decode("utf-8"), saida)
+rc, saida, entrou = commitar(editado, PLANO, plano("aprovado", "erro_a", t1="concluida"))
+conferir(CASO_EDITADO + ": com o portão novo, o erro novo é recusado", rc != 0 and not entrou and RECUSA in saida, saida)
 
 print("\n%d falha(s)" % len(FALHAS))
 sys.exit(1 if FALHAS else 0)

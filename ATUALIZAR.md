@@ -204,12 +204,13 @@ recomendado: segue a regra do agente, a condição do projeto, como na instalaç
   antes a um `tgz` em `~/backups-ia`, com o caminho na tela. No `pre-commit` trocado, as listas do
   projeto passam antes ao `kit.json` (`git.naoversionar`, `git.liberar`, `git.versionar_apesar`),
   também com o resto da cópia editado. A peça mantida fica desatualizada, a versão gravada não avança,
-  e o grupo dela espera junto, porque o `maquina.json` agrupa o que só funciona junto: o validador de
-  plano com o harness e as fixtures, cada hook com o teste dele, o medidor com o teste e com o
-  `precos.json` e o `safety-net` com a guarda e o plugin do OpenCode. Não há porte à mão nem registro de
-  adaptação: o `adaptadas` de versões antigas é ignorado e sai no `--aplicar`. Peculiaridade do
-  projeto entra pela instância que a peça lê (listas, `.claude/guarda.json`); se não tem onde morar, é lacuna
-  do kit, e a mudança se faz no prumo, que desce a todos pela atualização.
+  e o grupo dela espera junto, porque o `maquina.json` agrupa o que só funciona junto: o validador
+  de plano com o harness, as fixtures e as frentes, cada hook com o teste dele, o medidor com o
+  teste e com o `precos.json` e o `safety-net` com a guarda e o plugin do OpenCode. Não há porte à
+  mão nem registro de adaptação: o `adaptadas` de versões antigas é ignorado e sai no `--aplicar`.
+  Peculiaridade do projeto entra pela instância que a peça lê (listas, `.claude/guarda.json`); se
+  não tem onde morar, é lacuna do kit, e a mudança se faz no prumo, que desce a todos pela
+  atualização.
 - **`migrar`**: o kit deixou de portar à mão algo que este projeto fazia. Hoje, duas coisas: o `pre-commit` com listas próprias (as listas vão para o `kit.json`, e a cópia do kit entra) e a feature com grafo pendente e sem `devs:` (ganha `devs: 1`, um dev sem frentes). O `--aplicar` faz as duas e diz o que mudou; sem ele, o diagnóstico só aponta.
 - **`sobra`**: arquivo que o kit apagou de uma pasta de cópia direta, como as fixtures. A mesma
   escolha da `editada`: no terminal o `--aplicar` pergunta se apaga, e o `--aceitar` apaga com backup.

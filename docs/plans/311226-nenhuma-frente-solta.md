@@ -5,7 +5,7 @@
 > Lema: um erro no plano não solta o arquivo de ninguém, e ninguém fica sem saber com quem está a frente.
 > Linha de base: `sh testar.sh` verde no commit em que o plano for aprovado.
 
-pode sair: não — a versão que leva isto é decisão do dono.
+pode sair: sim — é a 1.13.0, com o 311226-2, preparada em 01/01/2027 com o sim do dono; o envio e a publicação são dele.
 
 ## Contexto
 
@@ -585,6 +585,7 @@ Viraram limite escrito: a falha que só aparece depois da anterior, renomear pla
 Fechamento: juiz-forte · não fecha, com 0 BLOQUEIA e 1 CORRIGE: a comparação ignorava todo número da falha, e `frente 3 sem tarefa` escondia `frente 2 sem tarefa`. Passou a ignorar só a contagem, com o caso no teste. Dispensado: a última linha, com um plano entrando e outro já em execução, serve só ao que entra; quem segue nos dois lê a frase certa na volta. E o exemplo de bloco dentro de outra cerca conta como bloco, como na `trava-aprovacao`.
 Emenda de 31/12/2026, decidida pela sessão: a etapa 2 e o juiz acharam que uma palavra errada no status (`aprovadp`) dava `fora`, passava pelo portão e tirava o plano da proteção, contra o AC-3707. A palavra que o prumo não conhece passou a valer `sem`, no validador, e o portão não mudou de regra. O repasse dos 584 commits com a função nova deu as mesmas 16 recusas.
 Emenda de 31/12/2026, decidida pela sessão: a bancada da T-3708 achou que, com o plano à parte, quem marca a última tarefa antes do `git push` é barrado nos próprios arquivos, e que a saída dita na tela não resolve. Entrou a T-3711, com o item novo do AC-3705. Sem juiz: quem escreve é o `mecanico`, e a sessão confere o diff. A outra observação da bancada fica como está: na segunda troca de mãos da mesma frente, a dica do `assumir` aponta o branch de quem saiu primeiro, e a documentação já manda usar outro nome.
+Emenda de 01/01/2027, decidida pela sessão no preparo da 1.13.0: o juiz das novidades achou que quem editou uma peça de conferência (o grupo `verificadores`) recebia o portão novo com o validador velho, e todo commit de plano em andamento era recusado. As quatro peças passaram ao grupo `frentes` do `maquina.json`, e agora chegam ou esperam juntas. A D8 segue valendo no que importa: nenhuma peça nova no `maquina.json` e nenhum gancho novo. A prova é o caso do projeto editado no `tests/atualizar-frentes.test.py`.
 O falso bloqueio, que os dois juízes deixaram sem sonda: um protótipo do portão, com a regra final do C1, repassou os 584 commits do histórico que tocam plano e recusou 16, todos de aprovação ou emenda com erro. Nenhum que só marca tarefa.
 
 ## Aprovação
