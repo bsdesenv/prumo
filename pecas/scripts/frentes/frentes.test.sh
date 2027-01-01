@@ -1057,7 +1057,7 @@ confere ci-esperar-teto-padrao 60 "$(sort -u "$GH_FALSO/dormiu")"
 # ci --longo (T-4006): com --longo o teto padrão é 6600 s, 110 leituras e 109 esperas de 60; PRUMO_CI_TETO vence
 gh_novo
 gh_resp 1 0 "$PEND"
-saida=$(cd "$R2" && PATH="$T/bin:$PATH" PRUMO_CI_INTERVALO= PRUMO_CI_TETO= "$SH" spec/_fontes/frentes.sh ci --esperar --longo 2>&1)
+saida=$(cd "$R2" && PATH="$T/bin:$PATH" PRUMO_CI_INTERVALO='' PRUMO_CI_TETO='' "$SH" spec/_fontes/frentes.sh ci --esperar --longo 2>&1)
 cod=$?
 confere ci-longo-teto-padrao 4 "$cod"
 confere ci-longo-teto-padrao 110 "$(leituras)"
