@@ -6,6 +6,10 @@ usuário, na abertura da sessão, quando sai tag mais nova.
 
 ## Não lançado
 
+- **A espera do CI cabe numa fase longa.** O CI deste repositório leva quase uma hora, e a espera antiga parava cedo demais: toda fase fechava como "CI pendente". Agora a espera vai até 2 horas. No Claude Code ela é uma chamada só, em segundo plano, e não gasta resposta do modelo enquanto espera. No OpenCode são chamadas de 9 minutos, somadas até 2 horas. Sem `--longo`, o `ci` segue como era. (plano 010127-do-sim-a-entrega)
+
+- **O medidor conta a resposta copiada uma vez.** Uma sessão retomada copia as respostas antigas, e o medidor as contava duas vezes: o custo que ele mostrava saía cerca de 11% maior neste repositório. Agora conta uma vez, e o custo mostrado cai. A linha de base gravada antes ainda traz a contagem dupla: regrave com `python3 .claude/medir-consumo.py --dias 14 --gravar-baseline`. (plano 010127-do-sim-a-entrega)
+
 - **Quando o limite de uso chega no meio do trabalho, a sessão espera e volta sozinha.** No Claude Code, a sessão espera a hora em que o limite de 5 horas libera e retoma o que estava fazendo, sem você escrever "continue". Para desligar, ponha `"CLAUDE_CODE_RETRY_WATCHDOG": "0"` no `env` do `.claude/settings.json`, ou no do `settings.local.json`, se for só para você. O que só libera depois de 5h30 a sessão para na hora, em geral o limite da semana; um limite que libera antes, de qualquer tipo, por exemplo o da semana que libera em 2 horas, a sessão espera. No OpenCode nada muda. (plano 010127-do-sim-a-entrega)
 
 - **Um sim pode valer até a produção.** Com a linha `entrega: producao` no bloco `plano` do plano, o sim da aprovação vale até a branch de deploy. Quando todas as tarefas estão concluídas, o CI está verde e o `pode-sair` passa, a sessão segue o "Commit e release" do projeto sem perguntar de novo. Sem a linha, nada muda. A linha não dispensa olhar a tela que mudou, não passa por cima de permissão negada e não resolve senha ou código seu: nesses casos a sessão para e dá o comando pronto. Só vale com um dev. (plano 010127-do-sim-a-entrega)

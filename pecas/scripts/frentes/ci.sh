@@ -8,6 +8,7 @@
 #                      age como o `ci` simples (`ci: pendente (sem espera)`, sem esperar e sem
 #                      conferir o envio, AC-929)
 #   ci --fechar        espera como o --esperar, também com uma frente (D16 c)
+#   --longo            com --esperar ou --fechar: teto de 2 horas (7200 s), não 540; PRUMO_CI_TETO vence
 #
 # A fonte do resultado, pela ordem: a linha `ci:` do spec/convencoes.md (`-` é sem CI; um comando
 # sai 0 em verde, 3 em pendente e outro código em vermelho); sem a linha e sem .github/workflows/,
@@ -34,9 +35,9 @@
 #
 # O tempo conta em ciclos, não no relógio: cada `sleep $PRUMO_CI_INTERVALO` soma o intervalo ao que
 # já se esperou, e a leitura que fecha o teto é a última: são TETO / INTERVALO leituras e uma espera a
-# menos (o teste, com um `sleep` falso no PATH, prova o número de leituras e de esperas sem esperar).
-# Padrão 60 e 540 segundos (9 leituras, 9 minutos, abaixo dos 10 do Bash do Claude Code); a etapa
-# repete a chamada até somar 20 minutos.
+# menos (o teste, com um `sleep` falso no PATH, prova o número sem esperar). Padrão 60 e 540 segundos
+# (9 leituras, 9 minutos, abaixo dos 10 do Bash do Claude Code). Com --longo, o teto padrão é 7200
+# (2 horas, 120 leituras), na chamada que a etapa e o condutor põem em segundo plano.
 #
 # Portabilidade (Linux e macOS): POSIX sh e awk, LC_ALL=C, sem `jq` (o JSON do gh se lê em awk, run
 # a run, sem depender da ordem das chaves nem de quebra de linha), `command -v` para achar o gh,
@@ -58,22 +59,32 @@ sub=${1:-}
   exit 2
 }
 modo=simples
-case ${1:-} in
-  "") ;;
-  --esperar) modo=esperar ;;
-  --fechar) modo=fechar ;;
-  *)
-    echo "uso: frentes.sh ci [--esperar | --fechar]" >&2
-    exit 2
-    ;;
-esac
-[ $# -le 1 ] || {
-  echo "uso: frentes.sh ci [--esperar | --fechar]" >&2
+longo=nao
+for a in "$@"; do
+  case $a in
+    --esperar | --fechar)
+      [ "$modo" = simples ] || {
+        echo "uso: frentes.sh ci [--esperar | --fechar] [--longo]" >&2
+        exit 2
+      }
+      modo=${a#--}
+      ;;
+    --longo) longo=sim ;;
+    *)
+      echo "uso: frentes.sh ci [--esperar | --fechar] [--longo]" >&2
+      exit 2
+      ;;
+  esac
+done
+[ "$longo" = nao ] || [ "$modo" != simples ] || {
+  echo "ci: --longo vale com --esperar ou --fechar." >&2
   exit 2
 }
 
 INTERVALO=${PRUMO_CI_INTERVALO:-60}
-TETO=${PRUMO_CI_TETO:-540}
+TETO_PADRAO=540
+[ "$longo" = sim ] && TETO_PADRAO=7200
+TETO=${PRUMO_CI_TETO:-$TETO_PADRAO}
 case $INTERVALO in "" | *[!0-9]* | 0)
   echo "ci: PRUMO_CI_INTERVALO deve ser um inteiro de 1 em diante (veio $INTERVALO)." >&2
   exit 2

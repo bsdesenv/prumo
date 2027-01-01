@@ -196,9 +196,9 @@ def ci_vermelho_correcao_passa(t):
 
 
 def ci_pendente_espera(t):
-    """Pendente espera por `ci --esperar`: 9 minutos por chamada, 20 no total, `CI pendente`; com uma frente, sem espera (D7, AC-929)."""
-    return ("frentes.sh ci --esperar" in t and "sai 4 no teto de 9 minutos" in t and "somar 20 minutos" in t
-            and "`CI pendente`" in t and "ci: pendente (sem espera)" in t)
+    """Pendente espera por `ci --esperar --longo`: uma chamada em segundo plano no Claude Code, `CI pendente`; com uma frente, sem espera (D7, AC-929, T-4006)."""
+    return ("frentes.sh ci --esperar" in t and "`CI pendente`" in t and "ci: pendente (sem espera)" in t
+            and (("--longo" in t and "run_in_background" in t) or ("9 minutos" in t and "somar 2 horas" in t)))
 
 
 def faixa_antes_do_push(t):
@@ -274,7 +274,7 @@ CONTRATO = (("o retorno traz STATUS: concluído | bloqueado | limite", retorno_c
             ("comunicados-no-comeco: a etapa lê o que chegou no começo, depois do rebase", comunicados_no_comeco),
             ("ci-no-prova: a linha ci: entra no PROVA, sem omitir sem gh, sem run e sem conferência", ci_no_prova),
             ("ci-vermelho-correcao-passa: CI vermelho vira tarefa de correção, e o push que a leva passa com o portão verde", ci_vermelho_correcao_passa),
-            ("ci-pendente-espera: ci --esperar com teto de 9 minutos, 20 no total, e CI pendente", ci_pendente_espera),
+            ("ci-pendente-espera: ci --esperar --longo numa chamada em segundo plano, e CI pendente", ci_pendente_espera),
             ("faixa-antes-do-push: a faixa roda antes de cada push da etapa", faixa_antes_do_push))
 for rt in ("claude", "opencode"):
     for nome, teste in CONTRATO:
@@ -338,8 +338,8 @@ conferir("mutação: sem o comunicados no começo, a leitura não vale",
 conferir("mutação: sem a linha ci: no PROVA, o CI não vale", not ci_no_prova(base.replace("a linha `ci:`", "a linha")))
 conferir("mutação: sem o push com o CI anterior vermelho, a correção não vale",
          not ci_vermelho_correcao_passa(base.replace("mesmo com o CI anterior vermelho", "")))
-conferir("mutação: sem o teto de 9 minutos, a espera não vale",
-         not ci_pendente_espera(base.replace("sai 4 no teto de 9 minutos", "")))
+conferir("mutação: sem o `--longo` nem o teto de 2 horas, a espera não vale",
+         not ci_pendente_espera(base.replace("--longo", "").replace("somar 2 horas", "")))
 conferir("mutação: sem a faixa antes do push, o push não vale",
          not faixa_antes_do_push(base.replace("antes de cada `git push` da etapa", "")))
 

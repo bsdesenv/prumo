@@ -232,7 +232,7 @@ def ci_no_prova(t, git):
     return ("sh spec/_fontes/frentes.sh ci`" in t and "tarefa de correção" in t
             and "passa com o portão local verde" in t
             and "sh spec/_fontes/frentes.sh ci --esperar`" in t and "duas ou mais frentes abertas" in t
-            and "9 minutos" in t and "somar 20 minutos" in t
+            and "9 minutos" in t and "somar 2 horas" in t
             and re.search(r"Nunca `gh run watch`", t) is not None
             and "Com uma frente a etapa não espera" in t and "ci: pendente (sem espera)" in t
             and "sh spec/_fontes/frentes.sh pode-sair`" in t and "No lançamento" in t
@@ -242,8 +242,8 @@ def ci_no_prova(t, git):
 def fechar_confere_o_ci(t):
     """Caso fechar-confere-o-ci: a fase fecha com o `ci --fechar`, também com uma frente, e cada resultado tem a sua saída."""
     p = linha(t, "6. **Fechar a fase com o CI conferido.**")
-    return (p != "" and "sh spec/_fontes/frentes.sh ci --fechar`" in p
-            and "com uma frente ou com várias" in p and "9 minutos" in p and "somar 20 minutos" in p
+    return (p != "" and "sh spec/_fontes/frentes.sh ci --fechar --longo`" in p
+            and "com uma frente ou com várias" in p and "9 minutos" in p and "somar 2 horas" in p
             and "Verde ou `sem CI` fecha a fase" in p and "a linha `ci:` vai à `## Execução`" in p
             and "Vermelho é portão vermelho: uma correção, entregue a um executor e, vermelho de novo, `STATUS: bloqueado`" in p
             and "Pendente no teto é `STATUS: bloqueado` com o motivo `CI pendente`" in p
@@ -260,6 +260,14 @@ def ci_sem_conferencia_na_skill(t):
     return ("`ci: sem conferência (<erro>)` também vai tal qual e, no `--fechar`, conta como pendente: tenta de novo e, "
             "no teto, é `STATUS: bloqueado` com o motivo `CI pendente`" in p
             and "`ci: sem conferência (<erro>)` vão tal qual ao PROVA" in t)
+
+
+def ci_espera_longa(t):
+    """Caso ci-espera-longa (T-4006): a espera longa é uma chamada só, com `--longo`, em segundo plano no Claude Code e
+    nunca em primeiro plano; no OpenCode, sem `--longo`, chamadas de 9 minutos até somar 2 horas."""
+    p = linha(t, "6. **Fechar a fase com o CI conferido.**")
+    return (p != "" and "ci --fechar --longo`" in p and "run_in_background" in p and "nunca em primeiro plano" in p
+            and "corta em 10 minutos" in p and "No OpenCode, sem `--longo`" in p and "somar 2 horas" in p)
 
 
 # --- as frentes entre devs: uma regra de D10 por caso, e os comunicados entre frentes
@@ -640,14 +648,14 @@ conferir("mutação: com a frase \"não há peça `condutor`\" de volta, o texto
          not condutor_laco_no_opencode(CONDUTOR + "\nno OpenCode, não há peça `condutor`.\n"))
 for sub, rotulo in (("tarefa de correção", "a correção do CI vermelho"), ("passa com o portão local verde", "o push com o portão local"),
                     ("duas ou mais frentes abertas", "a espera só com duas ou mais frentes"), ("9 minutos", "a chamada de 9 minutos"),
-                    ("somar 20 minutos", "os 20 minutos"), ("Nunca `gh run watch`", "a proibição do `gh run watch`"),
+                    ("somar 2 horas", "as 2 horas"), ("Nunca `gh run watch`", "a proibição do `gh run watch`"),
                     ("ci: pendente (sem espera)", "a etapa com uma frente não espera"), ("No lançamento", "o pode-sair no lançamento"),
                     ("sh spec/_fontes/frentes.sh pode-sair`", "o comando do pode-sair")):
     conferir("mutação ci-no-prova: sem " + rotulo + ", reprova", not ci_no_prova(CONDUTOR.replace(sub, "x"), GIT_FRENTE))
 conferir("mutação ci-no-prova: sem a faixa antes do push, reprova",
          not ci_no_prova(CONDUTOR, GIT_FRENTE.replace("frentes.sh faixa", "frentes.sh x")))
-for sub, rotulo in (("sh spec/_fontes/frentes.sh ci --fechar`", "o comando do fechamento"),
-                    ("com uma frente ou com várias", "o fechamento também com uma frente"), ("somar 20 minutos", "os 20 minutos"),
+for sub, rotulo in (("sh spec/_fontes/frentes.sh ci --fechar --longo`", "o comando do fechamento"),
+                    ("com uma frente ou com várias", "o fechamento também com uma frente"), ("somar 2 horas", "as 2 horas"),
                     ("Verde ou `sem CI` fecha a fase", "o verde que fecha"), ("a linha `ci:` vai à `## Execução`", "a linha na Execução"),
                     ("Vermelho é portão vermelho", "o vermelho como portão vermelho"),
                     ("Pendente no teto é `STATUS: bloqueado` com o motivo `CI pendente`", "o pendente no teto"),
@@ -662,6 +670,13 @@ conferir("mutação ci-sem-conferencia-na-skill: sem o `CI pendente` no teto, re
          not ci_sem_conferencia_na_skill(CONDUTOR.replace("tenta de novo e, no teto, é", "segue e, no teto, é")))
 conferir("mutação ci-sem-conferencia-na-skill: sem ir tal qual ao PROVA, reprova",
          not ci_sem_conferencia_na_skill(CONDUTOR.replace("`ci: sem conferência (<erro>)` vão tal qual ao PROVA", "x")))
+conferir("ci: espera longa em segundo plano", ci_espera_longa(CONDUTOR))
+conferir("mutação ci-espera-longa: sem o run_in_background, reprova",
+         not ci_espera_longa(CONDUTOR.replace("run_in_background", "x")))
+conferir("mutação ci-espera-longa: com a espera em primeiro plano, reprova",
+         not ci_espera_longa(CONDUTOR.replace("nunca em primeiro plano", "em primeiro plano")))
+conferir("mutação ci-espera-longa: sem o --longo do fechamento, reprova",
+         not ci_espera_longa(CONDUTOR.replace("ci --fechar --longo`", "ci --fechar`")))
 
 # --- as frentes: cada regra de D10 e cada regra dos comunicados reprova sem o texto
 for nome, pads in D10.items():

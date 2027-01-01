@@ -894,7 +894,7 @@ dele, para a frente somar a ele em vez de abrir outro.
 `vermelho`, `pendente`, `sem CI`, `sem run`, `sem gh (pulado)` ou `sem conferência (<erro>)`. Verde e `sem CI`
 passam. `sem gh`, `sem run` e `sem conferência` não passam no `pode-sair`, porque sem leitura não há verde.
 Vermelho no começo de uma etapa vira primeiro uma correção. No fechamento da fase, `ci --fechar` espera o CI
-por até 20 minutos, e vermelho ou pendente no teto bloqueia a fase.
+por até 2 horas: no Claude Code, com `--longo`, numa chamada só em segundo plano; no OpenCode, em chamadas de 9 minutos somadas até 2 horas. Vermelho ou pendente no teto bloqueia a fase.
 
 **Fechar a versão.** `sh spec/_fontes/frentes.sh pode-sair` lista, por plano aberto com commit desde a última
 tag, a linha `pode sair: sim|não — motivo` (com ou sem o `> ` do cabeçalho). Sai 1 se um plano diz não, se a linha falta, se o CI não está verde,
