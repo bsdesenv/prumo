@@ -59,8 +59,8 @@ VARIAVEIS_CACHE_DESLIGADO = (
 NOMES_DO_MEDIDOR = (
     "BASELINE", "DIR", "CAMINHO_PRECOS", "META_LOTE", "META_DELEGACAO", "DEPENDE_DE_PRECO",
     "sem_preco_na_comparacao", "precos_vencidos", "medir_claude", "calcular_resumo", "retrabalho",
-    "ResumoDoMedidor", "CONTAGEM",
-)
+    "ResumoDoMedidor",
+)  # CONTAGEM não entra: o medidor de antes da contagem não o tem, e linha_defasada trata a ausência.
 CAMPOS_DO_RESUMO = ("metricas",)  # o dict que a linha de base guarda, None quando a janela está vazia
 # As chaves desse dict que o hook lê direto (LIMIARES e a régua do lote, da delegação, do custo cego).
 CHAVES_DA_METRICA = (
@@ -189,10 +189,11 @@ def custo_cego(med, base_claude, agora):
 def linha_defasada(med, base):
     """Se a linha de base tem o Claude Code e não é da contagem atual (sem o campo, ou outro número). Ela conta
     em dobro o que a sessão retomada copia, e comparar com ela daria uma piora que não existe. É a mesma regra
-    que o medidor usa para avisar no próprio relatório."""
+    que o medidor usa para avisar no próprio relatório. Medidor de antes da contagem (sem CONTAGEM, como o da
+    v1.13.0) não tem o que comparar: a linha dele é da mesma contagem antiga, então compara como na 1.13.0."""
     if med is None or not (base.get("runtimes") or {}).get("claude"):
         return False
-    return base.get("contagem") != med.CONTAGEM
+    return hasattr(med, "CONTAGEM") and base.get("contagem") != med.CONTAGEM
 
 
 def comparar(base, agora, retrab):

@@ -135,6 +135,14 @@ conferir("linha defasada só com Claude Code e contagem diferente da atual",
          and not hook.linha_defasada(hook.medidor(), {"runtimes": {"opencode": {"custo": 1}}})
          and not hook.linha_defasada(hook.medidor(), {"data": "2026-09-01"}))
 
+
+class MedidorAntigo:
+    """O medir-consumo.py de antes da contagem (v1.13.0): não tem CONTAGEM."""
+
+
+conferir("medidor sem CONTAGEM: a linha com Claude compara como na 1.13.0, não é defasada, e sem medidor também não",
+         not hook.linha_defasada(MedidorAntigo(), BASE) and not hook.linha_defasada(None, BASE))
+
 conferir("vencida com menos de 100 chamadas é None", hook.vencida(HOJE, None, [], 99) is None
          and hook.vencida(HOJE, HOJE - dt.timedelta(days=2), [PIORA_CUSTO], 99) is None)
 conferir("vencida sem análise anterior é 7 dias", hook.vencida(HOJE, None, [], 150) == "7 dias")
@@ -249,6 +257,49 @@ with tempfile.TemporaryDirectory() as tmp:
     codigo, dados = sinal_com(dict(sem, contagem=2), 3)
     conferir("linha de base da contagem atual compara, e a piora sai como antes",
              codigo == 0 and dados.get("systemMessage") == AVISO_OUTRO_MOTIVO)
+
+with tempfile.TemporaryDirectory() as tmp_m:
+    # O medidor de antes da contagem (o da v1.13.0, sem CONTAGEM) ao lado do gancho novo, como a atualização
+    # o deixa. Ele compara a linha de base como a 1.13.0 fazia: a piora de custo sai, e nada manda regravar.
+    kit_m = os.path.join(tmp_m, ".claude")
+    os.makedirs(os.path.join(kit_m, "hooks"))
+    shutil.copy(HOOK, os.path.join(kit_m, "hooks", "aviso-consumo.py"))
+    for peca in ("estado_projeto.py", "tabela_precos.py"):
+        shutil.copy(os.path.join(os.path.dirname(HOOK), "..", peca), kit_m)
+    v113 = subprocess.run(["git", "-C", os.path.dirname(HOOK), "show", "v1.13.0:pecas/claude/medir-consumo.py"],
+                          capture_output=True, text=True)
+    if v113.returncode != 0:
+        print("  pulado: a tag v1.13.0 não existe aqui, e o caso do medidor antigo não rodou")
+    else:
+        with open(os.path.join(kit_m, "medir-consumo.py"), "w", encoding="utf-8") as f:
+            f.write(v113.stdout)
+        home = os.path.join(tmp_m, "home")
+        proj = os.path.realpath(os.path.join(tmp_m, "proj"))
+        pasta = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", proj))
+        os.makedirs(pasta)
+        os.makedirs(os.path.join(proj, ".claude"))
+        hoje = dt.date.today()
+        ontem = (hoje - dt.timedelta(days=1)).isoformat()
+        u = {"cache_read_input_tokens": 1000, "cache_creation_input_tokens": 0, "input_tokens": 10, "output_tokens": 10}
+        with open(os.path.join(pasta, "a" * 8 + "-0000-0000-0000-000000000000.jsonl"), "w") as f:
+            f.write("".join(json.dumps({"type": "assistant", "timestamp": ontem + "T12:00:00Z",
+                                        "message": {"id": f"m{i}", "model": "claude-sonnet-5-5", "usage": u,
+                                                    "content": [{"type": "text", "text": "ok"}]}}) + "\n"
+                            for i in range(120)))
+        # Linha de base gravada pelo medidor antigo, sem o campo contagem e com um custo por chamada baixo: a
+        # piora de custo tem de sair. A última análise há 3 dias deixa a piora vencer (a regra de 2 dias).
+        with open(os.path.join(proj, ".claude", "consumo-baseline.json"), "w") as f:
+            json.dump({"data": (hoje - dt.timedelta(days=10)).isoformat(), "periodo_dias": 7, "runtimes": {"claude": {
+                "custo_chamada": 0.0001, "custo": 0.0002, "chamadas": 120, "media": 1010, "pct_erros": 0.0}}}, f)
+        with open(os.path.join(pasta, "consumo-sinal.json"), "w") as f:
+            json.dump({"dia": ontem, "analise": (hoje - dt.timedelta(days=3)).isoformat()}, f)
+        env = dict(os.environ, HOME=home, CLAUDE_PROJECT_DIR=proj)
+        p = subprocess.run([sys.executable, os.path.join(kit_m, "hooks", "aviso-consumo.py")], input="{}",
+                           capture_output=True, text=True, env=env, cwd=proj)
+        registrar(p.stdout)
+        dados = json.loads(p.stdout) if p.stdout.strip() else {}
+        conferir("medidor da v1.13.0 (sem CONTAGEM): a linha de base compara como na 1.13.0, a piora sai, sem regravar",
+                 p.returncode == 0 and dados.get("systemMessage") == AVISO_OUTRO_MOTIVO)
 
 with tempfile.TemporaryDirectory() as tmp:
     # A tabela é do agente: sem sessão nenhuma e sem análise a fazer, a tabela que falta ou venceu ainda
