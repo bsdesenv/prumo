@@ -60,6 +60,7 @@ Apagar esta seção ao preencher a feature.
 - **Uma verificação por cláusula.** Cada `Então` e cada `E` ganha um item numerado em `Verificação:`, com o
   teste ou o comando entre crases. O validador do grafo reprova o AC aberto sem `Então` ou com item a
   menos; o AC concluído passa. O AC sem `Verificação:` é do formato antigo: passa, com aviso.
+- **Tela com desenho novo diz os tamanhos.** O item começa por `navegador:` e cita os da skill de QA: `navegador: em 390x844 e 1440x900, o botão Salvar aparece inteiro`.
 
 ---
 

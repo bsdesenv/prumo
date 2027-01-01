@@ -304,7 +304,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - executor: mecanico
 - motivo_depende: o item 11 chama o pode-sair, que sem a T-4005 recusaria por causa da fila
 
-### T-4007 — A tela conferida em cada tamanho [pendente]
+### T-4007 — A tela conferida em cada tamanho [concluida]
 - refs: AC-4007
 - depende: T-4004
 - escreve: manutencao/agentes/navegador.md, pecas/claude/agents/navegador.md, pecas/opencode/agents/navegador.md, pecas/spec/templates/qa.md, pecas/spec/templates/feature.md, tests/agentes.test.py

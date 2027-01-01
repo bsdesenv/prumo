@@ -74,6 +74,34 @@ for runtime in gerar.RUNTIMES:
     conferir(f"navegador {runtime}: devolve PASS, FAIL ou BLOCKED, e não BLOQUEIO",
              "BLOCKED" in navegador and "BLOQUEIO" not in navegador)
 
+# Tamanhos de tela (AC-4007): uma linha por tamanho no navegador, FAIL onde a página passa da tela, e a aba volta no fim.
+QA_TELA = ler("pecas/spec/templates/qa.md")
+
+
+def um_resultado_por_tamanho(texto):
+    return "uma linha de resultado por tamanho" in texto
+
+
+def passa_da_tela_e_fail(texto):
+    return "passa da tela é FAIL" in texto.replace("`", "")
+
+
+def aba_volta_ao_tamanho(texto):
+    return "No fim, `emulate` sem `viewport`." in texto
+
+
+for rt in gerar.RUNTIMES:
+    conferir(f"um resultado por tamanho, {rt}: o navegador devolve uma linha por tamanho",
+             um_resultado_por_tamanho(ler(f"pecas/{rt}/agents/navegador.md")))
+conferir("passa da tela é FAIL: a QA manda FAIL no tamanho em que a página passa da tela", passa_da_tela_e_fail(QA_TELA))
+conferir("a aba volta ao tamanho dela: a QA manda emulate sem viewport no fim", aba_volta_ao_tamanho(QA_TELA))
+conferir("mutação: sem a linha por tamanho, o navegador não passa na checagem",
+         not um_resultado_por_tamanho(ler("pecas/opencode/agents/navegador.md").replace("uma linha de resultado por tamanho", "")))
+conferir("mutação: sem o FAIL do tamanho que passa da tela, a checagem reprova",
+         not passa_da_tela_e_fail(QA_TELA.replace("`passa da tela` é `FAIL`", "")))
+conferir("mutação: sem o emulate do fim, a aba não volta ao tamanho dela",
+         not aba_volta_ao_tamanho(QA_TELA.replace("No fim, `emulate` sem `viewport`.", "")))
+
 # A condição da suíte do backend não pode sumir de nenhum runtime.
 for runtime in gerar.RUNTIMES:
     conferir(f"mecanico {runtime}: a suíte do backend roda quando o critério de teste se aplicar",

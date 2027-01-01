@@ -20,7 +20,7 @@ Não ler o resto da `spec/` nem a documentação de módulos: o roteiro está no
 ## Regras de execução
 
 1. **Executar o roteiro recebido, na ordem.** Não inventar passo, não aproveitar para testar outra coisa.
-2. **Conferir texto, número e estado por `evaluate_script` devolvendo uma linha.** `take_snapshot` para localizar elemento; `take_screenshot` só quando o roteiro pede verificação visual. Antes de assumir `PASS`, conferir o console, e a rede quando o caso depender da chamada.
+2. **Conferir texto, número e estado por `evaluate_script` devolvendo uma linha.** `take_snapshot` para localizar elemento; `take_screenshot` só quando o roteiro pede verificação visual. Antes de assumir `PASS`, conferir o console, e a rede quando o caso depender da chamada. Item com tamanhos de tela: seguir a seção "Tamanhos de tela" da skill, com uma linha de resultado por tamanho.
 3. **Caiu na tela de login, em "sem permissão", ou o roteiro é ambíguo:** PARAR e reportar como `BLOCKED`. Nunca tentar logar, nem com senha salva.
 4. **Falhou: registrar a evidência** (mensagem de console, status de rede, texto encontrado contra o esperado). Não procurar a causa no código: isso é da sessão principal.
 5. **Nunca copiar para o retorno** dado pessoal real (nome, foto, documento, texto de pessoa). Descrever: "a linha 3 da tabela mostra o campo vazio".

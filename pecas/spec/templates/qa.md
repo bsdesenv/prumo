@@ -37,6 +37,14 @@ Para cada caso da suíte solicitada (`<onde as suítes ficam e em que formato>`)
    - Estado da aplicação e elementos visíveis.
 5. **Classificar**: `PASS`, `FAIL` (com console e rede como evidência) ou `BLOCKED`.
 
+## Tamanhos de tela
+
+`<celular 390x844x3,mobile,touch e computador 1440x900x1, ou os do projeto>`. Para cada tamanho que o item cita: `emulate` com esse `viewport`, recarregar, conferir o item e rodar o script abaixo. `passa da tela` é `FAIL` naquele tamanho. No fim, `emulate` sem `viewport`.
+
+```js
+() => { const d = document.documentElement, L = d.clientWidth; if (d.scrollWidth <= L + 1) return L + 'px: cabe'; const f = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > L + 1).slice(0, 3).map(e => e.tagName.toLowerCase() + (e.id && '#' + e.id)); return L + 'px: passa da tela (' + d.scrollWidth + 'px): ' + f.join(', ') }
+```
+
 ## Formato do relatório
 
 ```
