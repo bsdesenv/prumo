@@ -451,24 +451,16 @@ def ajustar_pecas(a, proj, itens, gravado, pendente, avisos, ui_mod):
         for linha in linhas:
             imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
         avisos += pendentes
-    devidos = hooks_devidos(proj, itens)
-    if devidos:
-        linhas, pendentes = ligar_hooks(proj, devidos, a.aplicar)
-        for linha in linhas:
-            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
-        avisos += pendentes
-    allows = allows_devidos(proj, itens, gravado)
-    if allows:
-        linhas, pendentes = acertar_allows(proj, allows, a.aplicar)
-        for linha in linhas:
-            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
-        avisos += pendentes
-    esperas = env_devido(proj)
-    if esperas:
-        linhas, pendentes = ligar_env(proj, esperas, a.aplicar)
-        for linha in linhas:
-            imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
-        avisos += pendentes
+    # Cada devidos é calculado só na sua vez: o ligar de um é o que o cálculo do seguinte lê.
+    for calcular, aplicar_um in ((lambda: hooks_devidos(proj, itens), ligar_hooks),
+                                 (lambda: allows_devidos(proj, itens, gravado), acertar_allows),
+                                 (lambda: env_devido(proj), ligar_env)):
+        devidos = calcular()
+        if devidos:
+            linhas, pendentes = aplicar_um(proj, devidos, a.aplicar)
+            for linha in linhas:
+                imprimir_detalhe("  ajuste    ", f".claude/settings.json: {linha}", ui_mod)
+            avisos += pendentes
 
 
 def conferir_ambiente(a, proj, gravado, avisos, ui_mod):
