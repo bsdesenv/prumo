@@ -888,7 +888,7 @@
    "arquivos": [".claude/agents/condutor.md", ".opencode/agents/condutor.md"],
    "entrada": "condutor",
    "rotulo": "condutor",
-   "frase": "O `{destino}` é o `condutor` antigo, que espera até somar 20 minutos: troque pela nova (Passo 4 do ATUALIZAR.md)."
+   "frase": "O `{destino}` é o `condutor` antigo, que espera até somar 20 minutos: troque pelo novo (Passo 4 do ATUALIZAR.md)."
   },
   {
    "marcador": "Write(**/.idea/**)",

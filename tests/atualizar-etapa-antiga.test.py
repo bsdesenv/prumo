@@ -124,9 +124,9 @@ with tempfile.TemporaryDirectory() as proj:
                      len(achados) == 1 and achados[0]["rotulo"] == peca and "Passo 4" in achados[0]["texto"])
     saida = subprocess.run([sys.executable, os.path.join(AQUI, "atualizar.py"), "--projeto", proj], env=env,
                            capture_output=True, text=True, cwd=proj, stdin=subprocess.DEVNULL).stdout
-    for peca in ("etapa", "condutor"):
+    for peca, nome in (("etapa", "é a `etapa` antiga"), ("condutor", "é o `condutor` antigo")):
         for arq in (f".claude/agents/{peca}.md", f".opencode/agents/{peca}.md"):
-            linhas = [ln for ln in saida.splitlines() if f"é a `{peca}` antiga" in ln and arq in ln]
+            linhas = [ln for ln in saida.splitlines() if nome in ln and "somar 20 minutos" in ln and arq in ln]
             conferir(f"o atualizar imprime a linha de 20 minutos da {peca} em {arq}", len(linhas) == 1)
 
 if falhas:
