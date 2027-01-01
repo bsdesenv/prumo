@@ -248,7 +248,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'env: a remoção tira as do kit e deixa a mudada' tests/remocao.test.py && grep -qF -e 'env: a lista da remoção é a do settings do kit' tests/remocao.test.py && sh testar.sh tests/remocao.test.py tests/remover.test.py tests/remocao-sobras.test.py
 - executor: mecanico
 
-### T-4002 — A espera no repositório do kit [pendente]
+### T-4002 — A espera no repositório do kit [concluida]
 - refs: AC-4002
 - depende: T-4000
 - escreve: manutencao/ligar-no-kit.py, tests/ligar-no-kit.test.py

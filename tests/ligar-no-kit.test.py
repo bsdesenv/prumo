@@ -6,7 +6,8 @@ a segunda rodada não muda nada; o --conferir sai com 0; nada é escrito fora do
 o --conferir reprova sem a tabela de preço (pecas/claude/precos.json, que é do dono e fica fora do git);
 o permissions do settings local ganha as quatro regras de agente sem apagar o resto, e um permissions de tipo
 errado fica intacto, com aviso, e o --conferir acusa difere;
-o refspec da main entra no origin uma vez só, o git fetch avança a main local, e sem origin o ligar pula.
+o refspec da main entra no origin uma vez só, o git fetch avança a main local, e sem origin o ligar pula;
+o env do settings local ganha as três chaves da espera sem trocar o valor que a pessoa já pôs, e um env de tipo errado fica intacto.
 """
 import datetime as dt
 import json
@@ -284,6 +285,42 @@ with tempfile.TemporaryDirectory() as tmp:
         c = rodar("--raiz", rz, "--conferir")
         conferir(nome + ": o --conferir acusa difere: " + c.stdout[-200:],
                  c.returncode == 1 and "difere do que o script escreve: .claude/settings.json" in c.stdout)
+
+# O env do settings local (a espera do retry, CLAUDE_CODE_RETRY_WATCHDOG*, da fonte): as três chaves entram, o que a
+# pessoa já pôs fica, e as outras do env da fonte não entram. Um env que não é objeto fica intacto, com aviso.
+ESPERA = {k: v for k, v in json.loads(lido(os.path.join(KIT, "pecas", "claude", "settings.json")))["env"].items()
+          if k.startswith("CLAUDE_CODE_RETRY_WATCHDOG")}
+
+with tempfile.TemporaryDirectory() as tmp:
+    # (a) env próprio: sai com o dele mais as três da espera
+    rz = raiz_com_local(tmp, "env-proprio", json.dumps({"env": {"MEU": "1"}}, indent=2) + "\n")
+    p = rodar("--raiz", rz)
+    env = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["env"]
+    conferir("env: as três chaves da espera entram",
+             p.returncode == 0 and len(ESPERA) == 3 and env == {"MEU": "1", **ESPERA}
+             and rodar("--raiz", rz, "--conferir").returncode == 0)
+
+    # (b) valor que a pessoa já pôs (o "0" da espera) fica e não é acusado; só as da espera que faltam entram
+    rz = raiz_com_local(tmp, "env-da-pessoa", json.dumps({"env": {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "MEU": "x"}},
+                                                         indent=2) + "\n")
+    rodar("--raiz", rz)
+    env = json.loads(lido(os.path.join(rz, ".claude", "settings.json")))["env"]
+    outras = {k: v for k, v in ESPERA.items() if k != "CLAUDE_CODE_RETRY_WATCHDOG"}
+    conferir("env: só as da espera, e o que já estava fica",
+             env == {"CLAUDE_CODE_RETRY_WATCHDOG": "0", "MEU": "x", **outras}
+             and rodar("--raiz", rz, "--conferir").returncode == 0)
+
+    # (c) env que não é objeto: o settings local fica intacto byte a byte, avisa, e o --conferir acusa difere
+    texto = '{"env": ["x"]}\n'
+    rz = raiz_com_local(tmp, "env-nao-objeto", texto)
+    caminho = os.path.join(rz, ".claude", "settings.json")
+    p = rodar("--raiz", rz)
+    conferir("env não-objeto: o settings local fica intacto, byte a byte", lido(caminho) == texto)
+    conferir("env não-objeto: a montagem avisa na saída",
+             p.returncode == 0 and "AVISO" in p.stdout and ".claude/settings.json" in p.stdout)
+    c = rodar("--raiz", rz, "--conferir")
+    conferir("env não-objeto: o --conferir acusa difere: " + c.stdout[-200:],
+             c.returncode == 1 and "difere do que o script escreve: .claude/settings.json" in c.stdout)
 
 # O refspec da main no origin (remote.origin.fetch): a main local acompanha o fetch, só por avanço rápido. O remoto é um
 # bare da pasta temporária, sem rede, e o clone fica num branch próprio: ninguém faz checkout da main no processo.

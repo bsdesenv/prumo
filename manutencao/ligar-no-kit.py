@@ -8,8 +8,9 @@ então editar a fonte já muda o que roda aqui. O script grava:
 - .claude/settings.json: o statusLine e os hooks do pecas/claude/settings.json, com os caminhos
   trocados para as fontes. Ficam fora os hooks que só fazem sentido em projeto: aviso-kit,
   aviso-travas, aviso-plano e aviso-delegacao. O permissions.deny ganha as quatro regras de agente
-  que faltarem, sem apagar o resto de permissions. Se permissions não é dict ou deny não é lista,
-  o settings local fica intacto, a montagem avisa, e o --conferir acusa difere.
+  que faltarem, sem apagar o resto de permissions. O env ganha as três chaves da espera do retry
+  (CLAUDE_CODE_RETRY_WATCHDOG*) que faltarem: o valor que a pessoa já pôs fica. Se permissions não é dict,
+  deny não é lista ou env não é objeto, o settings local fica intacto, a montagem avisa, e o --conferir acusa difere.
 - core.hooksPath=.githooks no git da raiz, se a chave está vazia. Com outro valor, não troca: o
   --conferir acusa, porque sem ele a trava de genérico e o rodapé não rodam.
 - remote.origin.fetch ganha refs/heads/main:refs/heads/main (sem +): a main local acompanha cada fetch, só por
@@ -49,6 +50,9 @@ FORA = ("aviso-kit.py", "aviso-travas.py", "aviso-plano.py", "aviso-delegacao.py
 GITHOOKS = ".githooks"
 # As quatro regras de agente de pecas/claude/settings.json (permissions.deny): lista fixa aqui, igual à fonte.
 REGRAS_AGENTE = ("Agent(Explore)", "Agent(Plan)", "Agent(general-purpose)", "Agent(claude)")
+# A espera do retry vem do env da fonte pelo prefixo. A de compactação (CLAUDE_CODE_AUTO_COMPACT_WINDOW) fica de fora:
+# mudaria a sessão de quem desenvolve.
+PREFIXO_ESPERA = "CLAUDE_CODE_RETRY_WATCHDOG"
 DE = '"$CLAUDE_PROJECT_DIR/.claude/'
 PARA = '"$CLAUDE_PROJECT_DIR/pecas/claude/'
 
@@ -73,7 +77,7 @@ def entra(comando):
 
 
 def configuracao():
-    """O statusLine e os hooks do settings da fonte, sem os de projeto e com os caminhos da fonte."""
+    """O statusLine, os hooks e as chaves da espera do settings da fonte, sem os de projeto e com os caminhos da fonte."""
     base = json.loads(ler(os.path.join(KIT, "pecas", "claude", "settings.json")))
     hooks = {}
     for evento, grupos in base["hooks"].items():
@@ -85,7 +89,8 @@ def configuracao():
                 hooks.setdefault(evento, []).append({**grupo, "hooks": itens})
     status = dict(base["statusLine"])
     status["command"] = status["command"].replace(DE, PARA)
-    return {"statusLine": status, "hooks": hooks}
+    env = {k: v for k, v in base.get("env", {}).items() if k.startswith(PREFIXO_ESPERA)}
+    return {"statusLine": status, "hooks": hooks, "env": env}
 
 
 def fundir_deny(atual):
@@ -100,9 +105,19 @@ def fundir_deny(atual):
     return True
 
 
+def fundir_env(atual, espera):
+    """Põe no env as chaves da espera que faltam, sem trocar a que a pessoa já tem. Devolve False, sem mexer
+    em nada, se env não é dict."""
+    env = atual.get("env", {})
+    if not isinstance(env, dict):
+        return False
+    atual["env"] = {**env, **{k: v for k, v in espera.items() if k not in env}}
+    return True
+
+
 def arquivos(raiz):
     """{caminho absoluto: texto} do que o script escreveria. Do settings.json existente, guarda o resto.
-    O texto do settings local é None quando permissions ou deny têm tipo errado: montar() não o grava, e o
+    O texto do settings local é None quando permissions, deny ou env têm tipo errado: montar() não o grava, e o
     --conferir acusa, porque None nunca bate com o arquivo."""
     saida = {os.path.join(raiz, rel): t for rel, t in agentes().items()}
     caminho = os.path.join(raiz, ".claude", "settings.json")
@@ -113,8 +128,10 @@ def arquivos(raiz):
         except ValueError:
             atual = {}
     atual = atual if isinstance(atual, dict) else {}
-    atual.update(configuracao())
-    if not fundir_deny(atual):
+    cfg = configuracao()
+    espera = cfg.pop("env")
+    atual.update(cfg)
+    if not fundir_deny(atual) or not fundir_env(atual, espera):
         saida[caminho] = None
     else:
         saida[caminho] = json.dumps(atual, indent=2, ensure_ascii=False) + "\n"
@@ -122,12 +139,12 @@ def arquivos(raiz):
 
 
 def montar(raiz):
-    """Grava o que difere e devolve os caminhos que mudou. O settings local com permissions de tipo errado
-    não é gravado: sai um aviso, e o arquivo fica como estava."""
+    """Grava o que difere e devolve os caminhos que mudou. O settings local com permissions, deny ou env de tipo
+    errado não é gravado: sai um aviso, e o arquivo fica como estava."""
     mudou = []
     for caminho, texto in arquivos(raiz).items():
         if texto is None:
-            print("AVISO  %s: permissions não é dict ou permissions.deny não é lista: arquivo local mantido"
+            print("AVISO  %s: permissions, permissions.deny ou env com tipo errado: arquivo local mantido"
                   % os.path.relpath(caminho, raiz))
             continue
         if os.path.isfile(caminho) and ler(caminho) == texto:
