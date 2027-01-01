@@ -1479,6 +1479,36 @@ cod=$?
 confere pode-sair-sem-linha 1 "$cod"
 contem pode-sair-sem-linha "$P: falta a linha pode sair" "$saida"
 
+# ---- pode-sair-so-proposto: o plano só proposto não barra a saída; com tarefa começada, barra ----
+# proposto <dir> <status da tarefa> [<status do plano>]: um plano que diz não, voltado a proposto (ou ao status dado).
+proposto() {
+  montar_pode "$1" 1 "não — só o texto do plano" "$2"
+  awk -v s="${3:-proposto}" '{ sub(/status: aprovado/, "status: " s); print }' "$1/docs/plans/$P.md" > "$T/so-proposto.md"
+  mv "$T/so-proposto.md" "$1/docs/plans/$P.md"
+  commitar "$1" "só proposto"
+}
+proposto "$T/ps-so-proposto" pendente
+saida=$(pode_sair "$T/ps-so-proposto")
+cod=$?
+confere pode-sair-so-proposto 0 "$cod"
+nao_contem pode-sair-so-proposto "só o texto do plano" "$saida"
+proposto "$T/ps-so-pronta" pendente pronta
+saida=$(pode_sair "$T/ps-so-pronta")
+cod=$?
+confere pode-sair-so-pronta 0 "$cod"
+# O plano aprovado que só cita o status de outro continua contando.
+proposto "$T/ps-cita-proposto" pendente aprovado
+printf '\n> nota: o outro plano tem status: proposto\n' >> "$T/ps-cita-proposto/docs/plans/$P.md"
+commitar "$T/ps-cita-proposto" "cita"
+saida=$(pode_sair "$T/ps-cita-proposto")
+cod=$?
+confere pode-sair-cita-proposto 1 "$cod"
+proposto "$T/ps-proposto-comecado" em-andamento
+saida=$(pode_sair "$T/ps-proposto-comecado")
+cod=$?
+confere pode-sair-proposto-comecado 1 "$cod"
+contem pode-sair-proposto-comecado "$P: não — só o texto do plano" "$saida"
+
 # ---- pode-sair-titulo-sem-tag: um título de versão sem a tag recusa ----
 R=$T/ps-titulo
 montar_pode "$R" 1 sim

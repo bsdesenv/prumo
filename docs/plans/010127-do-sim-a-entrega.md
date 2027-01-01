@@ -281,7 +281,7 @@ justificativa: quatro tarefas abrem sem arquivo em comum, e três delas são tre
 - verifica: grep -qF -e 'passa-entrega-producao' pecas/scripts/verificar.test.sh && grep -qF -e 'reprova-entrega-valor' pecas/scripts/verificar.test.sh && grep -qF -e 'reprova-entrega-repetida' pecas/scripts/verificar.test.sh && grep -qF -e 'reprova-entrega-dois-devs' pecas/scripts/verificar.test.sh && grep -qF 'entrega: producao' pecas/spec/templates/feature.md && sh testar.sh pecas/scripts/verificar.test.sh
 - executor: mecanico
 
-### T-4005 — O plano da fila não segura a versão [pendente]
+### T-4005 — O plano da fila não segura a versão [concluida]
 - refs: AC-4006
 - depende: -
 - escreve: pecas/scripts/frentes/pode-sair.sh, pecas/scripts/frentes/frentes.test.sh

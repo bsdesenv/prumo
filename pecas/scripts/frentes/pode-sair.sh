@@ -110,6 +110,9 @@ for f in "$RAIZ"/docs/plans/*.md "$RAIZ"/spec/features/*.md; do
     continue
   }
   [ "$(printf '%s\n' "$dados" | awk -F'\t' '$1 == "aberto" { print $2 }')" = sim ] || continue
+  # O plano só proposto, sem tarefa começada, não tem código nenhum na faixa: a decisão dele não conta.
+  [ "$(sh "$VALIDADOR" --situacao "$f" 2> /dev/null)" = proposto ] \
+    && ! grep -qE '^### T-[0-9]+ .*\[(em-andamento|concluida)\]' "$f" && continue
 
   # A linha de decisão, só se o plano tem commit no intervalo (o plano e a pasta dele), ou se ele está fora do
   # git (AC-2111): aí a linha sai da árvore, com o aviso de que a mudança desde a tag não foi conferida.
