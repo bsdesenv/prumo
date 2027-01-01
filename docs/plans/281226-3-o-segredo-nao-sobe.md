@@ -1,7 +1,7 @@
 # Nenhuma chave sobe com o ambiente
 
 > 28/12/2026 · kit `prumo` · plano · status: proposto · devs: 1 ·
-> Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia (ver Aprovação); o status muda quando o [311226-2](311226-2-o-comando-no-projeto.md) fechar: em 31/12/2026 o dono pôs na frente as [frentes](311226-nenhuma-frente-solta.md) e o comando no projeto, e só há um plano ativo por vez.
+> Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia (ver Aprovação); o status muda quando o [010127](010127-do-sim-a-entrega.md) fechar: em 31/12/2026 o dono pôs na frente as [frentes](311226-nenhuma-frente-solta.md) e o [comando no projeto](311226-2-o-comando-no-projeto.md), em 01/01/2027 o 010127, e só há um plano ativo por vez.
 > Lema: a chave para antes de entrar na história, e o jeito certo de escrevê-la nunca é barrado.
 
 pode sair: não — não começou; vai numa versão depois da 1.12.0, com o aval do dono.
@@ -160,7 +160,7 @@ Verificação:
 ```plano
 limite: 2
 devs: 1
-depois: 311226-2-o-comando-no-projeto
+depois: 010127-do-sim-a-entrega
 justificativa: quatro tarefas; o gargalo é a lista única, que as outras leem
 motivo_serial: a lista única precisa existir antes de a trava de commit e o envio lerem dela
 
