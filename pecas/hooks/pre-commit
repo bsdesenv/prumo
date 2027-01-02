@@ -130,11 +130,27 @@ if [ -f "$(dirname "$0")/frente-commit" ]; then
   "$(dirname "$0")/frente-commit" || exit $?
 fi
 
-STAGED="$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)"
+STAGED="$(git diff --cached --name-only --diff-filter=ACMRT 2>/dev/null)"
 [ -n "$STAGED" ] || exit 0
 
 vermelho() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
 aviso()    { printf '%s\n' "$1" >&2; }
+
+# Caminho do git em forma absoluta (git antigo devolve relativo a raiz).
+caminho_git() {
+  c=$(git rev-parse --path-format=absolute "$@" 2>/dev/null) || c=$(git rev-parse "$@" 2>/dev/null) || return 1
+  case $c in
+    /*) printf '%s\n' "$c" ;;
+    *) printf '%s\n' "$RAIZ/$c" ;;
+  esac
+}
+
+# Grava o escape no registro do repositorio: data, chave e motivo, uma linha. Falha se nao grava.
+registrar_escape() {
+  d=$(caminho_git --git-common-dir) || return 1
+  mkdir -p "$d/prumo" 2>/dev/null || return 1
+  printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$(printf '%s' "$2" | tr '\t\n' '  ')" >>"$d/prumo/escapes" 2>/dev/null
+}
 
 # --------------------------------------------
 # Material de IA e de trabalho nunca entra em commit
@@ -174,6 +190,54 @@ if [ -n "$INTRUSOS" ]; then
     printf '%s' "$COBRIR" >&2
   fi
   exit 1
+fi
+
+# --------------------------------------------
+# Chave escrita num arquivo do ambiente nao entra
+# --------------------------------------------
+# So os arquivos do ambiente (spec, planos, agente e instrucoes), e so as linhas que este commit escreve. A peca mora
+# em spec/_fontes/ no projeto e em pecas/scripts/ no kit; sem ela, o hook segue como era. Falha da peca nao barra: so
+# o 1 que trouxe achado e achado, porque o python que morre na subida tambem sai 1. O stderr dele nao vai a tela.
+SEGREDOS="$(dirname "$0")/../segredos.py"
+[ -f "$SEGREDOS" ] || SEGREDOS="$(dirname "$0")/../scripts/segredos.py"
+ACHADOS=""
+rc=0
+if [ -f "$SEGREDOS" ]; then
+  ACHADOS="$(PYTHONIOENCODING=utf-8 python3 "$SEGREDOS" --commit 2>/dev/null)"
+  rc=$?
+fi
+if [ "$rc" -eq 1 ] && [ -n "$ACHADOS" ]; then
+  RECUSA=""
+  if [ -n "${SEGREDO_OK:-}" ]; then
+    RECUSA="$(PYTHONIOENCODING=utf-8 python3 "$SEGREDOS" --motivo 2>/dev/null)"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      if registrar_escape SEGREDO_OK "$SEGREDO_OK"; then
+        aviso "pre-commit: SEGREDO_OK soltou os achados abaixo, com o motivo gravado em prumo/escapes:"
+        aviso "$ACHADOS"
+      else
+        RECUSA="SEGREDO_OK não foi gravado em prumo/escapes do repositório; sem o registro, o commit não passa."
+      fi
+    elif [ -z "$RECUSA" ]; then
+      RECUSA="SEGREDO_OK recusado: não deu para conferir o motivo."
+    fi
+  fi
+  if [ -z "${SEGREDO_OK:-}" ] || [ -n "$RECUSA" ]; then
+    vermelho "pre-commit: há chave escrita num arquivo do ambiente, e o commit parou antes de ela entrar na história."
+    aviso ""
+    aviso "$ACHADOS"
+    aviso ""
+    aviso "O que fazer: no lugar da chave, ponha o que está entre parênteses, que aponta para uma variável."
+    aviso "Depois, git add <arquivo> e commite de novo."
+    aviso "Se essa chave já subiu a algum servidor, troque-a no serviço que a criou: tirar do arquivo não a tira da história."
+    aviso "Não é uma chave? Quem decide isso é a pessoa, e não o assistente:"
+    aviso '  SEGREDO_OK="<motivo>" git commit ...'
+    aviso "O motivo tem 10 letras ou mais, não repete o valor e fica registrado."
+    [ -z "$RECUSA" ] || { aviso ""; vermelho "$RECUSA"; }
+    exit 1
+  fi
+elif [ "$rc" -ne 0 ]; then
+  aviso "pre-commit: não deu para procurar chave neste commit, que segue sem essa conferência (falta o python3, ou ele falhou)."
 fi
 
 # --------------------------------------------

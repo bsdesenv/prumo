@@ -388,6 +388,263 @@ if [ -f "$orig/pre-commit" ]; then
   rm -f spec/conteudo.md docs/conteudo.md
 fi
 
+# --- pre-commit: chave escrita num arquivo do ambiente (segredos.py) ---
+
+# A peca mora um nivel acima do hook no projeto, e em pecas/scripts/ no kit. A copia do ensaio segue o leiaute do
+# projeto. As chaves sao sorteadas na hora: nenhuma fica escrita neste arquivo. O que se confere e a historia.
+peca="$orig/../segredos.py"
+[ -f "$peca" ] || peca="$orig/../scripts/segredos.py"
+if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
+  unset SEGREDO_OK
+  mkdir -p "$tmp/chave/hooks"
+  cp "$peca" "$tmp/chave/segredos.py"
+  cp "$hooks/pre-commit" "$tmp/chave/hooks/pre-commit"
+  chmod +x "$tmp/chave/hooks/pre-commit"
+  : >"$tmp/tudo"
+
+  sorteio() {
+    python3 -c 'import random, sys; print("aB3" + "".join(random.choice("abcdefghjkmnpqrsTUVWXYZ23456789") for _ in range(int(sys.argv[1]))))' "$1"
+  }
+  c=$(sorteio 21)
+  do_login=$(sorteio 7) # curta e sem formato conhecido: so o campo password a acha
+  velha=$(sorteio 22)
+  colega=$(sorteio 23)
+  codigo=$(sorteio 24)
+  ghp="gh""p_$(sorteio 33)"
+  ant="s""k-ant-api03-$(sorteio 40)"
+  gl="glp""at-$(sorteio 21)"
+
+  # $1 = o nome do repositorio, que vira o r dos casos. A .claude/ liberada e o projeto que a versiona.
+  novo_repo() {
+    r="$tmp/chave/$1"
+    git init -q "$r"
+    git -C "$r" config user.email harness@exemplo.invalid
+    git -C "$r" config user.name harness
+    git -C "$r" config commit.gpgsign false
+    git -C "$r" config core.autocrlf false
+    git -C "$r" config core.hooksPath "$tmp/chave/hooks"
+    mkdir -p "$r/spec/_fontes"
+    printf '{"git": {"liberar": [".claude/"]}}\n' >"$r/spec/_fontes/kit.json"
+    printf 'spec/_fontes/\n' >"$r/.git/info/exclude"
+  }
+  # $1 = o arquivo, $2 em diante = as linhas
+  poe() {
+    arquivo="$r/$1"
+    shift
+    mkdir -p "$(dirname "$arquivo")"
+    printf '%s\n' "$@" >"$arquivo"
+    git -C "$r" add -A
+  }
+  # Commit com o gancho. O que ele escreve fica em $tmp/err e se junta em $tmp/tudo.
+  grava() {
+    git -C "$r" commit -q "$@" >"$tmp/err" 2>&1
+    rc=$?
+    cat "$tmp/err" >>"$tmp/tudo"
+    return $rc
+  }
+  sem_gancho() { git -C "$r" commit -q --no-verify -m "$1" >/dev/null 2>&1; }
+  na_historia() { git -C "$r" log --all -p 2>/dev/null | grep -qF -e "$1"; }
+  # $1 = a chave, $2 = o comeco da linha do achado, $3 em diante = os argumentos do commit. Certo quando o commit e
+  # recusado, a tela diz onde, e a chave nao esta na historia.
+  parou() {
+    chave_posta=$1
+    onde=$2
+    shift 2
+    grava "$@"
+    [ $? -eq 1 ] && grep -qF -e "$onde" "$tmp/err" && ! na_historia "$chave_posta"
+  }
+  limpa() { git -C "$r" reset -q --hard && git -C "$r" clean -qfd; }
+
+  novo_repo primeiro
+  poe CLAUDE.md "token: $c"
+  parou "$c" "CLAUDE.md:1 " -m x && ! git -C "$r" rev-parse -q --verify HEAD >/dev/null
+  conferir "a chave num arquivo do ambiente para no commit: o primeiro do repositorio" 0 $?
+
+  novo_repo formas
+  poe CLAUDE.md regras
+  sem_gancho base
+  # $1 = o caso, $2 = o arquivo, $3 = a linha, $4 = a chave dentro dela
+  forma() {
+    poe "$2" "$3"
+    parou "$4" "$2:1 " -m x
+    conferir "a chave num arquivo do ambiente para no commit: $1" 0 $?
+    limpa
+  }
+  forma "apiKey no opencode.json" opencode.json "{\"apiKey\": \"$c\"}" "$c"
+  forma "Bearer no .mcp.json" .mcp.json "{\"headers\": {\"Authorization\": \"Bearer $c\"}}" "$c"
+  forma "env com nome de chave" .mcp.json "{\"env\": {\"MINHA_API_KEY\": \"$c\"}}" "$c"
+  forma "env com nome qualquer e um token do GitHub" .mcp.json "{\"env\": {\"SERVIDOR\": \"$ghp\"}}" "$ghp"
+  forma "--api-key no .mcp.json" .mcp.json "{\"args\": [\"--api-key\", \"$c\"]}" "$c"
+  forma "sk-ant no meio de uma frase" CLAUDE.md "rode com $ant na frase" "$ant"
+  forma "glpat no meio de uma frase" CLAUDE.md "o acesso e $gl para todos" "$gl"
+  forma "token no parametro de um endereco" .mcp.json "{\"url\": \"https://x.exemplo.invalid/mcp?token=$c\"}" "$c"
+  forma "arquivo com acento e espaco no nome" "docs/plans/plano de ação.md" "token: $c" "$c"
+  forma "subpasta de .claude/ com acento" ".claude/agents/revisão final.md" "token: $c" "$c"
+
+  grep -qF -e "CLAUDE.md:1 " "$tmp/tudo" && grep -qF -e "no lugar: \${VAR}" "$tmp/tudo"
+  conferir "a chave num arquivo do ambiente para no commit: a recusa diz o que por no lugar" 0 $?
+
+  poe app.py "token = \"$codigo\""
+  grava -m codigo && na_historia "$codigo"
+  conferir "arquivo fora do ambiente não é olhado: o codigo com uma chave de teste segue" 0 $?
+
+  printf 'token: %s\n' "$c" >"$r/CLAUDE.md"
+  parou "$c" "CLAUDE.md:1 " -a -m x
+  conferir "a chave num arquivo do ambiente para no commit: commit -a" 0 $?
+  parou "$c" "CLAUDE.md:1 " -a --amend --no-edit
+  conferir "a chave num arquivo do ambiente para no commit: --amend" 0 $?
+  grep -q 'troque-a no serviço' "$tmp/err" && grep -q 'não a tira da história' "$tmp/err"
+  conferir "a recusa diz para trocar a chave que já subiu" 0 $?
+  grep -qF -e 'SEGREDO_OK="<motivo>" git commit' "$tmp/err" && grep -q 'não o assistente' "$tmp/err"
+  conferir "a recusa diz como passar o falso achado, e que a decisao e da pessoa" 0 $?
+  limpa
+
+  poe .mcp.json '{"args": [' ' "--api-key",' ' "trocar"' ']}'
+  sem_gancho opcao
+  poe .mcp.json '{"args": [' ' "--api-key",' " \"$c\"" ']}'
+  parou "$c" ".mcp.json:3 " -m x
+  conferir "a chave num arquivo do ambiente para no commit: a opcao na linha antiga e o valor na nova" 0 $?
+  limpa
+
+  # A linha que ja estava no arquivo nao se cobra, nem no renomeado.
+  poe spec/antigo.md um dois tres quatro cinco seis sete "token: $velha"
+  sem_gancho antigo
+  poe spec/antigo.md um dois tres quatro cinco seis sete "token: $velha" oito
+  grava -m linha
+  conferir "a linha que ja estava no arquivo não é cobrada" 0 $?
+  git -C "$r" mv spec/antigo.md spec/novo.md
+  grava -m renomeado
+  conferir "o arquivo renomeado nao e cobrado pelo que ja trazia" 0 $?
+  git -C "$r" mv spec/novo.md spec/outro.md
+  poe spec/outro.md um dois tres quatro cinco seis sete "token: $velha" oito "token: $c"
+  parou "$c" "spec/outro.md:10 " -m x && [ "$(grep -c 'no lugar:' "$tmp/err")" -eq 1 ]
+  conferir "a chave num arquivo do ambiente para no commit: a linha nova do renomeado, e so ela" 0 $?
+  limpa
+  git -C "$r" mv app.py spec/veio.md
+  parou "token = \"$c\"" "spec/veio.md:1 " -m x
+  conferir "a chave num arquivo do ambiente para no commit: o arquivo que vem do codigo e cobrado inteiro" 0 $?
+  limpa
+
+  # O link que vira arquivo (CLAUDE.md apontando para o AGENTS.md) so muda de tipo.
+  rm "$r/CLAUDE.md"
+  if ln -s AGENTS.md "$r/CLAUDE.md" 2>/dev/null && [ -L "$r/CLAUDE.md" ]; then
+    git -C "$r" add -A
+    sem_gancho link
+    rm "$r/CLAUDE.md"
+    poe CLAUDE.md "token: $c"
+    parou "$c" "CLAUDE.md:1 " -m x
+    conferir "a chave num arquivo do ambiente para no commit: o link que vira arquivo" 0 $?
+  fi
+  limpa
+
+  # --- o escape ---
+  novo_repo escape
+  poe CLAUDE.md regras
+  sem_gancho base
+  escapes="$r/.git/prumo/escapes"
+  poe CLAUDE.md "token: $c"
+  poe opencode.json "{\"password\": \"$do_login\"}"
+  com_motivo() {
+    env SEGREDO_OK="$1" git -C "$r" commit -q -m x >"$tmp/err" 2>&1
+    rc=$?
+    cat "$tmp/err" >>"$tmp/tudo"
+    return $rc
+  }
+  # $1 = o caso, $2 = o motivo
+  nao_passa() {
+    com_motivo "$2"
+    [ $? -eq 1 ] && [ ! -e "$escapes" ] && ! na_historia "$c" && ! na_historia "$do_login"
+    conferir "SEGREDO_OK sem motivo, ou com a chave no motivo, não passa: $1" 0 $?
+  }
+  nao_passa "vazio" ""
+  nao_passa "curto" "de teste"
+  nao_passa "sem 10 letras" "1234567890 .......... abc"
+  nao_passa "com a chave achada" "esta chave $c e da bancada"
+  nao_passa "com a senha achada, que nao tem formato conhecido" "a $do_login e so um exemplo da bancada"
+  nao_passa "com uma chave que nao e a achada" "troquei pela $ghp que e da bancada"
+  grep -q 'SEGREDO_OK recusado' "$tmp/err"
+  conferir "SEGREDO_OK recusado diz o motivo da recusa" 0 $?
+  mkdir -p "$r/.git" && : >"$r/.git/prumo"
+  com_motivo "valor de exemplo da documentação"
+  [ $? -eq 1 ] && grep -q 'não foi gravado' "$tmp/err" && ! na_historia "$c"
+  conferir "SEGREDO_OK que nao da para gravar nao passa" 0 $?
+  rm "$r/.git/prumo"
+  com_motivo "valor de exemplo da documentação" &&
+    grep -q 'SEGREDO_OK	valor de exemplo da documentação$' "$escapes" &&
+    grep -qF -e "CLAUDE.md:1 " "$tmp/err" && grep -qF -e "opencode.json:1 " "$tmp/err" &&
+    grep -qF -e "$(printf '%.4s' "$c")***" "$tmp/err" && na_historia "$c"
+  conferir "SEGREDO_OK com motivo passa e fica registrado, com cada achado na tela" 0 $?
+  ! grep -qF -e "$c" -e "$do_login" -e "$ghp" -e "$ant" -e "$gl" "$tmp/tudo" "$escapes"
+  conferir "a chave inteira não aparece na recusa nem no escape" 0 $?
+  antes=$(wc -l <"$escapes")
+  poe CLAUDE.md "token: $c" "mais uma regra"
+  com_motivo "valor de exemplo da documentação" && [ "$(wc -l <"$escapes")" -eq "$antes" ]
+  conferir "SEGREDO_OK sem achado no commit nao grava nada" 0 $?
+
+  # --- o merge: so se cobra o que a pessoa escreveu ---
+  novo_repo merge
+  poe app.py um
+  poe CLAUDE.md regra
+  sem_gancho base
+  base=$(git -C "$r" symbolic-ref --short HEAD)
+  git -C "$r" checkout -q -b outro
+  poe app.py dois
+  poe CLAUDE.md regra "token: $colega"
+  poe .claude/settings.local.json '{}'
+  sem_gancho outro
+  git -C "$r" checkout -q "$base"
+  poe app.py tres
+  sem_gancho meu
+  git -C "$r" merge -q outro >/dev/null 2>&1
+  poe app.py quatro
+  grava --no-edit && [ "$(git -C "$r" rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ]
+  conferir "o que veio do outro lado do merge não é cobrado" 0 $?
+
+  git -C "$r" checkout -q -b mais
+  poe CLAUDE.md "regra dele" "token: $colega"
+  sem_gancho mais
+  git -C "$r" checkout -q "$base"
+  poe CLAUDE.md "regra minha" "token: $colega"
+  sem_gancho minha
+  git -C "$r" merge -q mais >/dev/null 2>&1
+  poe CLAUDE.md "regra dos dois" "token: $colega" "senha: $c"
+  parou "$c" "CLAUDE.md:3 " --no-edit && [ "$(grep -c 'no lugar:' "$tmp/err")" -eq 1 ]
+  conferir "a chave escrita ao resolver o conflito para" 0 $?
+
+  # --- a peca que nao roda nao prende o commit, e o aviso nao traz a chave ---
+  novo_repo falha
+  mkdir "$tmp/chave/falso"
+  # $1 = o caso, $2 = o PATH do commit
+  segue() {
+    poe CLAUDE.md "$1" "token: $c"
+    (PATH="$2" && export PATH && git -C "$r" commit -q -m x) >"$tmp/err" 2>&1 &&
+      grep -q 'não deu para procurar chave' "$tmp/err" && ! grep -qF -e "$c" "$tmp/err"
+    conferir "sem a conferencia o commit segue com aviso: $1" 0 $?
+  }
+  for saida in 1 2; do
+    printf '#!/bin/sh\necho "%s" >&2\nexit %s\n' "$c" "$saida" >"$tmp/chave/falso/python3"
+    chmod +x "$tmp/chave/falso/python3"
+    segue "python3 que sai $saida sem achado" "$tmp/chave/falso:$PATH"
+  done
+  mkdir "$tmp/chave/sem-python"
+  for ferramenta in sh bash env git head dirname; do
+    ln -s "$(command -v "$ferramenta")" "$tmp/chave/sem-python/$ferramenta"
+  done
+  segue "sem python3" "$tmp/chave/sem-python"
+
+  # O hook de verdade, no leiaute em que o teste esta (kit ou projeto), acha a peca.
+  novo_repo leiaute
+  git -C "$r" config core.hooksPath "$orig"
+  rm "$r/spec/_fontes/kit.json"
+  printf '{"git": {"liberar": ["CLAUDE.md"]}}\n' >"$r/spec/_fontes/kit.json"
+  poe CLAUDE.md "token: $c"
+  (cd "$r" && sh "$orig/pre-commit") >"$tmp/err" 2>&1
+  [ $? -eq 1 ] && grep -qF -e "CLAUDE.md:1 " "$tmp/err"
+  conferir "a chave num arquivo do ambiente para no commit: o hook acha a peca onde ela mora" 0 $?
+else
+  echo "pulado: casos da chave (nao ha pre-commit e segredos.py ao lado do harness)"
+fi
+
 # --- commit-msg ---
 
 echo "ajuste do badge" > msg-ruim

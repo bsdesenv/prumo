@@ -16,6 +16,7 @@ import random  # noqa: E402
 import re  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
+import time  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "dois_devs", os.path.join(os.path.dirname(os.path.realpath(__file__)), "ambiente-dois-devs.test.py"))
@@ -151,6 +152,16 @@ PASSAM = (
     ("docs/plans/x.md", "**senha:** obrigatória."),
     ("spec/produto.md", "token: tokenDeAcessoDoUsuario"),
     ("spec/produto.md", "- senha: **obrigatória**"),
+    (".mcp.json", '"url": "https://x.exemplo/mcp?token=${CHAVE_DO_SERVIDOR_2}"'),
+    (".mcp.json", '"url": "https://x.exemplo/mcp?token=${CHAVE_DO_SERVIDOR_2}&versao=2"'),
+    ("opencode.json", '"url": "https://x.exemplo/mcp?api_key={env:CHAVE_DO_SERVIDOR_2}&x=1"'),
+    (".claude/env.sh", 'curl "https://x.exemplo/a?secret=$CHAVE_DO_SERVIDOR_2&x=1"'),
+    ("CLAUDE.md", "https://x.exemplo/mcp?access_token=<o-seu-token-da-equipe-2>&x=1"),
+    ("CLAUDE.md", "veja [a rota](https://x.exemplo/mcp?apiKey=<token>)."),
+    ("CLAUDE.md", "o endereço leva ?token=SEUTOKENDEACESSOAQUI no fim"),
+    (".mcp.json", '"url": "https://x.exemplo/mcp?token=abc123&pagina=abcdefghijklmnopqrst"'),
+    (".mcp.json", '"url": "https://x.exemplo/mcp?token=abcdefghijklmnopqrst"'),
+    (".mcp.json", '"url": "https://x.exemplo/mcp?exaApiKey=${VAR}"'),
 )
 
 
@@ -174,6 +185,16 @@ def recusam():
         (".mcp.json", '"password": "abcdefghijkl"'),
         (".claude/servidor.yml", "senha: obrigatória"),
         ("docs/nota.txt", "GITHUB_TOKEN=" + "x" * 20),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?token=%s"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?a=1&api_key=%s&x=1"' % c),
+        ("opencode.json", '"url": "https://x.exemplo/mcp?apiKey=%s#topo"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?access_token=%s"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?a=1&secret=%s"' % c),
+        ("CLAUDE.md", "use https://x.exemplo/mcp?api-key=%s na configuração" % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?exaApiKey=%s"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?client_secret=%s"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?auth_token=%s"' % c),
+        (".mcp.json", '"url": "https://x.exemplo/mcp?password=%s"' % c),
     )
 
 
@@ -182,6 +203,107 @@ def provas_do_que_passa():
     conferir("a referência, o texto que só cita a opção e a prosa passam", not barrados, repr(barrados))
     soltos = [(a, t) for a, t in recusam() if not S.julgar(a, t)]
     conferir("o valor escrito junto de uma referência, ou no padrão dela, continua recusado", not soltos, repr(soltos))
+
+
+def provas_do_endereco():
+    c = chave()
+    deu = S.julgar(".mcp.json", '"url": "https://x.exemplo/mcp?token=%s&x=1"' % c)
+    conferir("a chave no parâmetro de um endereço é achada uma vez, com o valor até o &",
+             [(a.tipo, a.mascarado, a.no_lugar) for a in deu] == [("chave em endereço", c[:4] + "***", "${VAR}")],
+             repr(deu))
+    deu = achados(".mcp.json", '"token": "https://x.exemplo/mcp?token=%s"' % c)
+    conferir("o que a atribuição já achava no endereço não conta de novo", deu == [(1, "segredo em atribuição")],
+             repr(deu))
+    deu = S.julgar(".mcp.json", '"url": "https://x.exemplo/mcp?token_type=%s&x=1"' % c)
+    conferir("um parâmetro com o nome no meio, como token_type, não é chave", not deu,
+             repr(deu))
+
+
+# As expressões de antes, que tentavam de cada posição: a de agora tem de achar o mesmo, em tempo linear.
+ATRIBUICAO_DE_ANTES = re.compile(
+    r"([A-Za-z_][A-Za-z0-9_.\-]*)[\"']?[ \t]*[:=]{1,2}[ \t]*[\"']?([^\s\"'`,;]+)")
+URL_DE_ANTES = re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@]+:([^\s/@]+)@")
+NO_FIM_DE_ANTES = re.compile(S._OPCAO + r"\s*[,\\]?\s*$", re.I)
+
+
+def linhas_geradas(pedacos, n=20000):
+    r = random.Random(7)
+    return ["".join(r.choice(pedacos) for _ in range(r.randint(1, 14))) for _ in range(n)]
+
+
+def provas_da_igualdade():
+    atrib = linhas_geradas(("a", "Z", "_", "9", ".", "-", "é", "=", ":", " ", "\t", '"', "'", ",", ";", "$", "{", "}",
+                            "token", "x" * 20))
+    difere = [l for l in atrib
+              if [(m.group(1), m.group(2), m.start(1)) for m in S._ATRIBUICAO.finditer(l)]
+              != [(m.group(1), m.group(2), m.start(1)) for m in ATRIBUICAO_DE_ANTES.finditer(l)]]
+    conferir("a atribuição acha o mesmo que a expressão de antes, em linhas geradas", not difere, repr(difere[:5]))
+
+    urls = linhas_geradas(("a", "b", "_", "9", ".", "-", "+", "é", "://", ":", "@", "/", " ", "\0"))
+    urls += ["%sx://u:p%s" % (a, ARROBA) for a in ("_", "9", "9-", "é", "_.", "..")]
+
+    def de_agora(linha):
+        saida = []
+        for m in S._URL.finditer(linha):
+            letra = S._LETRA_DO_ESQUEMA.search(linha, m.start(), linha.index("://", m.start()))
+            if letra:
+                saida.append((linha[letra.start():m.end()], m.group(1)))
+        return saida
+
+    difere = [l for l in urls if de_agora(l) != [(m.group(0), m.group(1)) for m in URL_DE_ANTES.finditer(l)]]
+    conferir("o endereço com usuário e senha acha o mesmo que a expressão de antes", not difere, repr(difere[:5]))
+
+    opcoes = linhas_geradas(("--token", "--api-key", "--x", "--", "-", "=", " ", ",", '"', "a1b2c3d4e5f6g7h8", "abc",
+                             "$", "{", "}", ":-", "<", ">", "\\", "\t"))
+
+    de_antes = re.compile(S._OPCAO + r"(?:[ \t]*[=,][ \t]*|[ \t]+)\\?[\"']?(?=" + S._VALOR + ")", re.I)
+
+    def antes(linha):
+        """O que as outras regras acham, mais o laço das opções como era."""
+        atual, S._EM_OPCAO = S._EM_OPCAO, re.compile(r"(?!)")
+        try:
+            soma = S.achados_da_linha(linha, ())
+        finally:
+            S._EM_OPCAO = atual
+        for m in de_antes.finditer(linha):
+            S._somar(soma, "chave em opção", S._de_cabecalho_ou_opcao(m.group(1)))
+        return soma
+
+    difere = [l for l in opcoes if S.achados_da_linha(l, ()) != antes(l)]
+    conferir("a opção acha o mesmo que antes, em linhas geradas", not difere,
+             repr(difere[:5]))
+    difere = [l for l in linhas_geradas(("--token", " ", ",", "\\", "x", "\t"))
+              if bool(S._OPCAO_NO_FIM.search(l)) != bool(NO_FIM_DE_ANTES.search(l))]
+    conferir("a opção no fim da linha é reconhecida como antes", not difere, repr(difere[:5]))
+
+
+def provas_do_tempo():
+    """Linhas enormes, sem quebra, com o sinal presente. O teto é folgado: o quadrático passa de minutos."""
+    c, n = chave(), 200000
+
+    def repetido(pedaco):
+        return pedaco * (n // len(pedaco))
+
+    sem_achado = (
+        "token" + repetido("a"), "token " + repetido("ab-"), "token " + repetido("9.-"), "://" + repetido("a."),
+        "token=" + repetido(" ") + '"', "--token" + repetido(" ") + "x", "token --" + repetido("a-"),
+        repetido("--token=a="), repetido("--token=<a="), repetido("--token="), repetido("?token="),
+        "?" + repetido("token-"), repetido("?a") + "token",
+        repetido("x-api-key="), repetido("${a-"), "token " + repetido("<"), "token " + repetido("${env:"),
+    )
+    inicio = time.time()
+    for linha in sem_achado:
+        S.julgar(".mcp.json", linha + "\n--token x")
+    S.julgar("a.md", "--token" + repetido(" ") + "x\noutra")
+    meio = repetido("ab-")
+    soltos = [nome for nome, linha in (
+        ("no fim", meio + " token=" + c), ("no meio", meio + " token=" + c + " " + meio),
+        ("nome que começa por número", meio + " 9token=" + c), ("no endereço", meio + " https://x/?token=" + c),
+        ("na opção", meio + " --token " + c), ("na senha do endereço", meio + " x://u:" + c + ARROBA + "h")
+    ) if not S.julgar(".mcp.json", linha)]
+    levou = time.time() - inicio
+    conferir("a chave no fim ou no meio de uma linha enorme continua achada", not soltos, repr(soltos))
+    conferir("linhas de 200 mil caracteres são conferidas em poucos segundos", levou < 20, "%.1f s" % levou)
 
 
 def entregues():
@@ -362,6 +484,57 @@ def provas_do_commit(tmp):
     rc, saida = rodar([sys.executable, SCRIPT, "--commit"], fora, dict(env, GIT_CEILING_DIRECTORIES=tmp))
     conferir("--commit que não consegue ler sai 2", rc == 2 and "não deu para procurar segredo" in saida, saida)
 
+    git("commit", "-qm", "limpa o que ficou")
+    texto = "".join("linha %d do roteiro\n" % n for n in range(8))
+    escrever("spec/antigo.md", texto + "token=%s\n" % c)
+    escrever("app.py", texto + "token = %s\n" % c)
+    git("add", "-A")
+    git("commit", "-qm", "ja estava")
+    git("mv", "spec/antigo.md", "spec/novo.md")
+    escrever("spec/novo.md", texto + "token=%s\nmais uma\n" % c)
+    git("add", "-A")
+    rc, saida = commit()
+    conferir("--commit não cobra a linha que o arquivo renomeado já tinha", rc == 0 and saida == "", saida)
+    outra = chave(25)
+    escrever("spec/novo.md", texto + "token=%s\nsenha: %s\n" % (c, outra))
+    git("add", "-A")
+    rc, saida = commit()
+    conferir("--commit cobra a linha nova do renomeado, e só ela",
+             rc == 1 and saida.startswith("spec/novo.md:10 ") and len(saida.splitlines()) == 1, saida)
+    escrever("spec/novo.md", texto + "token=%s\n" % c)
+    git("mv", "app.py", "spec/veio-do-codigo.md")
+    git("add", "-A")
+    rc, saida = commit()
+    conferir("--commit cobra inteiro o arquivo que vem do código para o ambiente",
+             rc == 1 and saida.startswith("spec/veio-do-codigo.md:9 "), saida)
+    git("commit", "-qm", "movido")
+
+    rc, base = rodar(["git", "symbolic-ref", "--short", "HEAD"], repo, env)
+    for ramo in ("um", "dois"):
+        git("checkout", "-q", "-b", ramo, base.strip())
+        escrever("spec/%s.md" % ramo, "token=%s\n" % c)
+        git("add", "-A")
+        git("commit", "-qm", ramo)
+    git("checkout", "-q", base.strip())
+    git("merge", "-q", "--no-commit", "um", "dois")
+    rc, saida = commit()
+    conferir("--commit num merge de vários lados não cobra o que veio deles", rc == 0 and saida == "", saida)
+    escrever("spec/um.md", "token=%s\nsenha: %s\n" % (c, outra))
+    git("add", "-A")
+    rc, saida = commit()
+    conferir("--commit num merge cobra a linha que nenhum lado tem",
+             rc == 1 and saida.startswith("spec/um.md:2 ") and len(saida.splitlines()) == 1, saida)
+
+    motivo = lambda texto: rodar([sys.executable, SCRIPT, "--motivo"], repo, dict(env, SEGREDO_OK=texto))
+    rc, saida = motivo("é um valor de exemplo da bancada")
+    conferir("--motivo aceita o motivo que diz por que não é chave", rc == 0 and saida == "", saida)
+    rc, saida = motivo("o %s é de exemplo da bancada" % outra.upper())
+    conferir("--motivo recusa o que repete o valor achado, sem o repetir",
+             rc == 1 and "traz a chave" in saida and outra.lower() not in saida.lower(), saida)
+    url = [("CLAUDE.md", a, v) for a, v in S._com_valor("CLAUDE.md", "x://app:Ab3defgh" + ARROBA + "h", None, ())]
+    conferir("--motivo recusa o que repete só a senha do endereço",
+             bool(S.recusa_do_motivo("a Ab3defgh é de exemplo", url)) and not S.recusa_do_motivo("é só de exemplo", url))
+
     todos = {c.rstrip("/") for grupo in destinos.GRUPOS_PADRAO.values() for c in grupo}
     conferir("os caminhos do --commit são os dos quatro grupos",
              all(S.do_ambiente(c) for c in todos) and set(S.AMBIENTE) <= todos,
@@ -378,6 +551,9 @@ def main():
     try:
         provas_das_formas()
         provas_do_que_passa()
+        provas_do_endereco()
+        provas_da_igualdade()
+        provas_do_tempo()
         provas_do_que_o_kit_entrega()
         provas_do_envio(tmp)
         provas_das_chamadas(tmp)

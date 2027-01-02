@@ -176,7 +176,7 @@ motivo_serial: a lista única precisa existir antes de a trava de commit e o env
 - executor: pleno
 - decidir: pergunta: o par opção e valor que cai em duas linhas: ler o arquivo como JSON quando ele é | olhar a linha seguinte em qualquer arquivo
 
-### T-3601 — A chave para no commit, com o projeto [pendente]
+### T-3601 — A chave para no commit, com o projeto [concluida]
 - refs: AC-3602, AC-3604, AC-3605, AC-3606
 - depende: T-3600
 - escreve: pecas/hooks/pre-commit, pecas/hooks/versionamento.test.sh, maquina.json, tests/manifesto.test.py, docs/DOCUMENTACAO.md

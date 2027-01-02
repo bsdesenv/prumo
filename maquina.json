@@ -409,6 +409,13 @@
    "core": true
   },
   {
+   "origem": "pecas/scripts/segredos.py",
+   "destino": "spec/_fontes/segredos.py",
+   "sinal": "hooks",
+   "grupo": "versionamento",
+   "core": true
+  },
+  {
    "origem": "pecas/hooks/versionamento.test.sh",
    "destino": "spec/_fontes/hooks/versionamento.test.sh",
    "sinal": "hooks",

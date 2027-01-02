@@ -7,7 +7,9 @@ Só a biblioteca padrão: este arquivo vai copiado ao lado de quem o usa.
   mascara(valor)  -> os 4 primeiros caracteres e ***
 
 Linha de comando: segredos.py --commit lê o índice do git, só os arquivos do ambiente, e cobra as linhas que o HEAD
-não tem. Um achado por linha; saída 0 sem achado, 1 com achado, 2 quando não conseguiu ler.
+não tem (num merge, as que nenhum lado tem). Um achado por linha; saída 0 sem achado, 1 com achado, 2 quando não
+conseguiu ler. segredos.py --motivo julga o SEGREDO_OK contra os achados: saída 0 quando ele serve, 1 com o porquê da
+recusa, 2 quando não conseguiu ler.
 """
 
 import collections
@@ -36,10 +38,14 @@ _FORMATOS_COM_TAMANHO = (
     ("token npm", re.compile(r"\bnpm_[A-Za-z0-9]{36,}")),
 )
 
-_URL = re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@]+:([^\s/@]+)@")
+# Cada expressão começa uma vez por corrida de caracteres, e não em cada posição dela: numa linha enorme sem quebra,
+# tentar de cada posição custa o quadrado do tamanho.
+_URL = re.compile(r"(?<![A-Za-z0-9+.\-])[A-Za-z0-9+.\-]+://[^\s/:@]+:([^\s/@]+)@")
+_LETRA_DO_ESQUEMA = re.compile(r"\b[A-Za-z]")  # onde o esquema começa de fato, dentro da corrida
 
 # Uma atribuição chave=valor (ou chave: valor), com a chave antes do separador e o valor depois.
-_ATRIBUICAO = re.compile(r"([A-Za-z_][A-Za-z0-9_.\-]*)[\"']?[ \t]*[:=]{1,2}[ \t]*[\"']?([^\s\"'`,;]+)")
+_ATRIBUICAO = re.compile(r"(?<![A-Za-z0-9_.\-])[0-9.\-]*([A-Za-z_][A-Za-z0-9_.\-]*)"
+                         r"[\"']?[ \t]*[:=]{1,2}[ \t]*[\"']?([^\s\"'`,;]+)")
 
 # A chave cujo nome termina no sufixo, com o valor de pelo menos o mínimo, é achada (sem distinguir maiúsculas).
 _REGRAS_ATRIBUICAO = (
@@ -51,11 +57,16 @@ _REGRAS_ATRIBUICAO = (
 _VALOR = r"([^\s\"'`,;\]]+)"
 _CABECALHO = re.compile(r"(?:\bauthorization\\?[\"']?[ \t]*[:=][ \t]*\\?[\"']?(?:bearer|basic)[ \t]+"
                         r"|\bx-api-key\\?[\"']?[ \t]*[:=][ \t]*\\?[\"']?)" + _VALOR, re.I)
+# A chave no parâmetro de um endereço, que a atribuição não vê: o https: consome o resto da linha.
+# O nome casa pelo fim, como na atribuição: exaApiKey, client_secret e auth_token acham, e token_type não.
+_EM_ENDERECO = re.compile(r"[?&][\w.\-]*(?:password|passwd|senha|pwd|token|secret|api[-_]?key|chave)="
+                          r"([^&#\s\"'`]+)", re.I)
 _OPCAO = r"(?<![\w\-])--(?:[A-Za-z0-9]+[-_])*(?:api[-_]?key|token|secret|password)\\?[\"']?"
-# o valor fica num lookahead: em ["--token", "--api-key", "..."] a segunda opção não some como valor da primeira
-_EM_OPCAO = re.compile(_OPCAO + r"(?:[ \t]*[=,][ \t]*|[ \t]+)\\?[\"']?(?=" + _VALOR + ")", re.I)
+# o valor não é consumido: em ["--token", "--api-key", "..."] a segunda opção não some como valor da primeira
+_EM_OPCAO = re.compile(_OPCAO + r"(?:[ \t]*[=,][ \t]*|[ \t]+)\\?[\"']?(?=[^\s\"'`,;\]])", re.I)
+_VALOR_AQUI = re.compile(_VALOR)
 # o par em duas linhas: a opção fecha uma, e o valor abre a seguinte
-_OPCAO_NO_FIM = re.compile(_OPCAO + r"\s*[,\\]?\s*$", re.I)
+_OPCAO_NO_FIM = re.compile(_OPCAO + r"\s*(?:[,\\]\s*)?$", re.I)
 _VALOR_NA_LINHA = re.compile(r"\s*(?:-[ \t]+)?\\?[\"']?" + _VALOR + r"(?=\\?[\"']?\s*(?:$|[,\]\\}#]|--))")
 
 # Referência aponta para a chave, e não é a chave. O ${VAR:-valor} sai antes, e o valor dele é julgado.
@@ -127,13 +138,15 @@ def achados_da_linha(texto, termos, prosa=False):
         achados = [(tipo, m.group(0)) for tipo, rx in _FORMATOS for m in rx.finditer(texto)]
         if "://" in texto:
             # a referência vira um marcador antes: o : de dentro dela partiria o usuário da senha no lugar errado
-            for m in _URL.finditer(_REFERENCIA.sub("\0", _expandir(texto))):
+            marcado = _REFERENCIA.sub("\0", _expandir(texto))
+            for m in _URL.finditer(marcado):
                 depois = m.group(1)  # o que vem depois do : é a senha; só referência passa
-                if "\0" not in depois or any(c.isalnum() for c in depois):
-                    achados.append(("URL com usuário e senha", m.group(0)))
+                letra = _LETRA_DO_ESQUEMA.search(marcado, m.start(), marcado.index("://", m.start()))
+                if letra and ("\0" not in depois or any(c.isalnum() for c in depois)):
+                    achados.append(("URL com usuário e senha", marcado[letra.start():m.end()]))
         for m in _ATRIBUICAO.finditer(texto):
             chave, valor = m.group(1).lower(), m.group(2)
-            if valor[0] in "-=+?" and texto.endswith("${", 0, m.start()):
+            if valor[0] in "-=+?" and texto.endswith("${", 0, m.start(1)):
                 # a chave é o nome dentro do próprio ${VAR:-valor}; depois do :? vem a mensagem de erro
                 valor = "" if valor[0] == "?" else re.sub(r"\}[^}]*$", "", valor[1:])
             valor = _literal(valor)
@@ -145,9 +158,17 @@ def achados_da_linha(texto, termos, prosa=False):
         for tipo, rx in _FORMATOS_COM_TAMANHO:
             for m in rx.finditer(texto):
                 _somar(achados, tipo, m.group(0))
-        for rx, tipo in ((_CABECALHO, "chave em cabeçalho"), (_EM_OPCAO, "chave em opção")):
+        for rx, tipo in ((_CABECALHO, "chave em cabeçalho"), (_EM_ENDERECO, "chave em endereço")):
             for m in rx.finditer(texto):
                 _somar(achados, tipo, _de_cabecalho_ou_opcao(m.group(1)))
+        julgado = 0  # onde acaba o último valor julgado: o que começa antes daí é o fim dele, e não se relê
+        for m in _EM_OPCAO.finditer(texto):
+            if m.end() < julgado or texto.startswith("--", m.end()):  # começado por --, é outra opção
+                continue
+            valor = _VALOR_AQUI.match(texto, m.end())
+            if _literal(valor.group(0)) is not None:
+                julgado = valor.end()
+            _somar(achados, "chave em opção", _de_cabecalho_ou_opcao(valor.group(0)))
     achados += [("termo da lista", t) for t in termos if t.lower() in baixo]
     return achados
 
@@ -164,6 +185,11 @@ def _no_lugar(nome):
 
 def julgar(caminho, texto, novas=None, termos=()):
     """Os achados das linhas cobradas. As outras são só o contexto: a opção numa linha e o valor na seguinte."""
+    return [achado for achado, _ in _com_valor(caminho, texto, novas, termos)]
+
+
+def _com_valor(caminho, texto, novas, termos):
+    """[(Achado, o valor inteiro)]: o valor não sai deste arquivo."""
     nome = caminho.rstrip('"').lower()  # o git cita o nome que tem acento, e a aspa fica no fim
     prosa, no_lugar = nome.endswith(".md"), _no_lugar(nome)
     linhas, achados = texto.split("\n"), []
@@ -175,7 +201,7 @@ def julgar(caminho, texto, novas=None, termos=()):
             m = _VALOR_NA_LINHA.match(linha)
             if m:
                 _somar(da_linha, "chave em opção", _de_cabecalho_ou_opcao(m.group(1)))
-        achados += [Achado(n, tipo, mascara(valor), no_lugar) for tipo, valor in da_linha]
+        achados += [(Achado(n, tipo, mascara(valor), no_lugar), valor) for tipo, valor in da_linha]
     return achados
 
 
@@ -207,35 +233,85 @@ def _conteudos(shas):
     return conteudos
 
 
+def _outros_pais():
+    """Os outros lados do merge em curso, que podem ser vários; sem merge, nenhum."""
+    caminho = os.fsdecode(_git(["rev-parse", "--git-path", "MERGE_HEAD"]).rstrip(b"\n"))
+    if not os.path.isfile(caminho):
+        return []
+    with open(caminho, encoding="ascii") as f:
+        return f.read().split()
+
+
+def _mudados(pai):
+    """{caminho: (conteúdo, base ou None)} dos arquivos do ambiente em que o índice difere de um pai ([] é o HEAD, e
+    antes do primeiro commit, o nada). A base do renomeado é o conteúdo do nome antigo, se ele também era do ambiente:
+    o que vem de fora é novo inteiro."""
+    partes = iter(_git(["-c", "diff.relative=false", "diff", "--cached", "--raw", "-z", "-M", "--no-abbrev"]
+                       + pai).split(b"\0"))
+    mudados = {}
+    for meta in partes:
+        if not meta:
+            continue
+        modo_velho, modo, velho, novo, estado = meta.decode("ascii").lstrip(":").split()
+        antigo = nome = next(partes).decode("utf-8", "replace")
+        if estado[0] in "RC":
+            nome = next(partes).decode("utf-8", "replace")
+        if modo.startswith("100") and do_ambiente(nome):
+            mudados[nome] = (novo, velho if modo_velho.startswith("100") and do_ambiente(antigo) else None)
+    return mudados
+
+
 def do_indice():
-    """[(caminho, Achado)] das linhas que o índice tem e o HEAD não, nos arquivos do ambiente. Link, submódulo e
-    binário não são lidos. O ambiente do processo fica: no commit -a, é o gancho que diz qual é o índice."""
-    partes = _git(["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev"]).split(b"\0")
-    mudados = []
-    for meta, nome in zip(partes[::2], partes[1::2]):
-        modo_velho, modo, velho, novo = meta.decode("ascii").lstrip(":").split()[:4]
-        caminho = nome.decode("utf-8", "replace")
-        if modo.startswith("100") and do_ambiente(caminho):
-            mudados.append((caminho, velho if modo_velho.startswith("100") else None, novo))
-    conteudos = _conteudos([sha for _, velho, novo in mudados for sha in (velho, novo) if sha])
+    """[(caminho, Achado, valor)] das linhas que o índice tem e o HEAD não, nos arquivos do ambiente. Num merge, só o
+    que difere de todos os lados: o que veio do outro não é de quem commita. Link, submódulo e binário não são lidos.
+    O ambiente do processo fica: no commit -a, é o gancho que diz qual é o índice."""
+    por_pai = [_mudados([])] + [_mudados([pai]) for pai in _outros_pais()]
+    nomes = sorted(set(por_pai[0]).intersection(*por_pai[1:]))
+    conteudos = _conteudos(sorted({sha for mudados in por_pai for nome in nomes for sha in mudados[nome] if sha}))
     achados = []
-    for caminho, velho, novo in mudados:
-        texto = conteudos[novo]
+    for nome in nomes:
+        texto = conteudos[por_pai[0][nome][0]]
         if "\0" in texto:
             continue
-        antigas = set(conteudos[velho].split("\n")) if velho else set()
+        antigas = set()
+        for base in (mudados[nome][1] for mudados in por_pai):
+            if base:
+                antigas.update(conteudos[base].split("\n"))
         novas = {n for n, linha in enumerate(texto.split("\n"), 1) if linha not in antigas}
-        achados += [(caminho, achado) for achado in julgar(caminho, texto, novas)]
+        achados += [(nome, achado, valor) for achado, valor in _com_valor(nome, texto, novas, ())]
     return achados
 
 
+def _repete(motivo, tipo, valor):
+    """O motivo traz o valor achado, ainda que ele não tenha formato conhecido; no endereço, basta a senha."""
+    if tipo == "URL com usuário e senha":
+        valor = valor.split("://", 1)[1][:-1].split(":", 1)[1].replace("\0", "")
+    valor = valor.strip(".,:;!?()[]{}<>*_~|\\\"'`-…") or valor
+    return len(valor) >= 4 and valor.casefold() in motivo.casefold()
+
+
+def recusa_do_motivo(motivo, achados):
+    """Por que o SEGREDO_OK não solta os achados, ou None quando solta. O motivo nunca é repetido na resposta."""
+    if sum(c.isalpha() for c in motivo) < 10:
+        return "SEGREDO_OK recusado: o motivo precisa de 10 letras ou mais, que digam por que não é chave."
+    # como texto .md: a palavra depois de "senha:" é prosa, e o valor achado é conferido à parte
+    if julgar("motivo.md", motivo) or any(_repete(motivo, a.tipo, valor) for _, a, valor in achados):
+        return "SEGREDO_OK recusado: o motivo traz a chave, e nada foi gravado. Diga por que, sem repetir o valor."
+    return None
+
+
 def main(argv):
-    if argv[1:] != ["--commit"]:
-        print("uso: segredos.py --commit")
+    if argv[1:] not in (["--commit"], ["--motivo"]):
+        print("uso: segredos.py --commit | --motivo")
         return 2
     try:
         achados = do_indice()
-        for caminho, a in achados:
+        if argv[1] == "--motivo":
+            recusa = recusa_do_motivo(os.environ.get("SEGREDO_OK", ""), achados)
+            if recusa:
+                print(recusa)
+            return 1 if recusa else 0
+        for caminho, a, _ in achados:
             print("%s:%d %s %s (no lugar: %s)" % (legivel(caminho), a.linha, a.tipo, a.mascarado, a.no_lugar))
     except Exception as erro:  # o 1 é só de achado: qualquer falha sai 2, e quem chama avisa e segue
         print("não deu para procurar segredo neste commit (%s)" % erro, file=sys.stderr)
