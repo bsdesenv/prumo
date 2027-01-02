@@ -237,4 +237,8 @@ Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia come
 
 - T-3600, em 01/01/2027, bbfe37d: portão verde (205), 13 das 13 formas achadas. `ci: sem run` (nada foi enviado).
 - Sessão, depois da etapa 1: a chave no parâmetro de um endereço (`?token=`) não era achada. Entra na T-3601, com as mesmas regras de referência, prosa e tamanho, porque é assim que vários servidores MCP remotos a recebem no `.mcp.json`. A conferência que leva 20 s numa linha sem quebra de 20 mil caracteres também entra na T-3601.
+- T-3601, em 01/01/2027, 128d82c: portão verde (205), num clone limpo com a mesma árvore. `ci: sem run` (nada foi enviado). Uma volta ao executor: no endereço, só `token`, `access_token`, `secret` e `api_key` eram achados; o nome passa a casar pelo fim, como na atribuição.
+- Para a T-3602: o teste do merge já traz o `settings.local.json` do colega, e ele continua passando.
+- Para a T-3603, limite a escrever: o conflito de um cherry-pick, de um rebase ou de um `merge --squash` cobra também as linhas que chegam do outro lado.
+- Fica como está: milhares de `${a-${a-…}}` um dentro do outro ainda demoram (20 mil caracteres, 0,65 s; 100 mil, 17 s). Ninguém escreve assim.
 - Fica como está, já existia: no envio, o arquivo com acento aparece com o nome citado pelo git; corrigir mudaria a impressão do que já foi aceito.
