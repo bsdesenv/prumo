@@ -227,6 +227,10 @@ Direção, em 01/01/2027, na frente da fila: 1 juiz · juiz-medio · 0 BLOQUEIA,
 
 Pendente, do dono: o juiz devolveu `MONTAGEM:` (a conferência da D7 ficou presa a um commit anterior a outros planos). O catálogo não tem essa classe; o dono decide se vira uma.
 
+Trava, em 02/01/2027, sobre o diff da T-3601 e da T-3602: 1 juiz · juiz-forte · 0 BLOQUEIA, 2 CORRIGE, 3 NOTA. Aceitos os 2 CORRIGE (a chave dentro de outro valor, como em `"command": "API_KEY=... ./gancho.sh"`, passa; o `git rm --cached` da tela sai com erro quando o disco andou) e duas NOTA que custam pouco (o cabeçalho `api-key` e o caso do link que vira `settings.local.json`). A terceira NOTA vai à T-3603 como limite. Sem BLOQUEIA, não há rodada de fechamento.
+
+Pendente, do dono: o `opencode.jsonc` não é lido, porque a D3 segue os grupos e eles só trazem o `opencode.json`. Incluí-lo muda a D3.
+
 ## Aprovação
 
 Em 28/12/2026 o dono pediu o plano. No mesmo dia, com ele pronto, a pergunta foi se eu podia construir o painel só neste computador e, em seguida, fechar o furo das chaves no gancho de commit do kit, sem enviar nem publicar nada. A resposta: "Faça como recomendado". A execução começa quando o [281226-2](281226-2-o-painel-no-computador.md) fechar. Enviar ao GitHub, juntar na `desenv`, criar tag e publicar continuam a pedir o sim dele.
@@ -244,3 +248,4 @@ Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia come
 - Para a T-3603, limite a escrever: o conflito de um cherry-pick, de um rebase ou de um `merge --squash` cobra também as linhas que chegam do outro lado.
 - Fica como está: milhares de `${a-${a-…}}` um dentro do outro ainda demoram (20 mil caracteres, 0,65 s; 100 mil, 17 s). Ninguém escreve assim.
 - Fica como está, já existia: no envio, o arquivo com acento aparece com o nome citado pelo git; corrigir mudaria a impressão do que já foi aceito.
+- Para a T-3603, do juiz de trava: os limites citam também o `.claude/settings.json` fora da raiz e o `opencode.jsonc`, que não são lidos.
