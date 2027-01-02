@@ -232,3 +232,9 @@ Pendente, do dono: o juiz devolveu `MONTAGEM:` (a conferência da D7 ficou presa
 Em 28/12/2026 o dono pediu o plano. No mesmo dia, com ele pronto, a pergunta foi se eu podia construir o painel só neste computador e, em seguida, fechar o furo das chaves no gancho de commit do kit, sem enviar nem publicar nada. A resposta: "Faça como recomendado". A execução começa quando o [281226-2](281226-2-o-painel-no-computador.md) fechar. Enviar ao GitHub, juntar na `desenv`, criar tag e publicar continuam a pedir o sim dele.
 
 Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia começar este plano: o juiz, a correção do que ele provasse, o status aprovado e as 4 tarefas com commits locais na `desenv`, sem enviar ao GitHub, criar tag nem publicar. A resposta: "sim".
+
+## Execução
+
+- T-3600, em 01/01/2027, bbfe37d: portão verde (205), 13 das 13 formas achadas. `ci: sem run` (nada foi enviado).
+- Sessão, depois da etapa 1: a chave no parâmetro de um endereço (`?token=`) não era achada. Entra na T-3601, com as mesmas regras de referência, prosa e tamanho, porque é assim que vários servidores MCP remotos a recebem no `.mcp.json`. A conferência que leva 20 s numa linha sem quebra de 20 mil caracteres também entra na T-3601.
+- Fica como está, já existia: no envio, o arquivo com acento aparece com o nome citado pelo git; corrigir mudaria a impressão do que já foi aceito.
