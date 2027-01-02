@@ -188,7 +188,7 @@ motivo_serial: a lista única precisa existir antes de a trava de commit e o env
 - executor: pleno
 - decidir: trava: a recusa precisa parar a chave sem deixar a pessoa presa num falso achado
 
-### T-3602 — O que é de cada pessoa para pelo nome [pendente]
+### T-3602 — O que é de cada pessoa para pelo nome [concluida]
 - refs: AC-3603, AC-3606
 - depende: T-3601
 - escreve: pecas/hooks/pre-commit, pecas/hooks/versionamento.test.sh, instalador/pendencias.py, tests/instalar-pendencias.test.py

@@ -611,6 +611,129 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
   parou "$c" "CLAUDE.md:3 " --no-edit && [ "$(grep -c 'no lugar:' "$tmp/err")" -eq 1 ]
   conferir "a chave escrita ao resolver o conflito para" 0 $?
 
+  # --- o que e de cada pessoa nunca entra, nem o que ja estava no git (AC-3603, AC-3606) ---
+  # $1 = o caso, $2 = o caminho que a tela pede para tirar do git, $3 em diante = os argumentos do commit. Certo quando
+  # o commit e recusado, a tela traz o git rm --cached desse caminho, e o HEAD nao anda.
+  tira_pessoal() {
+    caso=$1
+    caminho=$2
+    shift 2
+    antes=$(git -C "$r" rev-parse -q --verify HEAD)
+    grava "$@"
+    rc=$?
+    [ "$rc" -eq 1 ] && grep -qF -e "git rm --cached $caminho" "$tmp/err" && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
+    conferir "settings.local.json e login do assistente param no commit: $caso" 0 $?
+  }
+  novo_repo pessoal
+  poe CLAUDE.md regra
+  poe .claude/settings.local.json '{}'
+  sem_gancho base
+  poe .claude/settings.local.json '{"x": 1}'
+  tira_pessoal "o que ja estava no git e mudou" .claude/settings.local.json -m x
+  limpa
+  poe pacotes/loja/.claude/settings.local.json '{}'
+  tira_pessoal "em pacotes/loja/.claude/" pacotes/loja/.claude/settings.local.json -m x
+  limpa
+  poe .claude/.credentials.json '{}'
+  tira_pessoal "o .credentials.json em .claude/" .claude/.credentials.json -m x
+  limpa
+  poe .opencode/auth.json '{}'
+  tira_pessoal "o auth.json em .opencode/" .opencode/auth.json -m x
+  grep -q 'troque a senha ou a chave' "$tmp/err"
+  conferir "o login que pode ter subido diz para trocar a senha ou a chave no serviço" 0 $?
+  limpa
+  # o caminho com espaço e acento: o comando da tela, executado de verdade, tira o arquivo do indice e o deixa no disco
+  poe "pacotes/área com espaço/.claude/settings.local.json" '{}'
+  antes=$(git -C "$r" rev-parse -q --verify HEAD)
+  grava -m x
+  rc=$?
+  linha=$(grep -F -e 'git rm --cached ' "$tmp/err")
+  [ "$rc" -eq 1 ] && [ -n "$linha" ] && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
+  conferir "settings.local.json e login do assistente param no commit: em pasta com espaço e acento" 0 $?
+  (cd "$r" && eval "$linha") >/dev/null 2>&1
+  printf 'seguinte\n' >"$r/seguinte.txt"
+  git -C "$r" add seguinte.txt
+  grava -m seguinte && [ -f "$r/pacotes/área com espaço/.claude/settings.local.json" ] &&
+    [ -z "$(git -C "$r" ls-files -- 'pacotes/área com espaço/.claude/settings.local.json')" ]
+  conferir "tirar o settings.local.json do git passa: o comando da tela, com espaço e acento, e o commit seguinte" 0 $?
+  limpa
+  printf '%s\n' '{"x": 2}' >"$r/.claude/settings.local.json"
+  tira_pessoal "com commit -a" .claude/settings.local.json -a -m x
+  limpa
+  # o que o kit.json manda versionar_apesar continua barrado: so o que a lista fixa nao cobre passa por la
+  printf '%s\n' '{"git": {"liberar": [".claude/"], "versionar_apesar": [".claude/settings.local.json"]}}' >"$r/spec/_fontes/kit.json"
+  printf '%s\n' '{"x": 3}' >"$r/.claude/settings.local.json"
+  git -C "$r" add -A
+  tira_pessoal "o versionar_apesar do kit.json nao solta" .claude/settings.local.json -m x
+  limpa
+  printf '%s\n' '{"git": {"liberar": [".claude/"]}}' >"$r/spec/_fontes/kit.json"
+
+  novo_repo renomeia
+  poe CLAUDE.md regra
+  poe .claude/outro.json '{}'
+  sem_gancho base
+  git -C "$r" mv .claude/outro.json .claude/settings.local.json
+  tira_pessoal "renomeado para esse nome" .claude/settings.local.json -m x
+
+  # o projeto que nao versiona a .claude/ e ja tem o arquivo no git: a tela ainda traz o git rm --cached
+  novo_repo semversao
+  rm -f "$r/spec/_fontes/kit.json"
+  poe CLAUDE.md regra
+  poe .claude/settings.local.json '{}'
+  sem_gancho base
+  poe .claude/settings.local.json '{"x": 1}'
+  tira_pessoal "num projeto que nao versiona a .claude/" .claude/settings.local.json -m x
+
+  # o que passa: tirar do git, o que fica fora de .claude/ e .opencode/, e o settings.json
+  novo_repo passa
+  poe CLAUDE.md regra
+  poe .claude/settings.local.json '{}'
+  sem_gancho base
+  poe src/auth.json '{}'
+  poe meu.claude/auth.json '{}'
+  poe src/settings.local.json '{}'
+  poe .claude/settings.json '{}'
+  grava -m fora
+  conferir "auth.json e settings.local.json fora de .claude/ e .opencode/ passam, e o .claude/settings.json tambem" 0 $?
+  git -C "$r" rm -q --cached .claude/settings.local.json
+  grava -m tira && [ -f "$r/.claude/settings.local.json" ] && [ -z "$(git -C "$r" ls-files -- .claude/settings.local.json)" ]
+  conferir "tirar o settings.local.json do git passa: o commit so tira, e o arquivo segue no disco" 0 $?
+
+  # junto de outra mudança, o commit que só tira o arquivo segue: a retirada (D) não entra no filtro
+  novo_repo junto
+  poe CLAUDE.md regra
+  poe .claude/settings.local.json '{}'
+  poe app.py um
+  sem_gancho base
+  git -C "$r" rm -q --cached .claude/settings.local.json
+  printf '%s\n' dois >"$r/app.py"
+  git -C "$r" add app.py
+  grava -m junto
+  conferir "tirar o settings.local.json do git passa: junto de outra mudança, o commit segue" 0 $?
+
+  # o merge: o que veio do colega passa; a versao que a pessoa escreve ao resolver para, e o git rm --cached da tela passa
+  novo_repo mergepessoal
+  poe app.py um
+  poe .claude/settings.local.json '{}'
+  sem_gancho base
+  base=$(git -C "$r" symbolic-ref --short HEAD)
+  git -C "$r" checkout -q -b outro
+  poe app.py dois
+  poe .claude/settings.local.json '{"de": "colega"}'
+  sem_gancho outro
+  git -C "$r" checkout -q "$base"
+  poe .claude/settings.local.json '{"minha": 1}'
+  sem_gancho minha
+  git -C "$r" merge -q outro >/dev/null 2>&1
+  poe .claude/settings.local.json '{"minha": 2}'
+  tira_pessoal "no merge, a versao que a pessoa escreve ao resolver" .claude/settings.local.json --no-edit
+  export GIT_LITERAL_PATHSPECS=1
+  tira_pessoal "no merge, com git --literal-pathspecs" .claude/settings.local.json --no-edit
+  unset GIT_LITERAL_PATHSPECS
+  git -C "$r" rm -q --cached .claude/settings.local.json
+  grava --no-edit && [ "$(git -C "$r" rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ]
+  conferir "tirar o settings.local.json do git passa: o merge resolvido com o git rm --cached da tela" 0 $?
+
   # --- a peca que nao roda nao prende o commit, e o aviso nao traz a chave ---
   novo_repo falha
   mkdir "$tmp/chave/falso"

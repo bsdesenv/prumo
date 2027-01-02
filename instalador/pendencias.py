@@ -126,14 +126,16 @@ def da_maquina_no_git(proj):
     if _git(proj, "rev-parse", "--is-inside-work-tree")[0] != 0:
         return []
     if _git(proj, "ls-files", "--", SETTINGS_LOCAL)[1]:
-        texto = ("O `.claude/settings.local.json` está no git, e é de cada pessoa: rode `git rm --cached "
-                 ".claude/settings.local.json` e faça o commit. O seu continua no disco. Avise a equipe: o próximo "
-                 "`git pull` tira o arquivo dos outros, e quem mexeu no dele guarda uma cópia antes.")
+        texto = ("O `.claude/settings.local.json` está no git, e é de cada pessoa: a trava de commit, ligada, recusa "
+                 "o commit que o leva. Rode `git rm --cached .claude/settings.local.json` e faça o commit. O seu "
+                 "continua no disco. Avise a equipe: o próximo `git pull` tira o arquivo dos outros, e quem mexeu no "
+                 "dele guarda uma cópia antes.")
     elif os.path.exists(os.path.join(proj, SETTINGS_LOCAL)) \
             and os.path.exists(os.path.join(proj, CLAUDE_GITIGNORE)) \
             and _git(proj, "check-ignore", "-q", "--", SETTINGS_LOCAL)[0] == 1:
-        texto = ("O `.claude/settings.local.json` é de cada pessoa e iria no próximo `git add -A`: ponha a linha "
-                 "`settings.local.json` no `.claude/.gitignore`.")
+        texto = ("O `.claude/settings.local.json` é de cada pessoa e iria no próximo `git add -A`, e a trava de "
+                 "commit, ligada, recusa o commit que o leva: ponha a linha `settings.local.json` no "
+                 "`.claude/.gitignore`.")
     else:
         return []
     return [{"categoria": "git", "onde": SETTINGS_LOCAL, "rotulo": "git", "texto": texto}]

@@ -725,6 +725,36 @@ instalar_oc(SO_MAQUINA, "--etapa", "maquina")
 conferir("oc só a etapa maquina: os arquivos também não ficam com a lacuna",
          len(lidos(SO_MAQUINA)) >= 7 and not any("<MODELO_" in t for t in lidos(SO_MAQUINA).values()))
 
+# As duas pendências do git dizem que a trava de commit para o commit que inclui o arquivo (AC-3603). A sonda tem o git
+# isolado: a config global é um arquivo vazio, e a identidade fica só no repositório temporário.
+escrever(os.path.join(TMP, "gitconfig"))
+
+
+def repo_git(nome):
+    pasta = os.path.join(TMP, nome)
+    shutil.rmtree(pasta, ignore_errors=True)
+    os.makedirs(pasta)
+    git("-C", pasta, "init", "-q")
+    git("-C", pasta, "config", "user.email", "prova@exemplo.invalid")
+    git("-C", pasta, "config", "user.name", "prova")
+    return pasta
+
+
+TRAVA = "a trava de commit, ligada, recusa o commit que o leva"
+pasta = repo_git("no-git")
+escrever(os.path.join(pasta, ".claude/settings.local.json"), "{}\n")
+git("-C", pasta, "add", "-f", ".claude/settings.local.json")
+textos_git = [p["texto"] for p in pendencias.da_maquina_no_git(pasta)]
+conferir("settings.local.json no git: a pendência diz que a trava de commit para",
+         len(textos_git) == 1 and TRAVA in textos_git[0] and "git rm --cached .claude/settings.local.json" in textos_git[0])
+
+pasta = repo_git("fora-do-gitignore")
+escrever(os.path.join(pasta, ".claude/settings.local.json"), "{}\n")
+escrever(os.path.join(pasta, ".claude/.gitignore"), "# o meu\nhooks/meu.log\n")
+textos_disco = [p["texto"] for p in pendencias.da_maquina_no_git(pasta)]
+conferir("settings.local.json fora do .claude/.gitignore: a pendência diz que a trava de commit para",
+         len(textos_disco) == 1 and TRAVA in textos_disco[0] and "`settings.local.json` no `.claude/.gitignore`" in textos_disco[0])
+
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{total[0] - len(falhas)}/{total[0]} provas ok" + (f"; falharam: {', '.join(falhas)}" if falhas else ""))
 sys.exit(1 if falhas else 0)
