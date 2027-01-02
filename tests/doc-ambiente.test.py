@@ -12,6 +12,8 @@
   `prumo ambiente` com os códigos de saída, o aviso de saída de dado, a lista de termos e onde ela mora, de quem
   são os arquivos termos, aceitos e escapes, o que o remover faz com o sobreposto e os limites (o worktree novo, o worktree ligado,
   o git clean -x, o git stash -a e o git cru com os ganchos desligados); o README diz o atalho 4 em linguagem simples.
+- 281226-3 (AC-3607): README e DOCUMENTACAO dizem onde a chave para, o que fazer com o falso achado e com a chave
+  que já subiu, e cada limite da procura; o COMO-REPLICAR manda a chave para uma variável.
 
 Os textos têm quebra de linha no meio da frase: a comparação junta os espaços antes. Uso:
 python3 tests/doc-ambiente.test.py [RAIZ]; sem RAIZ, testa o kit em que o teste está.
@@ -329,6 +331,79 @@ conferir_frases("DOCUMENTACAO", doc, [
 conferir_frases("SKILL", ler(SKILL), [
     ("apagar é salvar --apagar, e não rm", "Apagar é `npx @bsdesenv/prumo ambiente salvar --apagar <arquivo>`, e não `rm`"),
     ("o da-pasta só com a pessoa", "só entra com `npx @bsdesenv/prumo ambiente salvar --da-pasta <arquivo>`, e quem decide é a pessoa"),
+])
+
+# 281226-3 AC-3607: quem lê sabe onde a chave para, o que fazer com um falso achado e com a chave que já subiu.
+def trecho_entre(texto, inicio, fim):
+    """O trecho do início até o fim, com o fim; vazio se um dos dois não existe (a falha aparece nas frases)."""
+    i = texto.find(inicio)
+    j = texto.find(fim, i) if i >= 0 else -1
+    return texto[i:j + len(fim)] if j >= 0 else ""
+
+
+def secao(rel, titulo):
+    """A seção do título até o próximo título, com os espaços juntos; vazio se o título não existe."""
+    caminho = os.path.join(RAIZ, rel)
+    if not os.path.isfile(caminho):
+        return ""
+    with open(caminho, encoding="utf-8") as f:
+        linhas = f.read().split("\n")
+    for i, linha in enumerate(linhas):
+        if linha.strip() == titulo:
+            corpo = []
+            for l in linhas[i + 1:]:
+                if l.startswith("#"):
+                    break
+                corpo.append(l)
+            return " ".join(" ".join(corpo).split())
+    return ""
+
+
+CHAVE_README = trecho_entre(readme, "<summary>E se eu escrever uma senha ou uma chave", "</details>")
+CHAVE_DOC = secao(DOC, "#### Onde a chave para, e onde não")
+conferir_frases("README, a pergunta da chave", CHAVE_README, [
+    ("o commit para com o ambiente junto", "Com o ambiente de IA junto do projeto, ele para no commit"),
+    ("o envio para com o ambiente à parte", "Com o ambiente num repositório à parte, ele para no envio"),
+    ("a tela diz o que pôr no lugar", "o nome de uma variável, em vez da chave"),
+    ("os arquivos só da pessoa param pelo nome", "param no commit pelo nome do arquivo"),
+    ("o falso achado tem o SEGREDO_OK", 'rode de novo com `SEGREDO_OK="<motivo>"` na frente do `git commit`'),
+    ("a chave que já subiu se troca no serviço", "Troque-a no serviço que a criou"),
+    ("o limite do commit sem a trava", "O commit sem a trava: o computador em que ninguém a ligou"),
+    ("o limite dos arquivos fora da raiz", "fora da raiz, e o `opencode.jsonc`"),
+    ("o limite do --no-verify", "com `--no-verify`"),
+    ("o limite do cherry-pick, revert, rebase e merge", "O cherry-pick, o revert, o rebase e o merge sem conflito: neles o git não chama a trava"),
+    ("o limite do UTF-16", "O arquivo binário ou em UTF-16, no commit"),
+    ("o limite da chave dentro de outro valor", "a escondida mais fundo dentro de outro valor"),
+    ("o limite do código do projeto", "O código do projeto: ele só olha os arquivos do ambiente de IA"),
+    ("o limite da chave sem formato conhecido", "A chave sem formato conhecido nem nome que a denuncie"),
+    ("o link para a âncora da seção", "](docs/DOCUMENTACAO.md#onde-a-chave-para-e-onde-não)"),
+])
+conferir_frases("DOCUMENTACAO, a subseção da chave", CHAVE_DOC, [
+    ("onde a chave para no commit, junto do projeto", "junto do projeto, no `git commit`, pelo `pre-commit`"),
+    ("onde a chave para no envio, à parte", "num repositório à parte, no `prumo ambiente enviar`"),
+    ("onde a chave para só nesta máquina", "só nesta máquina, nada sai"),
+    ("o falso achado com o SEGREDO_OK", 'SEGREDO_OK="<motivo>" git commit ...'),
+    ("o falso achado fica em prumo/escapes", "fica em `prumo/escapes`"),
+    ("o falso achado é decisão da pessoa", "o assistente não o usa por conta própria"),
+    ("a chave que já subiu se troca no serviço", "trocar no serviço que a criou"),
+    ("a chave que já subiu não se tira do arquivo", "Tirar do arquivo não a tira da história"),
+    ("os três nomes de cada pessoa", "`settings.local.json`, `.credentials.json` e `auth.json`"),
+    ("os três nomes sem escape", "Sem escape: nem o `SEGREDO_OK`"),
+    ("os três nomes saem com git rm --cached -f", "`git rm --cached -f <arquivo>`"),
+    ("a documentação nomeia cada limite da procura de chave: o fora da raiz", "`.claude/settings.json` fora da raiz, nem o `opencode.jsonc`"),
+    ("a documentação nomeia cada limite da procura de chave: o --no-verify", "e o `--no-verify`"),
+    ("a documentação nomeia cada limite da procura de chave: o python3", "Sem `python3`, a trava avisa que não procurou a chave"),
+    ("a documentação nomeia cada limite da procura de chave: o cherry-pick, revert, rebase e merge", "no cherry-pick, no revert, no rebase e no merge sem conflito"),
+    ("a documentação nomeia cada limite da procura de chave: o conflito que cobra o outro lado", "cobra também as linhas que chegam do outro lado"),
+    ("a documentação nomeia cada limite da procura de chave: o UTF-16", "Arquivo binário ou em UTF-16 não é lido no commit"),
+    ("a documentação nomeia cada limite da procura de chave: a chave dentro de outro valor", "dois níveis para dentro de outro valor"),
+    ("a documentação nomeia cada limite da procura de chave: o serviço sem formato conhecido", "A chave de um serviço sem formato conhecido só é achada pelo nome ao lado dela"),
+])
+conferir_frases("COMO-REPLICAR, a variável", ler("COMO-REPLICAR.md"), [
+    ("a chave vai numa variável", "A chave vai numa variável, e o arquivo aponta para ela."),
+    ("o .mcp.json aponta com a variável", "`${NOME}` no `.mcp.json`"),
+    ("o opencode.json aponta com a variável", "`{env:NOME}` no `opencode.json`"),
+    ("a trava recusa a chave escrita", "A trava de commit e o envio do ambiente recusam a chave escrita."),
 ])
 
 print(f"doc-ambiente: {TOTAL - len(FALHAS)} passaram, {len(FALHAS)} falharam")

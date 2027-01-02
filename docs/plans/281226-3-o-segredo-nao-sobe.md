@@ -199,7 +199,7 @@ motivo_serial: a lista única precisa existir antes de a trava de commit e o env
 - verifica: sh testar.sh pecas/hooks/versionamento.test.sh tests/instalar-pendencias.test.py tests/atualizar-ajustes.test.py
 - executor: mecanico
 
-### T-3603 — A documentação diz onde a chave para e onde não [pendente]
+### T-3603 — A documentação diz onde a chave para e onde não [concluida]
 - refs: AC-3605, AC-3607
 - depende: T-3602
 - escreve: README.md, docs/DOCUMENTACAO.md, CHANGELOG.md, COMO-REPLICAR.md, tests/doc-ambiente.test.py

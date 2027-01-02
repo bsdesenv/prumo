@@ -249,6 +249,25 @@ Se você guardar o ambiente de IA (planos, regras e instruções do agente) num 
 </details>
 
 <details>
+<summary>E se eu escrever uma senha ou uma chave num arquivo do assistente?</summary>
+<br>
+O prumo procura por ela e para antes de ela sair. Com o ambiente de IA junto do projeto, ele para no commit, se a trava de commit estiver ligada. Com o ambiente num repositório à parte, ele para no envio. A tela diz o arquivo, a linha e o que pôr no lugar: o nome de uma variável, em vez da chave. A configuração que é só sua (`settings.local.json`) e o login do assistente param no commit pelo nome do arquivo.
+
+- **Não era uma chave?** No commit, rode de novo com `SEGREDO_OK="<motivo>"` na frente do `git commit`. Quem decide é você, e não o assistente. Esses arquivos que são só seus não têm essa saída.
+- **A chave já subiu?** Troque-a no serviço que a criou. Tirar do arquivo não a tira da história do git.
+
+**Onde ele não olha:**
+
+- O código do projeto: ele só olha os arquivos do ambiente de IA. Um `CLAUDE.md`, `AGENTS.md`, `.mcp.json` ou `.claude/settings.json` fora da raiz, e o `opencode.jsonc`, também ficam de fora.
+- O commit sem a trava: o computador em que ninguém a ligou, e o commit com `--no-verify`.
+- O cherry-pick, o revert, o rebase e o merge sem conflito: neles o git não chama a trava.
+- O arquivo binário ou em UTF-16, no commit.
+- A chave sem formato conhecido nem nome que a denuncie, e a escondida mais fundo dentro de outro valor, em certas formas raras.
+
+Os detalhes e a lista completa estão na [documentação técnica](docs/DOCUMENTACAO.md#onde-a-chave-para-e-onde-não).
+</details>
+
+<details>
 <summary>A equipe usa junto?</summary>
 <br>
 Sim. Com tudo junto com o projeto, o colega recebe o ambiente junto com o código. Ele também pode ficar num repositório só dele, como neste exemplo.

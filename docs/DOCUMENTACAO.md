@@ -459,6 +459,7 @@ Com `git.destinos`, ele manda: gravar `destinos` apaga o `ignorar` e o `versiona
 - `PRUMO_TAREFA=T-NNN git commit ...` liga o commit à tarefa no mapa local. Sem ela, o `post-commit` não grava nada, e só avisa quando um plano em execução tem tarefa aberta, ou tarefa `[concluida]` que não está no mapa deste computador nem no que vem com o ambiente à parte (`docs/plans/mapa-tarefas.tsv`). A variável escrita errada (`T-12a`) avisa sempre.
 - `SPEC_OK="<motivo>"` dispensa a spec no `commit-msg`, com um motivo de verdade.
 - `MENSAGEM_OK="<motivo>"` deixa a marca passar na mensagem neutra, com motivo de 10 caracteres ou mais.
+- `SEGREDO_OK="<motivo>"` solta, no `pre-commit`, os achados de chave daquele commit, com motivo de 10 letras ou mais que não repita a chave. A tela lista cada achado mascarado. Vale só no commit: no envio do ambiente à parte, o escape é o `enviar --aceitar`.
 
 Cada escape grava a data, a chave e o motivo em `prumo/escapes`, dentro do `git-common-dir` do repositório.
 
@@ -575,7 +576,7 @@ npx @bsdesenv/prumo ambiente salvar &&
 
 Depois, traga de `$HOME/ambiente-guardado` o que ainda falta no projeto, menos o que o time tirou de propósito, e rode `prumo ambiente salvar` e `prumo ambiente enviar`. O seu histórico antigo fica em `repositorio.git`, dentro dessa pasta. Se a pasta já existir, nada acontece: dê outro nome a ela nos comandos. Se o primeiro `salvar` recusar por marca de junção, rode antes `prumo ambiente receber --desistir`.
 
-**A varredura** confere cada commit que vai sair, com a mensagem, os trailers e as linhas somadas do diff, e recusa o envio ao achar: um segredo nos formatos conhecidos (chave privada, chave da AWS, tokens do GitHub, GitLab, Slack e Google), uma URL com usuário e senha, um valor atribuído a chave como `password`, `token`, `secret` ou `chave`, ou um termo da lista. O achado mostra o commit, o `arquivo:linha`, o tipo e o valor mascarado (só os 4 primeiros caracteres). Arquivo binário também recusa, salvo com `--aceitar`, porque PDF, docx e UTF-16 levam texto que a varredura não lê. O `--aceitar` só vale num terminal: ele grava a impressão do achado em `prumo/aceitos` e o motivo em `prumo/escapes`, e o `pre-push` respeita o que foi aceito. Tirar do arquivo e rodar `salvar` resolve: quando o que a varredura barra nos commits não enviados já saiu da versão de agora, o `enviar` os refaz num commit só, com o conteúdo de agora, sobre o que o servidor tem, e é ele que sai. Nada do que está no servidor é reescrito, e o que já tinha sido aceito continua aceito.
+**A varredura** confere cada commit que vai sair, com a mensagem, os trailers e as linhas somadas do diff, e recusa o envio ao achar: um segredo nos formatos conhecidos (chave privada, chave da AWS, tokens do GitHub, GitLab, Slack e Google, e as chaves que começam por `sk-ant-`, `sk-` e `npm_`), uma URL com usuário e senha, um valor atribuído a chave como `password`, `token`, `secret` ou `chave`, a chave num cabeçalho (`Authorization: Bearer` ou `Basic`, `x-api-key`, `api-key`), numa opção de comando (`--api-key`, `--token`, `--secret`, `--password`, com o valor na mesma linha ou na seguinte) ou no parâmetro de um endereço (`?token=`), ou um termo da lista. A referência a uma variável (`${VAR}`, `{env:VAR}`) passa; a seção [Onde a chave para, e onde não](#onde-a-chave-para-e-onde-não), no fim de 10.2, diz quais são. O achado mostra o commit, o `arquivo:linha`, o tipo e o valor mascarado (só os 4 primeiros caracteres). Arquivo binário também recusa, salvo com `--aceitar`, porque PDF, docx e UTF-16 levam texto que a varredura não lê. O `--aceitar` só vale num terminal: ele grava a impressão do achado em `prumo/aceitos` e o motivo em `prumo/escapes`, e o `pre-push` respeita o que foi aceito. Tirar do arquivo e rodar `salvar` resolve: quando o que a varredura barra nos commits não enviados já saiu da versão de agora, o `enviar` os refaz num commit só, com o conteúdo de agora, sobre o que o servidor tem, e é ele que sai. Nada do que está no servidor é reescrito, e o que já tinha sido aceito continua aceito.
 
 **A lista de termos** fica em `$HOME/.prumo/ambientes/<nome>.git/prumo/termos`, um termo por linha, sem distinguir maiúsculas, e nunca vai ao git. A lista do mantenedor do kit não serve aqui: ela traria os termos do kit para o projeto de quem o usa. O `estado` mostra quantos termos há e alerta quando a lista está vazia.
 
@@ -1593,7 +1594,7 @@ Trava que falha barra: o `safety-net`, a `trava-pleno` e a `trava-escrita` sem `
 | | `aviso-cache` (só OpenCode) | aviso ao usuário | Toast de 15 s com o estado do cache do modelo, no fim da resposta (seção 10) |
 | | `aviso-travas` | aviso ao usuário | Trava de commit desligada, ou problema na lista de guarda |
 | A cada turno | `statusline.py` | rodapé | Contexto, custo e esforço da sessão, fora do contexto do modelo |
-| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, a spec junto, arquivo de outra frente (com frentes em execução) e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
+| `git commit` | `pre-commit` e `commit-msg` | **trava** | Material de IA fora do commit, chave num arquivo do ambiente, arquivo de cada pessoa, a spec junto, arquivo de outra frente (com frentes em execução) e, se o projeto versiona pelo commit, Conventional Commits (10.2 e 10.2B) |
 | `git push` | `pre-push` | **trava** | Se o projeto versiona pelo commit: push sem tag na branch de deploy (10.2B) |
 | `git checkout`, `git merge` e `git pull` | `post-checkout` e `post-merge` | **devolve** | Devolvem à pasta, na hora, o arquivo do ambiente à parte que a troca de branch, o merge ou o pull tirou dela. Não escrevem por cima, e o comando da pessoa não falha por causa deles; quando algum não volta, uma linha diz quantos e manda rodar o `ambiente receber` (só com a trava do git ligada) |
 
@@ -1891,10 +1892,10 @@ A tabela foi medida em 24/12/2026, com o Claude Code 2.1.357 e o OpenCode 1.19.5
 | Onde | `spec/_fontes/hooks/pre-commit`, `spec/_fontes/hooks/commit-msg` e `spec/_fontes/hooks/spec-acompanha` |
 |---|---|
 | Quando roda | A cada `git commit`, em qualquer runtime — e também quando **você** commita na mão |
-| O que faz | (1) o `pre-commit` barra material de IA entrando no repositório; (2) o `commit-msg`, pelo `spec-acompanha`, barra commit que toca código descrito pela spec sem o doc certo da `spec/` junto |
+| O que faz | (1) o `pre-commit` barra material de IA entrando no repositório; (2) o `commit-msg`, pelo `spec-acompanha`, barra commit que toca código descrito pela spec sem o doc certo da `spec/` junto; (3) o `pre-commit` recusa o arquivo que é de cada pessoa; (4) o `pre-commit` recusa a chave escrita num arquivo do ambiente. Os detalhes de (3) e (4) estão na subseção [Onde a chave para, e onde não](#onde-a-chave-para-e-onde-não) |
 | Como se ativa | `git config core.hooksPath spec/_fontes/hooks` |
 | Como se desativa | `git config --unset core.hooksPath` |
-| Escape | Só da regra 2: a linha `Spec-OK: <motivo>` na mensagem, com 10 caracteres ou mais |
+| Escape | Da regra 2: a linha `Spec-OK: <motivo>` na mensagem, com 10 caracteres ou mais. Da regra 4: o `SEGREDO_OK="<motivo>"` na frente do `git commit`. As regras 1 e 3 não têm escape |
 
 Cada gatilho do bloco `GATILHOS` do `spec-acompanha` diz o prefixo de código, os docs da `spec/`
 que o satisfazem e o modo: `A` dispara só com arquivo novo (model, controller, tela), `*` com
@@ -1908,8 +1909,8 @@ não por qualquer `.md` da pasta.
 
 O escape mora na mensagem, e por isso a regra roda no `commit-msg` e não no `pre-commit`, que roda
 antes de a mensagem existir. O motivo fica no `git log`, e `git log --grep '^Spec-OK:'` mostra
-cada dispensa: escape que não deixa rastro vira o caminho de sempre. A regra 1 é política e
-**não** tem escape.
+cada dispensa: escape que não deixa rastro vira o caminho de sempre. As regras 1 e 3 são política e
+**não** têm escape.
 
 Depois das regras dele, o pre-commit roda cada arquivo de `spec/_fontes/hooks/pre-commit.d/`, em ordem alfabética: é onde o projeto, ou um módulo dele, põe a trava própria, sem editar o hook do kit. Código diferente de 0 barra o commit; arquivo sem permissão de execução também barra, com a mensagem, porque trava que não roda não é trava. Sem a pasta, nada muda.
 
@@ -1920,6 +1921,25 @@ frente.
 
 Antes de ativar, confira se já existe hook em uso (`ls .git/hooks/`), porque `core.hooksPath`
 substitui a pasta inteira.
+
+#### Onde a chave para, e onde não
+
+- **Onde para**, por destino do ambiente: junto do projeto, no `git commit`, pelo `pre-commit` (o push é tarde: a chave já está na história); num repositório à parte, no `prumo ambiente enviar`, pela [varredura](#o-repositório-à-parte-o-comando-prumo-ambiente); só nesta máquina, nada sai.
+- **O que o commit confere:** só os arquivos dos quatro grupos (`spec/`, `docs/plans/`, `.claude/`, `.opencode/`, `.mcp.json`, `opencode.json`, `CLAUDE.md` e `AGENTS.md`, na raiz), e só as linhas que o commit escreve; o que já estava no arquivo não é cobrado, nem o que veio do outro lado de um merge. Os formatos são os mesmos da varredura: uma lista só, `spec/_fontes/segredos.py`. A chave sai mascarada (4 primeiros caracteres).
+- **O que passa por ser referência:** `${VAR}`, `$VAR`, `${input:x}`, `{env:VAR}`, `{file:caminho}`, `process.env.VAR` e `<...>`. O valor padrão de `${VAR:-valor}` é julgado como valor. O que pôr no lugar: `${VAR}` no `.mcp.json`, `{env:VAR}` no `opencode.json`, o nome da variável num texto.
+- **Falso achado:** o escape é `SEGREDO_OK="<motivo>" git commit ...`, com motivo de 10 letras ou mais, sem repetir o valor. Ele fica em `prumo/escapes`. Quem decide é a pessoa, e o assistente não o usa por conta própria.
+- **A chave que já subiu:** trocar no serviço que a criou. Tirar do arquivo não a tira da história.
+- **O que é de cada pessoa:** `settings.local.json`, `.credentials.json` e `auth.json`, dentro de `.claude/` ou `.opencode/`, em qualquer pasta, param pelo nome, também quando já estavam no git. Sem escape: nem o `SEGREDO_OK`, nem o `liberar` e o `versionar_apesar` do `kit.json` os soltam. A tela dá o `git rm --cached -f <arquivo>`, que tira do git e deixa no disco; o `-f` é porque o git recusa quando o arquivo mudou no disco depois do `git add`. Avisar a equipe: o próximo `git pull` tira o arquivo dos outros. O commit que só o tira passa, e o merge que traz o do colega também.
+
+**Os limites:**
+
+1. **Arquivos fora da lista.** Código do projeto não é olhado, nem um `CLAUDE.md`, `AGENTS.md`, `.mcp.json` ou `.claude/settings.json` fora da raiz, nem o `opencode.jsonc`.
+2. **Sem a trava.** Sem a trava de commit não há parada no commit: o clone em que ninguém a ligou, e o `--no-verify`. Sem `python3`, a trava avisa que não procurou a chave e o commit segue.
+3. **Git sem a trava.** O git não chama a trava no cherry-pick, no revert, no rebase e no merge sem conflito.
+4. **Conflito resolvido.** O conflito de um cherry-pick, de um rebase ou de um `merge --squash`, ao ser resolvido, cobra também as linhas que chegam do outro lado.
+5. **Binário e UTF-16.** Arquivo binário ou em UTF-16 não é lido no commit. No envio do ambiente à parte, ele é recusado.
+6. **Chave dentro de outro valor.** Ainda passa a chave dois níveis para dentro de outro valor (`command: --env=API_KEY=...`) e a escrita entre aspas escapadas.
+7. **Serviço sem formato conhecido.** A chave de um serviço sem formato conhecido só é achada pelo nome ao lado dela (`password`, `token`, `secret`, `api_key`, `chave` e parecidos). Num `.md`, o valor só de letras é tratado como prosa, e passa.
 
 ### 10.2B. `commit-msg` e `pre-push`: o versionamento, se o projeto adotar
 

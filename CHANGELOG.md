@@ -4,6 +4,18 @@ Uma seção por versão, e cada versão é uma tag. O `atualizar.py` grava a ver
 (`spec/_fontes/kit.json`) quando todas as cópias diretas ficam em dia, e o `aviso-kit.py` avisa o
 usuário, na abertura da sessão, quando sai tag mais nova.
 
+## Não lançado
+
+- **A chave escrita num arquivo do ambiente para no commit, antes de entrar na história.** O `pre-commit` mostra o arquivo, a linha e a chave mascarada (só os 4 primeiros caracteres), e diz o que pôr no lugar: o nome de uma variável. Com `SEGREDO_OK="<motivo>"` na frente do `git commit`, a pessoa solta o achado, com motivo de 10 letras ou mais que não repita a chave. Só as linhas que o commit escreve são cobradas, e o merge que traz o trabalho do colega não prende. (plano 281226-3-o-segredo-nao-sobe)
+
+- **O que é de cada pessoa para no commit pelo nome.** `settings.local.json`, `.credentials.json` e `auth.json`, dentro de `.claude/` ou `.opencode/`, param em qualquer pasta, também quando já estavam no git. Não há escape: a tela dá o `git rm --cached -f <arquivo>`, que tira do git e deixa no disco. (plano 281226-3-o-segredo-nao-sobe)
+
+- **A procura no envio do ambiente à parte acha mais formas.** Acha os começos de Anthropic, `sk-` e npm, a chave em cabeçalho (`Authorization`, `x-api-key`, `api-key`), em opção de comando (`--api-key`, `--token` e parecidas) e em endereço (`?token=`). Deixa de recusar a referência `{env:VAR}`. (plano 281226-3-o-segredo-nao-sobe)
+
+- **Onde ela não olha.** Código do projeto, arquivos de instrução fora da raiz, commit sem a trava ou com `--no-verify`, cherry-pick, revert, rebase e merge sem conflito, e arquivo binário ou em UTF-16. A lista completa está na seção "Onde a chave para, e onde não" da `docs/DOCUMENTACAO.md`. (plano 281226-3-o-segredo-nao-sobe)
+
+- **Para quem já usa.** O `./prumo atualizar --aplicar` traz a conferência ao projeto e ao ambiente à parte. No commit, ela só vale no clone com a trava de commit ligada. (plano 281226-3-o-segredo-nao-sobe)
+
 ## v1.14.0 (01/01/2027)
 
 - **Quando o limite de uso chega no meio do trabalho, a sessão espera e volta sozinha.** No Claude Code, a sessão espera a hora em que o limite de 5 horas libera e retoma o que estava fazendo, sem você escrever "continue". Para desligar, ponha `"CLAUDE_CODE_RETRY_WATCHDOG": "0"` no `env` do `.claude/settings.json`, ou no do `settings.local.json`, se for só para você. O que só libera depois de 5h30 a sessão para na hora, em geral o limite da semana; um limite que libera antes, de qualquer tipo, por exemplo o da semana que libera em 2 horas, a sessão espera. O teto de 5h30 pede o Claude Code 2.1.301 ou mais novo; da 2.1.186 à 2.1.300, o limite da semana prende a sessão até você mandar parar. Um robô de CI que usa o `.claude/` do projeto também passa a esperar até 5h30 (quem tem um põe `"0"` no `.claude/settings.local.json` dele ou passa por `--settings`; a variável de ambiente do processo não desliga), e numa queda de servidor ou de rede a sessão insiste mais, em vez de parar com erro. No OpenCode nada muda. (plano 010127-do-sim-a-entrega)

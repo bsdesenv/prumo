@@ -401,6 +401,7 @@ O kit não traz servidor MCP, caminho nem comando de uma stack só. Isso o agent
 5. **Onde gravar, no OpenCode.** O servidor vai ao `mcp.<nome>` do `opencode.json`, com `type: "local"` e `command`. Grave também as duas permissões, para que só o `pleno` o alcance. A `permission` do nível de cima nega `<nome>*`, e a `permission` do `agent.pleno` o permite. Sem elas, os juízes e o `mecanico` também o alcançariam.
 6. **Não gravar em `enabledMcpjsonServers`.** Esse campo aprova o servidor antes da confiança da pasta. Ele mora no `.claude/settings.json`, que vale para a equipe, e não no `settings.local.json`, que é de cada dev. O agente não o alarga: o kit o deixa só com os servidores dos modelos.
 7. **Sem o sim, ou sem resposta, não grave nada.** Anote no `AMBIENTE-IA.md` o que foi proposto e ficou de fora, para a próxima sessão retomar.
+8. **A chave vai numa variável, e o arquivo aponta para ela.** `${NOME}` no `.mcp.json`, `{env:NOME}` no `opencode.json`. Nunca grave o valor da chave no arquivo nem o peça na conversa: diga à pessoa o nome da variável a definir. A trava de commit e o envio do ambiente recusam a chave escrita. O `SEGREDO_OK` é decisão da pessoa, e não do agente.
 
 O mesmo vale para o que o passo 1 achou: caminhos, comandos de teste e de lint e convenções. O agente propõe cada item e só grava com o sim.
 
