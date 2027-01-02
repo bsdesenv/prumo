@@ -251,4 +251,5 @@ Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia come
 - Para a T-3603, do juiz de trava: os limites citam também o `.claude/settings.json` fora da raiz e o `opencode.jsonc`, que não são lidos.
 - Correção do juiz de trava, d4807d5: a chave dentro de outro valor e o cabeçalho `api-key` param, e a tela manda `git rm --cached -f`. A safety-net deixa passar esse comando: conferido só por leitura, porque a sonda ao vivo foi recusada pela checagem do Claude Code.
 - Para a T-3603, limite a escrever: ainda passam a chave dois níveis para dentro (`command: --env=API_KEY=...`) e a escrita entre aspas escapadas.
+- T-3603, em 02/01/2027, b624e13: portão verde (205), num clone limpo com a mesma árvore. `ci: sem run` (nada foi enviado). A conferência da D7 saiu vazia. As novidades estão em `## Não lançado` do CHANGELOG, à espera da versão.
 - Fica como está: a pendência do instalar manda `git rm --cached` sem `-f`; nela o arquivo está no git e em geral não foi preparado de novo.
