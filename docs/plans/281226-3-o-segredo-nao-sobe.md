@@ -4,7 +4,7 @@
 > Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia e o confirmou em 01/01/2027 (ver Aprovação), depois de passarem à frente as [frentes](311226-nenhuma-frente-solta.md), o [comando no projeto](311226-2-o-comando-no-projeto.md) e o [010127](010127-do-sim-a-entrega.md).
 > Lema: a chave para antes de entrar na história, e o jeito certo de escrevê-la nunca é barrado.
 
-pode sair: não — em execução; vai numa versão depois da 1.14.0, com o aval do dono.
+pode sair: não — as 4 tarefas estão feitas; falta o CI no envio da `desenv`, e a versão pede o aval do dono.
 
 ## Contexto
 
@@ -253,3 +253,9 @@ Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia come
 - Para a T-3603, limite a escrever: ainda passam a chave dois níveis para dentro (`command: --env=API_KEY=...`) e a escrita entre aspas escapadas.
 - T-3603, em 02/01/2027, b624e13: portão verde (205), num clone limpo com a mesma árvore. `ci: sem run` (nada foi enviado). A conferência da D7 saiu vazia. As novidades estão em `## Não lançado` do CHANGELOG, à espera da versão.
 - Fica como está: a pendência do instalar manda `git rm --cached` sem `-f`; nela o arquivo está no git e em geral não foi preparado de novo.
+
+Fechamento em 02/01/2027, ainda sem o CI. Revisão por cláusula por 1 `pleno`: nenhum `Então` sem prova. Corrigido em b0fec69: a recusa do `settings.local.json` que já está no git não mandava trocar a chave; duas bordas sem teste; e a regra do nome, imprecisa na documentação. Ficou como limite escrito: as referências `os.getenv("X")`, `os.environ["X"]`, `$(openssl ...)` e `${{secrets.X}}` podem ser recusadas, e o `SEGREDO_OK` libera.
+
+Roteamento: leve 2, pleno 2, mais 1 correção de cada; subidas: T-3602, de `mecanico` a `pleno`; custo por executor nesta fase: etapa US$ 6,40, pleno US$ 6,65, juiz-forte US$ 1,11, mecanico US$ 0,45, juiz-medio US$ 0,39, a sessão principal e o levantamento US$ 2,27 (o medidor não separa), no total US$ 17,27. `PESSOA`: 3 mensagens, 1 logo depois de limite ou erro.
+
+`ci: não enviado (b0fec69)`: falta o envio da `desenv`, que não tem o sim do dono. O macOS (bash 3.2) do `pre-commit` novo foi conferido só por leitura.

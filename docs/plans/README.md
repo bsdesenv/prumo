@@ -84,7 +84,7 @@ Todo plano abre com a linha de status, como `status: concluído`, e a data. O vo
 | 27/12/2026 | [Uma trava só, que erra menos e demora menos](271226-uma-trava-so.md) | concluído em 28/12/2026; sai na 1.11.0 |
 | 28/12/2026 | [Parecer de consumo de 28/12/2026](281226-parecer-de-consumo.md) | proposto: o experimento 1 fica, com o gatilho novo a conferir em 11/01/2027; as duas melhorias esperam o dono |
 | 28/12/2026 | [O painel no computador, em todos os cenários](281226-2-o-painel-no-computador.md) | concluído em 30/12/2026; saiu na 1.12.0 |
-| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | aprovado em 01/01/2027, em execução |
+| 28/12/2026 | [Nenhuma chave sobe com o ambiente](281226-3-o-segredo-nao-sobe.md) | aprovado: 4 de 4 tarefas feitas em 02/01/2027; falta o CI |
 | 31/12/2026 | [Nenhuma frente solta](311226-nenhuma-frente-solta.md) | concluído em 31/12/2026: fecha as brechas das frentes que o dono cobrou; saiu na 1.13.0 |
 | 31/12/2026 | [O comando dentro do projeto](311226-2-o-comando-no-projeto.md) | concluído em 31/12/2026: o `./prumo` no projeto, com a ajuda por seção; saiu na 1.13.0 |
 | 31/12/2026 | [A prova que vê o erro](311226-3-a-prova-que-ve-o-erro.md) | proposto: defeito e tarefa crítica com a falha vista antes, e a tela conferida no portão |
