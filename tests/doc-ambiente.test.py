@@ -397,7 +397,8 @@ conferir_frases("DOCUMENTACAO, a subseção da chave", CHAVE_DOC, [
     ("a documentação nomeia cada limite da procura de chave: o conflito que cobra o outro lado", "cobra também as linhas que chegam do outro lado"),
     ("a documentação nomeia cada limite da procura de chave: o UTF-16", "Arquivo binário ou em UTF-16 não é lido no commit"),
     ("a documentação nomeia cada limite da procura de chave: a chave dentro de outro valor", "dois níveis para dentro de outro valor"),
-    ("a documentação nomeia cada limite da procura de chave: o serviço sem formato conhecido", "A chave de um serviço sem formato conhecido só é achada pelo nome ao lado dela"),
+    ("a documentação nomeia cada limite da procura de chave: o serviço sem formato conhecido", "A chave de um serviço sem formato conhecido só é achada pelo nome que termina em"),
+    ("a documentação nomeia cada limite da procura de chave: a referência depois de um nome de senha", "Depois de `password`, `passwd`, `senha` ou `pwd`, as referências"),
 ])
 conferir_frases("COMO-REPLICAR, a variável", ler("COMO-REPLICAR.md"), [
     ("a chave vai numa variável", "A chave vai numa variável, e o arquivo aponta para ela."),

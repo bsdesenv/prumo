@@ -1939,7 +1939,8 @@ substitui a pasta inteira.
 4. **Conflito resolvido.** O conflito de um cherry-pick, de um rebase ou de um `merge --squash`, ao ser resolvido, cobra também as linhas que chegam do outro lado.
 5. **Binário e UTF-16.** Arquivo binário ou em UTF-16 não é lido no commit. No envio do ambiente à parte, ele é recusado.
 6. **Chave dentro de outro valor.** Ainda passa a chave dois níveis para dentro de outro valor (`command: --env=API_KEY=...`) e a escrita entre aspas escapadas.
-7. **Serviço sem formato conhecido.** A chave de um serviço sem formato conhecido só é achada pelo nome ao lado dela (`password`, `token`, `secret`, `api_key`, `chave` e parecidos). Num `.md`, o valor só de letras é tratado como prosa, e passa.
+7. **Serviço sem formato conhecido.** A chave de um serviço sem formato conhecido só é achada pelo nome que termina em `password`, `passwd`, `senha`, `pwd`, `token`, `secret`, `api_key`, `apikey` ou `chave` (`SECRET_KEY` passa). Num `.md`, o valor só de letras é tratado como prosa, e passa.
+8. **Referência depois de um nome de senha.** Depois de `password`, `passwd`, `senha` ou `pwd`, as referências `os.getenv("X")`, `os.environ["X"]`, `$(openssl ...)` e `${{secrets.X}}` são recusadas como se fossem chave. O escape libera: `SEGREDO_OK="<motivo>" git commit ...`, como no falso achado acima. Depois de `token`, `secret`, `api_key` ou `chave`, só é recusado o valor de 16 caracteres ou mais, como `${{secrets.NOME_DA_VARIAVEL_LONGA}}`; `token = os.environ["X"]` passa.
 
 ### 10.2B. `commit-msg` e `pre-push`: o versionamento, se o projeto adotar
 

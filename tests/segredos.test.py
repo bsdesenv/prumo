@@ -561,6 +561,11 @@ def provas_do_commit(tmp):
     url = [("CLAUDE.md", a, v) for a, v in S._com_valor("CLAUDE.md", "x://app:Ab3defgh" + ARROBA + "h", None, ())]
     conferir("--motivo recusa o que repete só a senha do endereço",
              bool(S.recusa_do_motivo("a Ab3defgh é de exemplo", url)) and not S.recusa_do_motivo("é só de exemplo", url))
+    # o mínimo do motivo é de 10 letras (AC-3604): dígito e pontuação não contam
+    conferir("--motivo recusa o motivo de 9 letras, mesmo com dígitos de sobra",
+             S.recusa_do_motivo("abcdefghi 1234567890", []) is not None)
+    conferir("--motivo aceita o motivo de 10 letras, mesmo com dígitos de sobra",
+             S.recusa_do_motivo("abcdefghij 1234567890", []) is None)
 
     todos = {c.rstrip("/") for grupo in destinos.GRUPOS_PADRAO.values() for c in grupo}
     conferir("os caminhos do --commit são os dos quatro grupos",

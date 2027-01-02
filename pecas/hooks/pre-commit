@@ -197,7 +197,7 @@ done < <(git -c diff.relative=false diff --cached --name-only --no-renames --dif
 if [ -n "${PESSOAIS[0]+x}" ]; then
   LOGIN=""
   for arquivo in "${PESSOAIS[@]}"; do
-    case "${arquivo##*/}" in .credentials.json | auth.json) LOGIN=1 ;; esac
+    case "${arquivo##*/}" in .credentials.json | auth.json | settings.local.json) LOGIN=1 ;; esac
   done
   vermelho "pre-commit: o commit parou: há arquivo que é de cada pessoa, com a configuração dela ou o login do assistente."
   aviso ""

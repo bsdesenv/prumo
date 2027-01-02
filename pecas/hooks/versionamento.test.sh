@@ -613,7 +613,7 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
 
   # --- o que e de cada pessoa nunca entra, nem o que ja estava no git (AC-3603, AC-3606) ---
   # $1 = o caso, $2 = o caminho que a tela pede para tirar do git, $3 em diante = os argumentos do commit. Certo quando
-  # o commit e recusado, a tela traz o git rm --cached desse caminho, e o HEAD nao anda.
+  # o commit e recusado, a tela traz o git rm --cached desse caminho e o aviso para a equipe, e o HEAD nao anda.
   tira_pessoal() {
     caso=$1
     caminho=$2
@@ -621,7 +621,7 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
     antes=$(git -C "$r" rev-parse -q --verify HEAD)
     grava "$@"
     rc=$?
-    [ "$rc" -eq 1 ] && grep -qF -e "git rm --cached -f $caminho" "$tmp/err" && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
+    [ "$rc" -eq 1 ] && grep -qF -e "git rm --cached -f $caminho" "$tmp/err" && grep -qF -e "Avise a equipe" "$tmp/err" && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
     conferir "settings.local.json e login do assistente param no commit: $caso" 0 $?
   }
   novo_repo pessoal
@@ -630,6 +630,8 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
   sem_gancho base
   poe .claude/settings.local.json '{"x": 1}'
   tira_pessoal "o que ja estava no git e mudou" .claude/settings.local.json -m x
+  grep -q 'troque a senha ou a chave' "$tmp/err"
+  conferir "o settings.local.json que ja estava no git diz para trocar a senha ou a chave no serviço" 0 $?
   limpa
   poe pacotes/loja/.claude/settings.local.json '{}'
   tira_pessoal "em pacotes/loja/.claude/" pacotes/loja/.claude/settings.local.json -m x
