@@ -1,10 +1,10 @@
 # Nenhuma chave sobe com o ambiente
 
-> 28/12/2026 · kit `prumo` · plano · status: proposto · devs: 1 ·
-> Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia (ver Aprovação); o status muda quando o [010127](010127-do-sim-a-entrega.md) fechar: em 31/12/2026 o dono pôs na frente as [frentes](311226-nenhuma-frente-solta.md) e o [comando no projeto](311226-2-o-comando-no-projeto.md), em 01/01/2027 o 010127, e só há um plano ativo por vez.
+> 28/12/2026 · kit `prumo` · plano · status: aprovado · devs: 1 ·
+> Achado na avaliação do painel, em 28/12/2026. O dono deu o sim no mesmo dia e o confirmou em 01/01/2027 (ver Aprovação), depois de passarem à frente as [frentes](311226-nenhuma-frente-solta.md), o [comando no projeto](311226-2-o-comando-no-projeto.md) e o [010127](010127-do-sim-a-entrega.md).
 > Lema: a chave para antes de entrar na história, e o jeito certo de escrevê-la nunca é barrado.
 
-pode sair: não — não começou; vai numa versão depois da 1.12.0, com o aval do dono.
+pode sair: não — em execução; vai numa versão depois da 1.14.0, com o aval do dono.
 
 ## Contexto
 
@@ -44,7 +44,7 @@ O `.claude/settings.local.json` também sobe com o projeto em dois casos: quando
 - **D4. O que é chave, e o que não é.** Formato com começo conhecido pede o tamanho dele: `npm_` com 36 letras e números, `sk-` com 20 ou mais; por isso `npm_config_cache` passa. O valor de um cabeçalho ou de uma opção pede 16 caracteres ou mais, com letra e número; por isso `--token abc` passa. Referência não é chave, sozinha ou dentro de um endereço: `${VAR}`, `$VAR`, `${input:x}`, `{env:VAR}`, `{file:caminho}`, `process.env.VAR` e o marcador `<...>`; o valor padrão de um `${VAR:-valor}` é julgado como valor. Num arquivo de texto (`.md`), o valor só de letras é prosa e passa. Num arquivo de configuração, vale a regra de hoje.
 - **D5. O escape é como os outros.** `SEGREDO_OK="<motivo>"`, com 10 letras ou mais, gravado em `prumo/escapes`. Ele solta os achados daquele commit, e a tela lista cada um, mascarado. O motivo que traz uma chave é recusado e não se grava. O assistente não o usa por conta própria: a mensagem diz que é decisão da pessoa.
 - **D6. O que é de cada pessoa para pelo nome.** O `settings.local.json`, o `.credentials.json` e o `auth.json`, dentro de `.claude/` ou `.opencode/`, em qualquer pasta. Eles têm lista própria no `pre-commit`, casada pelo nome do arquivo: a que existe casa pelo começo do caminho, a partir da raiz, e o teste dela troca a lista inteira.
-- **D7. A safety-net não muda.** Decisão do dono, de 28/12/2026. Quem para a chave é a trava de commit, que é um gancho do git, e a varredura do envio. Nenhuma tarefa toca nos arquivos dela, que a D10 do [281226-2](281226-2-o-painel-no-computador.md) nomeia, e no fecho o `git diff --name-only` contra o commit da aprovação não traz nenhum deles. No `maquina.json`, que não é dela, só entra a linha da peça nova.
+- **D7. A safety-net não muda.** Decisão do dono, de 28/12/2026. Quem para a chave é a trava de commit, que é um gancho do git, e a varredura do envio. Nenhuma tarefa toca nos arquivos dela, que a D10 do [281226-2](281226-2-o-painel-no-computador.md) nomeia, e no fecho `git diff --name-only <o commit "281226-3 aprovado"> -- pecas/claude/hooks/safety-net.sh pecas/claude/hooks/guarda pecas/opencode/plugins/safety-net.js pecas/opencode/plugins/safety-net.test.mjs tests/guarda 'tests/guarda-*.test.py'` sai vazio. No `maquina.json`, que não é dela, só entra a linha da peça nova.
 - **D8. A chave nunca aparece inteira.** Nem na tela, nem no registro dos escapes, nem na conversa do assistente que rodou o commit: só os quatro primeiros caracteres, como a varredura já faz.
 - **D9. Só se cobra o que a pessoa escreveu.** Num merge, é novo o que difere de todos os lados, como a varredura já faz no envio. A linha que veio do colega, e o arquivo dele, não param o merge de ninguém.
 - **D10. O arquivo é o contexto, e a linha nova é o que se cobra.** O juízo lê o arquivo inteiro, para ver que `"--api-key"` está numa linha e o valor na seguinte, e relata só o achado cujo valor está numa linha nova.
@@ -182,7 +182,7 @@ motivo_serial: a lista única precisa existir antes de a trava de commit e o env
 - escreve: pecas/hooks/pre-commit, pecas/hooks/versionamento.test.sh, maquina.json, tests/manifesto.test.py, docs/DOCUMENTACAO.md
 - possui: -
 - le: Segredos
-- contexto: D2, D3, D5, D8, D9 e D10. O modo `--commit` do segredos.py já lê o índice; aqui ele ganha o merge (o que difere de todos os pais, como o `_da_juncao`, varredura.py:308-329) e os nomes com acento e espaço (`-z` e `core.quotePath=false`), e o pre-commit o chama. Os quatro grupos estão em instalador/destinos.py:50-55, e a lista vai com a peça, porque o projeto não tem o instalador. Os escapes moram em `<git-common-dir>/prumo/escapes`, como em pecas/hooks/commit-msg:66 e spec-acompanha:121. Sem `python3`, avisa e segue, como o resto do gancho. Peça nova muda a contagem do bloco tela em docs/DOCUMENTACAO.md:2268
+- contexto: D2, D3, D5, D8, D9 e D10. O modo `--commit` do segredos.py já lê o índice; aqui ele ganha o merge (o que difere de todos os pais, como o `_da_juncao`, varredura.py:308-329) e os nomes com acento e espaço (`-z` e `core.quotePath=false`), e o pre-commit o chama. Os quatro grupos estão em instalador/destinos.py:50-55, e a lista vai com a peça, porque o projeto não tem o instalador. Os escapes moram em `<git-common-dir>/prumo/escapes`, como em pecas/hooks/commit-msg:66 e spec-acompanha:121. Sem `python3`, avisa e segue, como o resto do gancho. Peça nova muda a contagem de arquivos do bloco `tela` da seção 16B.3 de docs/DOCUMENTACAO.md (a linha `Instalado ... arquivos`)
 - prova: ANTES, cada uma destas entra na história: `apiKey` no opencode.json; `Bearer`, `env` com nome de chave, `env` com nome qualquer e um `ghp_`, e `--api-key` no `.mcp.json`; `sk-ant-` e `glpat-` no meio de uma frase do CLAUDE.md. DEPOIS, nenhuma entra, e o commit do código com uma chave de teste segue. Cobrem também: `commit -a`, `--amend`, arquivo renomeado, nome com acento e espaço, e a opção na linha antiga com o valor na nova. Reprovam a versão que olha linha que já estava no arquivo e a que imprime a chave inteira
 - verifica: sh testar.sh pecas/hooks/versionamento.test.sh pecas/hooks/mensagem-neutra.test.sh tests/manifesto.test.py tests/segredos.test.py tests/doc-telas.test.py tests/instalacao.test.sh
 - executor: pleno
@@ -205,7 +205,7 @@ motivo_serial: a lista única precisa existir antes de a trava de commit e o env
 - escreve: README.md, docs/DOCUMENTACAO.md, CHANGELOG.md, COMO-REPLICAR.md, tests/doc-ambiente.test.py
 - possui: -
 - le: -
-- contexto: a varredura em docs/DOCUMENTACAO.md:535, os escapes na seção 6 e a pergunta frequente do README sobre senha. O COMO-REPLICAR ganha a frase que o assistente segue ao ligar um servidor MCP: a chave vai numa variável, e o arquivo aponta para ela. Os limites são os da seção "Limites aceitos", em linguagem de quem chega
+- contexto: o parágrafo **A varredura** de docs/DOCUMENTACAO.md, os escapes na seção 6 e a pergunta frequente do README sobre senha. O COMO-REPLICAR ganha a frase que o assistente segue ao ligar um servidor MCP: a chave vai numa variável, e o arquivo aponta para ela. Os limites são os da seção "Limites aceitos", em linguagem de quem chega
 - prova: o teste procura cada limite pelo nome no README e na DOCUMENTACAO; quem lê sabe onde a chave para, o que fazer com um falso achado e o que fazer se a chave já subiu
 - verifica: sh testar.sh tests/doc-ambiente.test.py tests/doc-comandos.test.py tests/doc-telas.test.py
 - executor: mecanico
@@ -223,6 +223,12 @@ Aceitos: todos. O merge do colega não para (D9, AC-3606). A chave nunca sai int
 Rebatidos: nenhum. O `CLAUDE.md` de subpasta fica como limite escrito.
 Sem BLOQUEIA, não há rodada de fechamento.
 
+Direção, em 01/01/2027, na frente da fila: 1 juiz · juiz-medio · 0 BLOQUEIA, 1 CORRIGE, 2 NOTA. Aceito: a D7 passa a conferir contra o commit da aprovação de hoje, com a lista dos arquivos, porque o `settings.json` já tinha mudado por outros planos. As notas viraram o cabeçalho novo e a troca das duas citações por número de linha.
+
+Pendente, do dono: o juiz devolveu `MONTAGEM:` (a conferência da D7 ficou presa a um commit anterior a outros planos). O catálogo não tem essa classe; o dono decide se vira uma.
+
 ## Aprovação
 
 Em 28/12/2026 o dono pediu o plano. No mesmo dia, com ele pronto, a pergunta foi se eu podia construir o painel só neste computador e, em seguida, fechar o furo das chaves no gancho de commit do kit, sem enviar nem publicar nada. A resposta: "Faça como recomendado". A execução começa quando o [281226-2](281226-2-o-painel-no-computador.md) fechar. Enviar ao GitHub, juntar na `desenv`, criar tag e publicar continuam a pedir o sim dele.
+
+Em 01/01/2027, com o 010127 publicado na 1.14.0, a pergunta foi se eu podia começar este plano: o juiz, a correção do que ele provasse, o status aprovado e as 4 tarefas com commits locais na `desenv`, sem enviar ao GitHub, criar tag nem publicar. A resposta: "sim".
