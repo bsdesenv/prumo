@@ -87,7 +87,8 @@ for destino in (KIT, ANTIGO):
     if r.returncode != 0:
         print(r.stderr)
         sys.exit(1)
-sobrepor = ["atualizar.py", "maquina.json", os.path.join("pecas", "claude", "settings.json")]
+sobrepor = ["atualizar.py", "maquina.json", os.path.join("pecas", "claude", "settings.json"),
+            os.path.join("pecas", "scripts", "segredos.py")]
 for raiz, dirs, arqs in os.walk(os.path.join(AQUI, "instalador")):
     dirs[:] = [d for d in dirs if d != "__pycache__"]
     sobrepor += [os.path.relpath(os.path.join(raiz, a), AQUI) for a in arqs if a.endswith((".py", ".json"))]  # o .json é o dado que os módulos leem

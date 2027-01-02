@@ -118,6 +118,7 @@ cp "$ATUALIZAR" "$T/novo/atualizar.py"
 cp "$MAQUINA" "$T/novo/maquina.json"
 rm -rf "$T/novo/instalador" "$T/novo/bin"
 cp -R "$KIT/instalador" "$T/novo/instalador"
+cp "$KIT/pecas/scripts/segredos.py" "$T/novo/pecas/scripts/segredos.py"  # o instalador/ o lê
 cp -R "$KIT/bin" "$T/novo/bin"
 rm -rf "$T/novo/instalador/__pycache__"
 (cd "$T/novo" && npm pack --ignore-scripts=false --pack-destination "$T/pack-novo") > "$T/pack-novo.out" 2>&1

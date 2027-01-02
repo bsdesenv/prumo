@@ -199,6 +199,9 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(os.path.join(AQUI, "atualizar.py"), fonte)
     shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(fonte, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(os.path.join(fonte, "pecas", "scripts"), exist_ok=True)  # o instalador/ lê o segredos.py
+    shutil.copy(os.path.join(AQUI, "pecas", "scripts", "segredos.py"),
+                os.path.join(fonte, "pecas", "scripts", "segredos.py"))
     commitar("v2", "v0.2.0")
 
     # Projeto: a.sh antigo num grupo com a.test.sh editado; b.py na versao do nome antigo; sem

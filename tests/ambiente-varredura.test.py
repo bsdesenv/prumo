@@ -134,6 +134,7 @@ def sobreposto(tmp, nome, permitidos=("docs/",), termos=(), confirmado=None):
     for gancho_nome in ("pre-commit", "pre-push"):
         shutil.copy2(os.path.join(GANCHOS, gancho_nome), hooks)
     shutil.copy2(os.path.join(AMBIENTE, "varredura.py"), hooks)
+    shutil.copy2(os.path.join(AQUI, "pecas", "scripts", "segredos.py"), hooks)
     escreve(os.path.join(g, V.ARQ_CAMINHOS), "\n".join(list(permitidos) + list(LINHAS_NEGADAS)) + "\n")
     escreve(os.path.join(g, V.ARQ_TERMOS), "".join(t + "\n" for t in termos))
     if confirmado is not None:
@@ -146,8 +147,8 @@ def provas_de_fonte():
     fonte = open(os.path.join(AMBIENTE, "varredura.py"), encoding="utf-8").read()
     imports = re.findall(r"^(?:import|from)\s+([A-Za-z_][\w.]*)", fonte, re.M)
     conferir("a varredura usa só a biblioteca padrão e não importa o instalador",
-             set(imports) <= {"collections", "contextlib", "fnmatch", "functools", "os", "re", "subprocess", "sys",
-                              "threading", "time"})
+             set(imports) <= {"collections", "contextlib", "fnmatch", "functools", "importlib.util", "os", "re",
+                              "subprocess", "sys", "threading", "time"})
     conferir("os nomes repetidos do git-dir batem com o contrato",
              (V.ARQ_CAMINHOS, V.ARQ_TERMOS, V.ARQ_ACEITOS, V.ARQ_ESCAPES)
              == (C.ARQ_CAMINHOS, C.ARQ_TERMOS, C.ARQ_ACEITOS, C.ARQ_ESCAPES))

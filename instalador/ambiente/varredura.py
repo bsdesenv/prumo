@@ -1,8 +1,8 @@
 """A varredura do prumo ambiente (AC-2311 e AC-2312): o que pode entrar no sobreposto e o que não pode sair dele.
 
 Só a biblioteca padrão. Este arquivo vai copiado ao <git-dir>/hooks/ junto com o pre-commit e o pre-push, que o
-chamam pelo caminho do próprio gancho; por isso não importa o instalador. Os nomes repetidos do git-dir são
-conferidos contra o contrato.py pelo teste.
+chamam pelo caminho do próprio gancho, e com o segredos.py, que diz o que é chave; por isso não importa o instalador.
+Os nomes repetidos do git-dir são conferidos contra o contrato.py pelo teste.
 
 O que o enviar (T-2306) usa, de dentro do processo:
   achados_da_faixa(gitdir, base, topo)         -> [Achado], sem os aceitos; base None é o histórico inteiro
@@ -28,6 +28,7 @@ import collections
 import contextlib
 import fnmatch
 import functools
+import importlib.util
 import os
 import re
 import subprocess
@@ -51,6 +52,27 @@ VARIAVEIS_DO_PROJETO = (
     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_GRAFT_FILE", "GIT_IMPLICIT_WORK_TREE",
     "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_REPLACE_REF_BASE",
     "GIT_SHALLOW_FILE", "GIT_WORK_TREE")
+
+
+def _carregar_segredos():
+    """O segredos.py ao lado deste (a cópia no git-dir) ou o de pecas/scripts (o pacote), pelo caminho: um
+    segredos.py do projeto ou do sys.path não entra, e nenhum __pycache__ fica na pasta."""
+    aqui = os.path.dirname(os.path.realpath(__file__))
+    caminho = os.path.join(aqui, "segredos.py")
+    if not os.path.isfile(caminho):
+        caminho = os.path.join(aqui, os.pardir, os.pardir, "pecas", "scripts", "segredos.py")
+    spec = importlib.util.spec_from_file_location("prumo_segredos", os.path.normpath(caminho))
+    modulo = importlib.util.module_from_spec(spec)
+    antes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(modulo)
+    finally:
+        sys.dont_write_bytecode = antes
+    return modulo
+
+
+segredos = _carregar_segredos()
+mascara = segredos.mascara
 
 Achado = collections.namedtuple("Achado", "commit arquivo linha tipo valor")
 
@@ -93,30 +115,10 @@ class ErroVarredura(Exception):
     """O git não leu o que a varredura precisava."""
 
 
-# Os formatos conhecidos de segredo (AC-2312). O valor achado é o trecho que casa.
-_FORMATOS = (
-    ("chave privada", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("chave AWS", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
-    ("token GitHub", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}")),
-    ("token GitHub", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}")),
-    ("token GitLab", re.compile(r"\bglpat-[A-Za-z0-9_\-]{20,}")),
-    ("token Slack", re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}")),
-    ("chave Google", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}")),
-    ("URL com usuário e senha", re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@]+:[^\s/@]+@")),
-)
-
-# Uma atribuição chave=valor (ou chave: valor), com a chave antes do separador e o valor depois.
-_ATRIBUICAO = re.compile(r"([A-Za-z_][A-Za-z0-9_.\-]*)[\"']?[ \t]*[:=]{1,2}[ \t]*[\"']?([^\s\"'`,;]+)")
-
-# A chave cujo nome termina no sufixo, com o valor de pelo menos o mínimo, é achada (sem distinguir maiúsculas).
-_REGRAS_ATRIBUICAO = (
-    (("password", "passwd", "senha", "pwd"), 8, "senha em atribuição"),
-    (("token", "secret", "api_key", "apikey", "chave"), 16, "segredo em atribuição"),
-)
-
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
-_OPCOES_DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+# O -U1 é a linha de antes de cada linha somada: o contexto que o segredos.py pede, sem ler o arquivo à parte.
+_OPCOES_DIFF = ("-U1", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
                 "--src-prefix=a/", "--dst-prefix=b/")
 
 
@@ -149,34 +151,9 @@ def endereco_para_equipe(url):
     return scp.group(2) if scp and scp.group(1) != "git" else u
 
 
-def mascara(valor):
-    """Só os 4 primeiros caracteres saem; o resto some, e o tamanho também."""
-    return valor[:4] + "***"
-
-
 def impressao(achado):
     """A linha de prumo/aceitos: commit, caminho, linha e tipo. O valor não entra, para o aceite valer para o achado."""
     return "\t".join((achado.commit, achado.arquivo, str(achado.linha), achado.tipo))
-
-
-# O que toda linha com achado de formato ou de atribuição tem, em minúsculas. Só a linha que passa aqui vai às
-# expressões: quase nenhuma passa, e a leitura de um arquivo grande cai a uma fração.
-_SINAL = re.compile("-----begin|akia|gh[pousr]_|github_pat_|glpat-|xox|aiza|://|password|passwd|senha|pwd|token|"
-                    "secret|api_key|apikey|chave")
-
-
-def achados_da_linha(texto, termos):
-    """Os (tipo, valor) de uma linha: formatos conhecidos, atribuições a chave sensível e os termos da lista."""
-    baixo, achados = texto.lower(), []
-    if _SINAL.search(baixo):
-        achados = [(tipo, m.group(0)) for tipo, rx in _FORMATOS for m in rx.finditer(texto)]
-        for m in _ATRIBUICAO.finditer(texto):
-            chave, valor = m.group(1).lower(), m.group(2)
-            for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO:
-                if chave.endswith(sufixos) and len(valor) >= minimo:
-                    achados.append((tipo, valor))
-    achados += [("termo da lista", t) for t in termos if t.lower() in baixo]
-    return achados
 
 
 def _git(gitdir, *args, worktree=None, indice=None, falha_ok=False):
@@ -185,6 +162,7 @@ def _git(gitdir, *args, worktree=None, indice=None, falha_ok=False):
     if worktree:
         cmd += ["--work-tree", worktree]
     env = {k: v for k, v in os.environ.items() if k not in VARIAVEIS_DO_PROJETO}
+    env.pop("GIT_DIFF_OPTS", None)  # trocaria o -U1 do diff
     if indice:
         env["GIT_INDEX_FILE"] = indice
     r = subprocess.run(cmd + list(args), env=env, capture_output=True, text=True,
@@ -279,8 +257,9 @@ def arquivos_do_indice(gitdir, worktree, indice=None):
 
 
 def _do_diff(diff):
-    """(adicionadas, binarios) de uma saída de git log -p: cada linha somada com o arquivo e o número na versão nova."""
-    adicionadas, binarios = [], []
+    """(arquivos, binarios) de uma saída de git log -p: de cada arquivo, ({número: linha} do que o diff mostra na versão
+    nova, os números das linhas somadas)."""
+    arquivos, binarios = {}, []
     arquivo, nova, em_hunk = "", 0, False
     for linha in diff.split("\n"):
         if linha.startswith("diff --git "):
@@ -294,14 +273,13 @@ def _do_diff(diff):
         if linha.startswith("Binary files "):
             binarios.append(arquivo)
             continue
-        if not em_hunk:
-            continue
-        if linha.startswith("+"):
-            adicionadas.append((arquivo, nova, linha[1:]))
+        if em_hunk and linha.startswith(("+", " ")):
+            linhas, somadas = arquivos.setdefault(arquivo, ({}, set()))
+            linhas[nova] = linha[1:]
+            if linha.startswith("+"):
+                somadas.add(nova)
             nova += 1
-        elif linha.startswith(" "):
-            nova += 1
-    return adicionadas, binarios
+    return arquivos, binarios
 
 
 def _sem_repetidos(achados):
@@ -315,13 +293,13 @@ def _sem_repetidos(achados):
 
 
 def _da_juncao(gitdir, sha, pais):
-    """(adicionadas, binarios) da junção: a linha do arquivo resultante que nenhum pai tem, lida do próprio conteúdo,
-    porque um pai que o git chama de binário faz o diff não mostrar linha nenhuma."""
+    """(arquivos, binarios) da junção, como o _do_diff: somada é a linha do arquivo resultante que nenhum pai tem, lida
+    do próprio conteúdo, porque um pai que o git chama de binário faz o diff não mostrar linha nenhuma."""
     por_pai = []
     for pai in pais:
         partes = _git(gitdir, "diff-tree", "-r", "-z", "--no-renames", pai, sha).stdout.split("\0")
         por_pai.append({nome: meta.split()[2:4] for meta, nome in zip(partes[::2], partes[1::2])})
-    adicionadas, binarios = [], []
+    arquivos, binarios = {}, []
     for nome in sorted(set.intersection(*(set(p) for p in por_pai))):
         novo = por_pai[0][nome][1]
         if _zero(novo):  # apagado
@@ -334,8 +312,16 @@ def _da_juncao(gitdir, sha, pais):
         for antigo, _ in (p[nome] for p in por_pai):
             if not _zero(antigo):
                 antigas.update(_git(gitdir, "cat-file", "blob", antigo).stdout.split("\n"))
-        adicionadas += [(nome, n, linha) for n, linha in enumerate(texto.split("\n"), 1) if linha not in antigas]
-    return adicionadas, binarios
+        linhas = dict(enumerate(texto.split("\n"), 1))
+        arquivos[nome] = (linhas, {n for n, linha in linhas.items() if linha not in antigas})
+    return arquivos, binarios
+
+
+def _julgar(sha, arquivo, texto, novas, termos):
+    """[(Achado, o texto da linha)] de um arquivo ou da mensagem, pelo juízo do segredos.py."""
+    linhas = texto.split("\n")
+    return [(Achado(sha, arquivo, a.linha, a.tipo, a.mascarado), linhas[a.linha - 1])
+            for a in segredos.julgar(arquivo, texto, novas, termos)]
 
 
 def _com_o_texto(gitdir, sha, termos):
@@ -348,20 +334,18 @@ def _com_o_texto(gitdir, sha, termos):
 def _lido(gitdir, sha, termos):
     """[(Achado, o texto inteiro que o causou)] de um commit; no binário, o sha do conteúdo. O texto serve para
     reconhecer o mesmo achado noutro commit, e não é impresso."""
-    achados = []
     mensagem = _git(gitdir, "log", "-1", "--no-show-signature", "--format=%B", sha).stdout
-    for n, linha in enumerate(mensagem.split("\n"), 1):
-        achados += [(Achado(sha, "mensagem", n, tipo, mascara(v)), linha)
-                    for tipo, v in achados_da_linha(linha, termos)]
+    achados = _julgar(sha, "mensagem", mensagem, None, termos)
     pais = _pais(gitdir, sha)
     if len(pais) > 1:
-        adicionadas, binarios = _da_juncao(gitdir, sha, pais)
+        arquivos, binarios = _da_juncao(gitdir, sha, pais)
     else:
-        adicionadas, binarios = _do_diff(_git(gitdir, "diff-tree", "--root", "-r", "-p", "--no-commit-id",
-                                              *_OPCOES_DIFF, *(pais + [sha])).stdout)
-    for arquivo, n, linha in adicionadas:
-        achados += [(Achado(sha, arquivo, n, tipo, mascara(v)), linha)
-                    for tipo, v in achados_da_linha(linha, termos)]
+        arquivos, binarios = _do_diff(_git(gitdir, "diff-tree", "--root", "-r", "-p", "--no-commit-id",
+                                           *_OPCOES_DIFF, *(pais + [sha])).stdout)
+    for arquivo, (linhas, somadas) in arquivos.items():
+        if somadas:
+            texto = "\n".join(linhas.get(n, "") for n in range(1, max(somadas) + 1))
+            achados += _julgar(sha, arquivo, texto, somadas, termos)
     achados += [(Achado(sha, arquivo, 0, "binario", ""),
                  _git(gitdir, "rev-parse", f"{sha}:{arquivo}", falha_ok=True).stdout) for arquivo in binarios]
     return tuple(achados)
@@ -444,21 +428,17 @@ def _zero(sha):
     return not sha or set(sha) <= {"0"}
 
 
-def _legivel(nome):
-    """O nome para imprimir, com o caractere de controle escapado. O gancho roda sozinho, sem o resto do pacote."""
-    return "".join(x if x.isprintable() else repr(x)[1:-1] for x in nome)
-
-
 def linha_do_achado(achado):
-    return f"{achado.commit[:12]} {_legivel(achado.arquivo)}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
+    arquivo = segredos.legivel(achado.arquivo)
+    return f"{achado.commit[:12]} {arquivo}:{achado.linha} {achado.tipo} {achado.valor}".rstrip()
 
 
 def pre_commit(gitdir, worktree, indice=None):
     """A conferência dos caminhos do índice (AC-2311). O índice é o que o git passou ao gancho, quando passou."""
     fora = caminhos_fora(gitdir, arquivos_do_indice(gitdir, worktree, indice))
     for caminho in fora:
-        print(f"recusado: {_legivel(caminho)} não pode entrar no repositório do ambiente (fora de prumo/caminhos, ou "
-              "negado)")
+        print(f"recusado: {segredos.legivel(caminho)} não pode entrar no repositório do ambiente (fora de "
+              "prumo/caminhos, ou negado)")
     return 1 if fora else 0
 
 
@@ -484,8 +464,8 @@ def pre_push(gitdir, url, linhas):
             continue
         base = None if _zero(sha_remoto) or not _existe(gitdir, sha_remoto) else sha_remoto
         for sha, caminho in caminhos_fora_da_faixa(gitdir, base, sha_local):
-            print(f"recusado: {_legivel(caminho)} no commit {sha[:12]} não pode sair do repositório do ambiente "
-                  "(fora de prumo/caminhos, ou negado)")
+            print(f"recusado: {segredos.legivel(caminho)} no commit {sha[:12]} não pode sair do repositório do "
+                  "ambiente (fora de prumo/caminhos, ou negado)")
             recusas += 1
         for achado in achados_da_faixa(gitdir, base, sha_local):
             print("recusado: " + linha_do_achado(achado))

@@ -56,7 +56,8 @@ def clonar_o_kit():
     """Um clone do HEAD com o atualizar.py e os módulos do instalador/ de agora por cima (nenhum é peça do manifesto)."""
     r = rodar("git", "clone", "-q", AQUI, KIT)
     conferir("clone do kit para o atualizar", r.returncode == 0)
-    sobrepor = ["atualizar.py", "maquina.json", os.path.join("pecas", "claude", "settings.json")]
+    sobrepor = ["atualizar.py", "maquina.json", os.path.join("pecas", "claude", "settings.json"),
+                os.path.join("pecas", "scripts", "segredos.py")]
     for raiz, dirs, arqs in os.walk(os.path.join(AQUI, "instalador")):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
         sobrepor += [os.path.relpath(os.path.join(raiz, a), AQUI) for a in arqs if a.endswith((".py", "pre-commit", "pre-push"))]
@@ -103,7 +104,7 @@ def projeto(nome, ambiente):
 
 def estragar(gitdir):
     """O sobreposto de uma versão antiga: sem os ganchos, com o exclude e os caminhos trocados."""
-    for nome in ("pre-commit", "pre-push", "varredura.py"):
+    for nome in ("pre-commit", "pre-push", "varredura.py", "segredos.py"):
         os.remove(os.path.join(gitdir, "hooks", nome))
     for rel in ("info/exclude", C.ARQ_CAMINHOS):
         with open(os.path.join(gitdir, rel), "w", encoding="utf-8") as f:
@@ -115,6 +116,7 @@ def regravado(proj, gitdir):
     destinos = D.ATALHOS["aparte"]
     try:
         hooks = {n: (S.GANCHOS if n != S.VARREDURA else S.AQUI) for n in (*S.GANCHOS_COPIADOS, S.VARREDURA)}
+        hooks["segredos.py"] = os.path.dirname(S.SEGREDOS)
         for nome, origem in hooks.items():
             alvo = os.path.join(gitdir, "hooks", nome)
             if not os.path.isfile(alvo) or not os.access(alvo, os.X_OK) \

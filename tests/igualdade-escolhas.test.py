@@ -103,6 +103,8 @@ def preparar():
     shutil.rmtree(os.path.join(KIT, "instalador"))
     shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(KIT, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(AQUI, "pecas", "scripts", "segredos.py"),
+                os.path.join(KIT, "pecas", "scripts", "segredos.py"))
 
 
 def projeto(nome):

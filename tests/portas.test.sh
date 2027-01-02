@@ -54,6 +54,7 @@ for f in instalar.py atualizar.py maquina.json manutencao/gerar-historico.py man
 done
 rm -rf "$T/kit/instalador" "$T/kit/bin"
 cp -R "$KIT/instalador" "$T/kit/instalador"
+cp "$KIT/pecas/scripts/segredos.py" "$T/kit/pecas/scripts/segredos.py"  # o instalador/ o lê
 cp -R "$KIT/bin" "$T/kit/bin"
 rm -rf "$T/kit/instalador/__pycache__"
 [ -f "$T/kit/instalar.py" ] && [ -f "$T/kit/instalador/respostas.py" ] \

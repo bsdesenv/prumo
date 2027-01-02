@@ -92,6 +92,9 @@ def montar_kit(base):
     kit = os.path.join(base, "kit")
     shutil.copytree(os.path.join(ORIGEM, "instalador"), os.path.join(kit, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(os.path.join(kit, "pecas", "scripts"), exist_ok=True)  # o instalador/ lê o segredos.py
+    shutil.copy(os.path.join(ORIGEM, "pecas", "scripts", "segredos.py"),
+                os.path.join(kit, "pecas", "scripts", "segredos.py"))
     shutil.copy(os.path.join(ORIGEM, "instalar.py"), kit)
     # O motor de verdade, com um atualizar vazio: o contrato da linha de comando roda inteiro,
     # sem tocar nas peças do kit real. Ele responde "kit limpo, sem git" à conferência do kit sujo.

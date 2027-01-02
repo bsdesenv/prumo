@@ -129,6 +129,9 @@ def montar(base):
     shutil.copy(os.path.join(AQUI, "remover.py"), os.path.join(kit, "remover.py"))
     shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(kit, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(os.path.join(kit, "pecas", "scripts"), exist_ok=True)  # o instalador/ lê o segredos.py
+    shutil.copy(os.path.join(AQUI, "pecas", "scripts", "segredos.py"),
+                os.path.join(kit, "pecas", "scripts", "segredos.py"))
     escrever(os.path.join(kit, "pecas/um.txt"), "conteudo um\n")
     escrever(os.path.join(kit, "adapt.txt"), "original\n")
     escrever(os.path.join(kit, "mem.txt"), "conteudo mem\n")

@@ -164,7 +164,7 @@ depois: 010127-do-sim-a-entrega
 justificativa: quatro tarefas; o gargalo é a lista única, que as outras leem
 motivo_serial: a lista única precisa existir antes de a trava de commit e o envio lerem dela
 
-### T-3600 — Uma lista só de formatos, e as formas que faltam [pendente]
+### T-3600 — Uma lista só de formatos, e as formas que faltam [concluida]
 - refs: AC-3600, AC-3601
 - depende: -
 - escreve: pecas/scripts/segredos.py, instalador/ambiente/varredura.py, instalador/ambiente/sobreposto.py, tests/segredos.test.py, tests/ambiente-varredura.test.py

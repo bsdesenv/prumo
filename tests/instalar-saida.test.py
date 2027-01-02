@@ -102,6 +102,9 @@ def montar_kit(base):
     kit = os.path.join(base, "kit")
     shutil.copytree(os.path.join(ORIGEM, "instalador"), os.path.join(kit, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    os.makedirs(os.path.join(kit, "pecas", "scripts"), exist_ok=True)  # o instalador/ lê o segredos.py
+    shutil.copy(os.path.join(ORIGEM, "pecas", "scripts", "segredos.py"),
+                os.path.join(kit, "pecas", "scripts", "segredos.py"))
     shutil.copy(os.path.join(ORIGEM, "instalar.py"), kit)
     with open(os.path.join(kit, "atualizar.py"), "w", encoding="utf-8") as f:
         f.write(ATUALIZAR_FALSO)

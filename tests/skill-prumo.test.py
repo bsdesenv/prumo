@@ -126,6 +126,8 @@ def preparar(base):
     shutil.rmtree(os.path.join(kit, "instalador"))
     shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(kit, "instalador"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(AQUI, "pecas", "scripts", "segredos.py"),
+                os.path.join(kit, "pecas", "scripts", "segredos.py"))
     return kit, env
 
 

@@ -227,6 +227,9 @@ def montar_modelo(raiz):
             escrever(os.path.join(fonte, "maquina.json"), json.dumps(manifesto))
             shutil.copytree(os.path.join(AQUI, "instalador"), os.path.join(fonte, "instalador"),
                             ignore=shutil.ignore_patterns("__pycache__"))
+            os.makedirs(os.path.join(fonte, "pecas", "scripts"), exist_ok=True)  # o instalador/ lê o segredos.py
+            shutil.copy(os.path.join(AQUI, "pecas", "scripts", "segredos.py"),
+                        os.path.join(fonte, "pecas", "scripts", "segredos.py"))
         git(fonte, "add", "-A")
         git(fonte, "commit", "-qm", f"v{n + 1}")
         git(fonte, "tag", f"v0.{n + 1}.0")

@@ -47,12 +47,12 @@ def caso_uma_leitura_por_commit(tmp):
 
 def pelas_expressoes(linha, termos):
     """achados_da_linha sem o primeiro corte: toda linha vai às expressões."""
-    sinal = V._SINAL
-    V._SINAL = V.re.compile("")
+    sinal = V.segredos._SINAL
+    V.segredos._SINAL = V.re.compile("")
     try:
-        return V.achados_da_linha(linha, termos)
+        return V.segredos.achados_da_linha(linha, termos)
     finally:
-        V._SINAL = sinal
+        V.segredos._SINAL = sinal
 
 
 def caso_o_corte_nao_perde_achado(tmp):
@@ -70,12 +70,15 @@ def caso_o_corte_nao_perde_achado(tmp):
     for chave in ("password", "passwd", "senha", "pwd", "token", "secret", "api_key", "apikey", "chave"):
         for nome in (chave, chave.upper(), chave.title(), "DB_" + chave, "x." + chave, chave + "s"):
             pedacos += [nome + "=" + corpo(24), '"%s": "%s"' % (nome, corpo(9)), nome + " := '%s'" % corpo(16)]
+    pedacos += ["s" + "k-ant-" + corpo(30), "s" + "k-" + corpo(30), "np" + "m_" + corpo(36),
+                "Authorization: Bearer " + corpo(24), "AUTHORIZATION: basic " + corpo(24), "X-API-Key: " + corpo(24)]
+    pedacos += ["--%s %s" % (o, corpo(24)) for o in ("api-key", "apikey", "API_KEY", "token", "secret", "password")]
     pedacos += ["", "nada aqui", "ZEBRA-SA", "zebra-sa", "http://sem.senha/", "gh pages", "Pass Word=12345678"]
     linhas = pedacos + [" ".join(r.sample(pedacos, 3)) for _ in range(400)]
     linhas += [corpo(40, "abKIApwdsn:/=_-. \"'") for _ in range(4000)]
     termos = ["Zebra-SA"]
-    diferem = [l for l in linhas if V.achados_da_linha(l, termos) != pelas_expressoes(l, termos)]
-    achadas = sum(1 for l in linhas if V.achados_da_linha(l, termos))
+    diferem = [l for l in linhas if V.segredos.achados_da_linha(l, termos) != pelas_expressoes(l, termos)]
+    achadas = sum(1 for l in linhas if V.segredos.achados_da_linha(l, termos))
     conferir("o primeiro corte dá o mesmo conjunto de achados que as expressões sozinhas",
              not diferem and achadas > 300, "%d achadas; %r" % (achadas, diferem[:3]))
 

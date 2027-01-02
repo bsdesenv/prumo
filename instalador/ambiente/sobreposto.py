@@ -7,7 +7,7 @@ pasta do projeto.
 
 Só a biblioteca padrão, o contrato e os destinos. Todo git do sobreposto passa por
 ContratoAmbiente.git_sobreposto; o git que lê a ligação do projeto roda sem as variáveis do git de um hook.
-regravar copia os ganchos e a varredura do pacote para o git-dir, com +x.
+regravar copia os ganchos, a varredura e o segredos.py do pacote para o git-dir, com +x.
 """
 
 import hashlib
@@ -28,6 +28,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 GANCHOS = os.path.join(AQUI, "ganchos")
 GANCHOS_COPIADOS = ("pre-commit", "pre-push")
 VARREDURA = "varredura.py"
+SEGREDOS = os.path.join(AQUI, os.pardir, os.pardir, "pecas", "scripts", "segredos.py")
 ARQ_KIT = os.path.join("spec", "_fontes", "kit.json")
 CHAVE_DESTINOS = "destinos"
 CHAVE_RESUMO = "resumo"
@@ -247,9 +248,11 @@ def aviso_de_link(caminho, destino, projeto, gitdir, chega=False):
 
 
 def copiar_ganchos(gitdir):
-    """Os dois ganchos e a varredura, do pacote para o git-dir."""
+    """Os dois ganchos, a varredura e a lista de segredos que ela lê, do pacote para o git-dir."""
     for nome in GANCHOS_COPIADOS:
         _copiar(os.path.join(GANCHOS, nome), os.path.join(gitdir, "hooks", nome))
+    # antes da varredura: interrompida no meio, a cópia não deixa uma varredura que importa o que não está lá
+    _copiar(SEGREDOS, os.path.join(gitdir, "hooks", os.path.basename(SEGREDOS)))
     _copiar(os.path.join(AQUI, VARREDURA), os.path.join(gitdir, "hooks", VARREDURA))
 
 
