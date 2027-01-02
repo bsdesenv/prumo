@@ -205,7 +205,8 @@ if [ -n "${PESSOAIS[0]+x}" ]; then
   for arquivo in "${PESSOAIS[@]}"; do aviso "  $arquivo"; done
   aviso ""
   aviso "Tirar do git, sem apagar do seu disco:"
-  for arquivo in "${PESSOAIS[@]}"; do printf '  git rm --cached %q\n' "$arquivo" >&2; done
+  # -f: sem ele o git rm --cached sai 1 quando o disco mudou depois do git add; com --cached, o arquivo fica
+  for arquivo in "${PESSOAIS[@]}"; do printf '  git rm --cached -f %q\n' "$arquivo" >&2; done
   aviso ""
   aviso "Para não voltar no próximo git add -A, ponha o nome do arquivo no .gitignore da pasta dele, como .claude/.gitignore."
   aviso "Avise a equipe: o próximo git pull tira o arquivo dos outros, e quem mexeu no dele guarda uma cópia antes."

@@ -162,6 +162,11 @@ PASSAM = (
     (".mcp.json", '"url": "https://x.exemplo/mcp?token=abc123&pagina=abcdefghijklmnopqrst"'),
     (".mcp.json", '"url": "https://x.exemplo/mcp?token=abcdefghijklmnopqrst"'),
     (".mcp.json", '"url": "https://x.exemplo/mcp?exaApiKey=${VAR}"'),
+    (".mcp.json", '"command": "API_KEY=${API_KEY} ./gancho.sh"'),
+    ("CLAUDE.md", "Rode: API_KEY=<a-chave-da-equipe-2> npm start"),
+    ("CLAUDE.md", "Atenção: senha: obrigatória"),
+    (".mcp.json", '"headers": {"api-key": "${input:chave_do_servidor_2}"}'),
+    ("CLAUDE.md", "o cabeçalho api-key: obrigatório"),
 )
 
 
@@ -195,7 +200,28 @@ def recusam():
         (".mcp.json", '"url": "https://x.exemplo/mcp?client_secret=%s"' % c),
         (".mcp.json", '"url": "https://x.exemplo/mcp?auth_token=%s"' % c),
         (".mcp.json", '"url": "https://x.exemplo/mcp?password=%s"' % c),
+        # a chave dentro do valor de outra, que a primeira atribuição da linha consumia
+        (".mcp.json", '"command": "API_KEY=%s ./gancho.sh"' % c),
+        (".mcp.json", '"env": "GITHUB_TOKEN=%s"' % c),
+        (".claude/servidor.yml", "run: API_KEY=%s" % c),
+        ("CLAUDE.md", "Rode: API_KEY=%s npm start" % c),
+        (".claude/servidor.yml", "run: API_KEY='%s' ./gancho.sh" % c),
+        (".mcp.json", '{"headers":{"api-key":"%s"}}' % c),
+        (".claude/env.sh", 'curl -H "api-key: %s" https://x.exemplo' % c),
     )
+
+
+def provas_do_que_ja_era_achado():
+    """A releitura do valor e o cabeçalho api-key só somam: um achado por chave, com o tipo de antes."""
+    c = chave()
+    ghp = "gh" + "p_" + chave(36)
+    for linha, tipo in (("token: API_KEY=" + c, "segredo em atribuição"), ("env: GITHUB_TOKEN=" + ghp, "token GitHub"),
+                        ("args: --token=" + c, "chave em opção"), ("rode --token api-key=" + c, "chave em opção"),
+                        ("x --api-key=" + c, "chave em opção"), ("x-api-key: " + c, "chave em cabeçalho"),
+                        ("https://x.exemplo/a?api-key=" + c, "chave em endereço")):
+        deu = achados("a.yml", linha)
+        conferir("um achado só, com o tipo de antes: %s" % linha.split(c[:4])[0].split(ghp[:4])[0],
+                 deu == [(1, tipo)], repr(deu))
 
 
 def provas_do_que_passa():
@@ -290,6 +316,7 @@ def provas_do_tempo():
         repetido("--token=a="), repetido("--token=<a="), repetido("--token="), repetido("?token="),
         "?" + repetido("token-"), repetido("?a") + "token",
         repetido("x-api-key="), repetido("${a-"), "token " + repetido("<"), "token " + repetido("${env:"),
+        "token " + repetido("a=b="), "token " + repetido("a: b= "), "token " + repetido("a: api-key= "),
     )
     inicio = time.time()
     for linha in sem_achado:
@@ -551,6 +578,7 @@ def main():
     try:
         provas_das_formas()
         provas_do_que_passa()
+        provas_do_que_ja_era_achado()
         provas_do_endereco()
         provas_da_igualdade()
         provas_do_tempo()

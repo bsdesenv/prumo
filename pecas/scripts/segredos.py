@@ -57,6 +57,8 @@ _REGRAS_ATRIBUICAO = (
 _VALOR = r"([^\s\"'`,;\]]+)"
 _CABECALHO = re.compile(r"(?:\bauthorization\\?[\"']?[ \t]*[:=][ \t]*\\?[\"']?(?:bearer|basic)[ \t]+"
                         r"|\bx-api-key\\?[\"']?[ \t]*[:=][ \t]*\\?[\"']?)" + _VALOR, re.I)
+# O api-key sem o x-. Depois de -, ? ou & é opção, x-api-key ou parâmetro de endereço, que já têm regra e tipo.
+_API_KEY = re.compile(r"(?<![\w\-?&])api-key\\?[\"']?[ \t]*[:=][ \t]*\\?[\"']?" + _VALOR, re.I)
 # A chave no parâmetro de um endereço, que a atribuição não vê: o https: consome o resto da linha.
 # O nome casa pelo fim, como na atribuição: exaApiKey, client_secret e auth_token acham, e token_type não.
 _EM_ENDERECO = re.compile(r"[?&][\w.\-]*(?:password|passwd|senha|pwd|token|secret|api[-_]?key|chave)="
@@ -130,6 +132,19 @@ def _somar(achados, tipo, valor):
         achados.append((tipo, valor))
 
 
+def _da_atribuicao(texto, m, prosa):
+    """Os (tipo, valor) de uma atribuição casada em texto."""
+    chave, valor = m.group(1).lower(), m.group(2)
+    if valor[0] in "-=+?" and texto.endswith("${", 0, m.start(1)):
+        # a chave é o nome dentro do próprio ${VAR:-valor}; depois do :? vem a mensagem de erro
+        valor = "" if valor[0] == "?" else re.sub(r"\}[^}]*$", "", valor[1:])
+    valor = _literal(valor)
+    if not valor or prosa and valor.strip(".,:;!?()[]{}<>*_~|\\\"'`-…").isalpha():
+        return []
+    return [(tipo, valor) for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO
+            if chave.endswith(sufixos) and len(valor) >= minimo]
+
+
 def achados_da_linha(texto, termos, prosa=False):
     """Os (tipo, valor) de uma linha: formatos conhecidos, atribuições, cabeçalhos, opções e os termos da lista.
     Na prosa, o valor só de letras de uma atribuição é palavra, e não senha."""
@@ -144,17 +159,11 @@ def achados_da_linha(texto, termos, prosa=False):
                 letra = _LETRA_DO_ESQUEMA.search(marcado, m.start(), marcado.index("://", m.start()))
                 if letra and ("\0" not in depois or any(c.isalnum() for c in depois)):
                     achados.append(("URL com usuário e senha", marcado[letra.start():m.end()]))
+        dentro = []  # a atribuição escrita no valor de outra (command: API_KEY=...), que a de fora consome
         for m in _ATRIBUICAO.finditer(texto):
-            chave, valor = m.group(1).lower(), m.group(2)
-            if valor[0] in "-=+?" and texto.endswith("${", 0, m.start(1)):
-                # a chave é o nome dentro do próprio ${VAR:-valor}; depois do :? vem a mensagem de erro
-                valor = "" if valor[0] == "?" else re.sub(r"\}[^}]*$", "", valor[1:])
-            valor = _literal(valor)
-            if not valor or prosa and valor.strip(".,:;!?()[]{}<>*_~|\\\"'`-…").isalpha():
-                continue
-            for sufixos, minimo, tipo in _REGRAS_ATRIBUICAO:
-                if chave.endswith(sufixos) and len(valor) >= minimo:
-                    achados.append((tipo, valor))
+            achados += _da_atribuicao(texto, m, prosa)
+            # um nível só, e no próprio texto: a releitura não para onde o valor de fora parou (API_KEY='...')
+            dentro.append(_ATRIBUICAO.match(texto, m.start(2)))
         for tipo, rx in _FORMATOS_COM_TAMANHO:
             for m in rx.finditer(texto):
                 _somar(achados, tipo, m.group(0))
@@ -169,6 +178,12 @@ def achados_da_linha(texto, termos, prosa=False):
             if _literal(valor.group(0)) is not None:
                 julgado = valor.end()
             _somar(achados, "chave em opção", _de_cabecalho_ou_opcao(valor.group(0)))
+        # por último: só soma o valor que nenhuma regra acima achou, e o achado que já existia não muda de tipo
+        for m in _API_KEY.finditer(texto):
+            _somar(achados, "chave em cabeçalho", _de_cabecalho_ou_opcao(m.group(1)))
+        for m in filter(None, dentro):
+            for tipo, valor in _da_atribuicao(texto, m, prosa):
+                _somar(achados, tipo, valor)
     achados += [("termo da lista", t) for t in termos if t.lower() in baixo]
     return achados
 

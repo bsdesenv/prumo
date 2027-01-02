@@ -621,7 +621,7 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
     antes=$(git -C "$r" rev-parse -q --verify HEAD)
     grava "$@"
     rc=$?
-    [ "$rc" -eq 1 ] && grep -qF -e "git rm --cached $caminho" "$tmp/err" && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
+    [ "$rc" -eq 1 ] && grep -qF -e "git rm --cached -f $caminho" "$tmp/err" && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
     conferir "settings.local.json e login do assistente param no commit: $caso" 0 $?
   }
   novo_repo pessoal
@@ -674,6 +674,40 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
   sem_gancho base
   git -C "$r" mv .claude/outro.json .claude/settings.local.json
   tira_pessoal "renomeado para esse nome" .claude/settings.local.json -m x
+
+  # o disco adiante do indice (o arquivo preparado e regravado depois): sem o -f, o git rm --cached sai 1
+  # $1 = o caso. Roda o comando da tela e confere que ele sai 0, tira do indice e deixa no disco o que a pessoa gravou.
+  tira_com_disco_adiante() {
+    printf '%s\n' '{"disco": 2}' >"$r/.claude/settings.local.json"
+    tira_pessoal "$1" .claude/settings.local.json -m x
+    linha=$(grep -F -e 'git rm --cached ' "$tmp/err")
+    (cd "$r" && eval "$linha") >/dev/null 2>&1 &&
+      [ -z "$(git -C "$r" ls-files -- .claude/settings.local.json)" ] && grep -qF disco "$r/.claude/settings.local.json"
+    conferir "o comando da tela sai 0 e deixa o arquivo no disco: $1" 0 $?
+  }
+  novo_repo adiante
+  poe CLAUDE.md regra
+  sem_gancho base
+  poe .claude/settings.local.json '{"x": 1}'
+  tira_com_disco_adiante "arquivo novo regravado depois de preparado"
+  novo_repo adiantevelho
+  poe CLAUDE.md regra
+  poe .claude/settings.local.json '{}'
+  sem_gancho base
+  poe .claude/settings.local.json '{"x": 1}'
+  tira_com_disco_adiante "arquivo que ja estava no git, regravado depois de preparado"
+
+  # a mudanca de tipo (T): o link versionado que vira arquivo de verdade
+  novo_repo tipo
+  poe CLAUDE.md regra
+  poe .claude/outro.json '{}'
+  if ln -s outro.json "$r/.claude/settings.local.json" 2>/dev/null && [ -L "$r/.claude/settings.local.json" ]; then
+    git -C "$r" add -A
+    sem_gancho base
+    rm -f "$r/.claude/settings.local.json"
+    poe .claude/settings.local.json '{"x": 1}'
+    tira_pessoal "o link que vira settings.local.json" .claude/settings.local.json -m x
+  fi
 
   # o projeto que nao versiona a .claude/ e ja tem o arquivo no git: a tela ainda traz o git rm --cached
   novo_repo semversao
