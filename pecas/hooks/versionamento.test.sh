@@ -651,6 +651,7 @@ if [ -f "$hooks/pre-commit" ] && [ -f "$peca" ]; then
   rc=$?
   linha=$(grep -F -e 'git rm --cached ' "$tmp/err")
   [ "$rc" -eq 1 ] && [ -n "$linha" ] && [ "$(git -C "$r" rev-parse -q --verify HEAD)" = "$antes" ]
+  # shellcheck disable=SC2319 # o codigo da condicao e o que se confere
   conferir "settings.local.json e login do assistente param no commit: em pasta com espaço e acento" 0 $?
   (cd "$r" && eval "$linha") >/dev/null 2>&1
   printf 'seguinte\n' >"$r/seguinte.txt"
